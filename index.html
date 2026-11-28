@@ -5740,6 +5740,19 @@
         const sideRib=(x,y,z,len=.022,mat=patina)=>
           box(x,y,z,.003,.008,len,mat);
         // FO_MILIS05_END visual shaping
+        // FO_MILIS09_BEGIN weapon identity refinement.
+        // Tiny metal parts share existing opaque materials so MILIS06 can
+        // merge them. Do not move firing/ADS anchors or alter WEAPONS stats.
+        const darkenedWood=new THREE.MeshStandardMaterial({
+          color:0x483127,roughness:.91,metalness:0
+        });
+        const frontRivet=(x,y,z,mat=edge)=>{
+          const rivet=part(new THREE.CylinderGeometry(.0046,.0046,.0028,8),
+            mat,x,y,z);
+          rivet.rotation.z=Math.PI/2;return rivet;
+        };
+        const rail=(a,b,r=.0035,mat=wear)=>strut(a,b,r,mat);
+        // FO_MILIS09_END helpers
         const sling=(z1,z2,x=-.052)=>{
           const curve=new THREE.CatmullRomCurve3([
             new THREE.Vector3(x,-.008,z1),
@@ -5803,8 +5816,30 @@
           box(.045,.016,-.048,.005,.015,.055,wear);
           screw(.044,-.019,.027);screw(.044,-.019,-.108);
           box(.038,.004,-.060,.005,.030,.106,M);box(.042,.007,-.049,.006,.015,.057,S);
+          // Distinctive AK stamped selector lever and charging handle.
+          rail([.047,.039,.039],[.049,-.012,-.013],.004,edge);
+          frontRivet(.051,-.013,-.012,S);
+          box(.048,.041,-.044,.012,.012,.028,patina);
+          box(.051,.039,-.053,.014,.009,.017,edge);
+          for(const z of [-.126,-.103,-.080])sideRib(.044,.049,z,.020,D);
           box(0,-.061,.057,.035,.100,.048,G);
           const mag=longMagazine(-.068,.118);mag.rotation.x=-.22;
+          // FO_MILIS09: curved magazine lower segment follows the animated
+          // magazine parent; its silhouette is not a detached static block.
+          const lowerMag=new THREE.Mesh(
+            createV256ChamferedBox(.043,.065,.048,.004,'angular'),M);
+          lowerMag.position.set(0,-.077,-.018);
+          lowerMag.rotation.x=-.16;
+          mag.add(lowerMag);
+          const magRidge=new THREE.Mesh(new THREE.BoxGeometry(.046,.008,.052),wear);
+          magRidge.position.set(0,-.023,0);mag.add(magRidge);
+          for(const y of [-.046,-.065,-.087]){
+            const crease=new THREE.Mesh(new THREE.BoxGeometry(.002,.006,.039),patina);
+            crease.position.set(.024,y,-.017);mag.add(crease);
+          }
+          // Pressed magazine heel with a worn rolled lip.
+          const heel=new THREE.Mesh(new THREE.BoxGeometry(.047,.009,.052),edge);
+          heel.position.set(0,-.109,-.026);mag.add(heel);
           box(0,-.158,-.098,.043,.028,.055,M);
           shell(0,.003,-.271,.064,.061,.226,wood);
           shell(0,.039,-.280,.047,.020,.215,woodEdge);
@@ -5814,8 +5849,19 @@
           for(const z of [-.355,-.302,-.247])box(.033,.008,z,.002,.009,.026,wood);
           for(const z of [-.360,-.286,-.214])box(.034,-.002,z,.005,.045,.008,wear);
           rod(0,.013,-.460,.010,.255,D);rod(0,.013,-.550,.014,.041,M);
+          // Gas tube and front sight hood separate from the main barrel.
+          rod(0,.038,-.427,.010,.182,steel,10);
+          shell(0,.043,-.357,.032,.020,.026,patina);
           box(0,.048,-.432,.032,.030,.027,M);sight(-.528,.056);
-          stock(.185,.049);sight(.047,.061);sling(-.340,.185);
+          rail([-.016,.056,-.540],[-.016,.080,-.540],.004,M);
+          rail([ .016,.056,-.540],[ .016,.080,-.540],.004,M);
+          stock(.185,.049);
+          // Angled wood butt plate, longitudinal furniture seam and rivets.
+          shell(0,-.037,.273,.068,.092,.014,woodEdge);
+          box(.028,-.010,.205,.002,.031,.093,darkenedWood);
+          frontRivet(.035,-.023,.251,edge);
+          sight(.047,.061);sling(-.340,.185);
+          root.userData.foMilis09Art='akm-curved-mag-selector-gas-tube';
           refs.muzzlePoint.position.set(0,.013,-.579);
           refs.ejectPoint.position.set(.045,.035,-.026);
           root.position.set(.175,-.171,-.295);
@@ -5874,9 +5920,23 @@
           box(.035,-.011,-.375,.002,.025,.274,woodEdge);
           for(const z of [-.48,-.43,-.38,-.33])box(.038,-.002,z,.003,.008,.032,wood);
           for(let i=0;i<4;i++)box(.036,.013,-.490+i*.071,.005,.041,.012,woodEdge);
+          // Long stamped wooden ventilated handguard, with visible upper vents.
+          for(const z of [-.481,-.426,-.371,-.316]){
+            box(.037,.031,z,.004,.009,.024,patina);
+            box(-.038,.031,z,.004,.009,.024,patina);
+          }
+          shell(0,-.010,-.516,.067,.035,.020,woodEdge);
           rod(0,.012,-.641,.010,.260,D);rod(0,.012,-.774,.017,.049,M);
           box(0,.053,-.668,.027,.045,.020,M);sight(.062,.060);
-          stock(.218,.055);
+          // FO_MILIS09: SVD skeleton thumbhole-stock silhouette. Keep it
+          // separate from the animated hand and magazine for clean ADS.
+          shell(0,.021,.195,.057,.028,.158,wood);
+          shell(0,-.073,.218,.056,.027,.151,darkenedWood);
+          rail([-.023,-.065,.160],[-.023,.008,.139],.010,wood);
+          rail([ .023,-.065,.160],[ .023,.008,.139],.010,wood);
+          shell(0,-.030,.299,.069,.108,.022,woodEdge);
+          shell(0,.049,.251,.051,.019,.112,wood);
+          box(.031,-.030,.306,.003,.074,.018,wear);
           // Steel receiver bridge, off-centre scope mount, metal scope rings.
           box(.020,.065,-.070,.034,.027,.148,wear);
           // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
@@ -5905,7 +5965,17 @@
             scopeGlass,.020,.098,-.252);
           frontLens.name='FO_MILIS05_scope_front_glass';
           for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
+          // Side-mounted optic base and light adjustment turrets.
+          rail([.038,.074,.016],[.050,.041,.045],.005,M);
+          shell(.049,.042,-.069,.016,.016,.152,patina);
+          const elevation=part(new THREE.CylinderGeometry(.013,.013,.030,12),
+            steel,.020,.132,-.083);elevation.name='FO_MILIS09_scope_turret';
+          const windage=part(new THREE.CylinderGeometry(.011,.011,.016,10),
+            edge,.052,.099,-.080);windage.rotation.z=Math.PI/2;
+          box(.052,.099,-.080,.005,.010,.011,D);
+          for(const z of [-.088,-.073])box(.020,.147,z,.014,.003,.004,D);
           sling(-.46,.22);
+          root.userData.foMilis09Art='svd-thumbhole-stock-optic-turrets';
           refs.muzzlePoint.position.set(0,.012,-.808);
           refs.ejectPoint.position.set(.043,.031,-.034);
           root.position.set(.180,-.169,-.282);
@@ -5974,11 +6044,38 @@
           for(let i=0;i<7;i++)box(.030,.065,.007+i*.009,.003,.022,.004,S);
           rod(0,.033,-.180,.009,.056,D);
           const grip=box(0,-.068,.051,.043,.153,.060,wood);grip.rotation.x=-.19;
-          for(let i=0;i<5;i++)box(.024,-.105+i*.019,.058,.003,.004,.049,woodEdge);
+          // Tokarev slim grip scales, distinct medallion and frontstrap lines.
+          shell(.025,-.082,.052,.004,.104,.050,darkenedWood);
+          shell(-.025,-.082,.052,.004,.104,.050,darkenedWood);
+          for(let i=0;i<5;i++){
+            const y=-.112+i*.017;
+            box(.029,y,.052,.003,.003,.040,wood);
+            box(-.029,y,.052,.003,.003,.040,wood);
+          }
+          frontRivet(.029,-.070,.051,edge);
+          frontRivet(-.029,-.070,.051,edge);
+          const medallion=part(new THREE.CylinderGeometry(.012,.012,.003,12),
+            wear,.029,-.096,.068);medallion.rotation.z=Math.PI/2;
+          const medallionL=part(new THREE.CylinderGeometry(.012,.012,.003,12),
+            wear,-.029,-.096,.068);medallionL.rotation.z=Math.PI/2;
           refs.magazineMesh=box(0,-.152,.063,.033,.018,.057,D);
           box(0,-.020,-.005,.011,.006,.080,D);
+          // Actual trigger guard outline and trigger visibly detached from frame.
+          rail([-.023,-.034,.030],[-.023,-.064,-.008],.0035,M);
+          rail([-.023,-.064,-.008],[-.023,-.051,-.050],.0035,M);
+          rail([-.022,-.027,-.025],[-.022,-.051,-.021],.003,steel);
+          box(.028,.010,-.011,.003,.012,.037,edge);
           sight(-.134,.081);sight(.024,.081);
+          // Animated slide reference stays a single mesh; the cosmetic inset
+          // children follow its movement automatically when firing.
           refs.slideMesh=box(0,.063,-.060,.042,.010,.198,M);
+          const slideSeam=new THREE.Mesh(new THREE.BoxGeometry(.036,.003,.167),patina);
+          slideSeam.position.set(0,.006,-.002);refs.slideMesh.add(slideSeam);
+          for(let i=0;i<6;i++){
+            const tooth=new THREE.Mesh(new THREE.BoxGeometry(.003,.015,.004),steel);
+            tooth.position.set(.023,.001,.067-i*.012);refs.slideMesh.add(tooth);
+          }
+          root.userData.foMilis09Art='tt33-slim-scales-slide-serrations-trigger';
           refs.muzzlePoint.position.set(0,.033,-.214);
           refs.ejectPoint.position.set(.039,.063,-.044);
           root.position.set(.166,-.176,-.310);
@@ -5988,12 +6085,24 @@
           rod(0,.014,-.066,.033,.745,O,14);
           rod(0,.014,-.128,.035,.270,patina,14);
           for(const z of [-.29,-.03,.20])rod(0,.014,z,.038,.014,steel,12);
+          // RPG stamped tube shoulders, three-part reinforcement collars.
+          for(const z of [-.29,-.03,.20]){
+            rod(0,.014,z,.040,.004,edge,12);
+            rail([-.035,.012,z-.016],[-.035,.012,z+.016],.004,patina);
+          }
           rod(0,.014,.200,.044,.115,M,14);
           cone(0,.014,.344,.074,.038,.147,D);
           rod(0,.014,-.310,.047,.060,M,14);
           cone(0,.014,-.503,.014,.070,.213,O);
           rod(0,.014,-.407,.045,.053,O,12);
           cone(0,.014,-.592,.003,.022,.064,wear);
+          // Four restrained rocket stabilizer vanes; keep the same
+          // projectile hit/flash reference and ammunition behavior.
+          for(const angle of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+            const fin=box(0,.049,-.439,.007,.053,.064,patina);
+            fin.rotation.z=angle;
+          }
+          shell(0,.014,-.374,.076,.062,.012,steel);
           for(const z of [-.19,.11]){
             rod(0,.014,z,.042,.026,wood,12);
             box(0,-.061,z,.033,.122,.050,woodEdge);
@@ -6001,7 +6110,17 @@
           box(-.035,.073,-.048,.022,.070,.053,M);
           box(-.035,.108,-.048,.011,.015,.052,S);
           box(-.033,.069,-.335,.018,.041,.034,M);
+          // Visible RPG optical/sighting bracket and lockable flip sight.
+          shell(-.051,.093,-.080,.020,.018,.055,steel);
+          rail([-.052,.095,-.078],[-.052,.143,-.078],.005,patina);
+          shell(-.052,.149,-.077,.029,.010,.019,M);
+          box(-.052,.154,-.077,.009,.010,.004,edge);
+          shell(-.052,.083,-.330,.015,.029,.024,edge);
+          for(const z of [-.208,-.162,-.117]){
+            shell(.036,.016,z,.004,.025,.021,darkenedWood);
+          }
           sling(-.275,.220,-.06);
+          root.userData.foMilis09Art='rpg7-rocket-fins-reinforced-tube-sight';
           refs.muzzlePoint.position.set(0,.014,-.634);
           refs.ejectPoint.position.set(0,.01,-.08);
           root.position.set(.190,-.160,-.270);
