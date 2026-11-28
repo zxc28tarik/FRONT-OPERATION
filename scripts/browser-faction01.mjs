@@ -67,7 +67,8 @@ window.__foFactionQA={
    if(!sight)throw Error('no visual sight calibration for '+id);
    this._adsState={position:viewmodelGroup.position.clone(),
        rotation:viewmodelGroup.rotation.clone(),fov:camera.fov};
-   viewmodelGroup.position.set(align.adsX,align.adsY,align.adsZ);
+   const visual=FO_MILIS05_ADS_VISUAL[id]||[0,0];
+   viewmodelGroup.position.set(align.adsX+visual[0],align.adsY+visual[1],align.adsZ);
    viewmodelGroup.rotation.set(0,0,0);
    camera.fov=w.adsFov;camera.updateProjectionMatrix();
    camera.updateMatrixWorld(true);
@@ -207,8 +208,8 @@ try{
    if(id!=='molotov'){
      ads=await page.evaluate(id=>window.__foFactionQA.previewAds(id),id);
      assert(Number.isFinite(ads.sightScreen[0])&&Number.isFinite(ads.sightScreen[1]));
-     assert(Math.abs(ads.sightScreen[0])<.70&&Math.abs(ads.sightScreen[1])<.70,
-       'Militia sight outside central aiming region '+id+' '+ads.sightScreen);
+     assert(Math.abs(ads.sightScreen[0])<.13&&Math.abs(ads.sightScreen[1])<.13,
+       'Militia ADS sight is not visually centered '+id+' '+ads.sightScreen);
      const adsImage='milis05-ads-'+id+'.png';
      await page.screenshot({path:path.join(out,adsImage),animations:'disabled'});
      ads.image=adsImage;
