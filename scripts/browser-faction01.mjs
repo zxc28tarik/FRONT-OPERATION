@@ -54,6 +54,35 @@ window.__foFactionQA={
      flash,shot:!!shot,world,
      drawCalls:renderer.info.render.calls};
  },
+ previewAds(id){
+   if(player.team!=='red')throw Error('ADS preview must use militia player');
+   const root=currentViewmodelMesh;
+   if(root?.userData?.foMilisModelId!==id)throw Error('ADS requires the selected militia weapon');
+   const w=WEAPONS[id],align=w.adsAlign;
+   if(!align)throw Error('missing ADS alignment for '+id);
+   const sight={
+      akm:[0,.081,.047],uzi:[0,.105,.064],svd:[.020,.098,.015],
+      pkm:[0,.109,.065],tt33:[0,.086,.024],rpg7:[-.035,.108,-.048]
+   }[id];
+   if(!sight)throw Error('no visual sight calibration for '+id);
+   this._adsState={position:viewmodelGroup.position.clone(),
+       rotation:viewmodelGroup.rotation.clone(),fov:camera.fov};
+   viewmodelGroup.position.set(align.adsX,align.adsY,align.adsZ);
+   viewmodelGroup.rotation.set(0,0,0);
+   camera.fov=w.adsFov;camera.updateProjectionMatrix();
+   camera.updateMatrixWorld(true);
+   const ndc=root.localToWorld(new THREE.Vector3(...sight)).project(camera);
+   renderer.render(scene,camera);renderer.getContext().finish();
+   return {id,sightScreen:[ndc.x,ndc.y],fov:camera.fov,
+     drawCalls:renderer.info.render.calls};
+ },
+ restoreAds(){
+   const s=this._adsState;if(!s)throw Error('ADS preview not active');
+   viewmodelGroup.position.copy(s.position);
+   viewmodelGroup.rotation.copy(s.rotation);
+   camera.fov=s.fov;camera.updateProjectionMatrix();
+   this._adsState=null;
+ },
  start(team,mode){
    const radio=document.querySelector('input[name="fo-faction"][value="'+team+'"]');
    radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));
@@ -174,7 +203,18 @@ try{
    assert(r.world.some(w=>w.weapon),'missing third-person militia weapon mapping');
    const image='milis03-'+id+'.png';
    await page.screenshot({path:path.join(out,image),animations:'disabled'});
-   report.weapons.push({...r,image});
+   let ads=null;
+   if(id!=='molotov'){
+     ads=await page.evaluate(id=>window.__foFactionQA.previewAds(id),id);
+     assert(Number.isFinite(ads.sightScreen[0])&&Number.isFinite(ads.sightScreen[1]));
+     assert(Math.abs(ads.sightScreen[0])<.70&&Math.abs(ads.sightScreen[1])<.70,
+       'Militia sight outside central aiming region '+id+' '+ads.sightScreen);
+     const adsImage='milis05-ads-'+id+'.png';
+     await page.screenshot({path:path.join(out,adsImage),animations:'disabled'});
+     ads.image=adsImage;
+     await page.evaluate(()=>window.__foFactionQA.restoreAds());
+   }
+   report.weapons.push({...r,image,ads});
  }
  await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
  // Molotov only on militia deathmatch; check impact, enemy-only fire, cleanup.
@@ -189,7 +229,7 @@ try{
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
- console.log('PASS FACTION01/MILIS03 Chromium/WebGL: six faction starts, seven modeled militia weapons, separate audio/flash profiles, Molotov combat and cleanup');
+ console.log('PASS MILIS05 Chromium/WebGL: factions, seven modeled militia weapons, six ADS sight previews, sound/flash identities, Molotov combat and cleanup');
 }catch(e){
  process.exitCode=1;report.errors.push(String(e));
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
