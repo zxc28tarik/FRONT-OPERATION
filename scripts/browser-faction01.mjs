@@ -17,6 +17,12 @@ window.__foFactionQA={
    buildViewmodel(id);
    const root=currentViewmodelMesh;
    if(root?.userData?.foMilisModelId!==id)throw Error('missing independent visual identity '+id);
+   if(!(root.userData.foMilis04CameraFit>0&&root.userData.foMilis04CameraFit<1))
+     throw Error('missing militia camera-fit '+id);
+   const wrongSleeves=[];
+   root.traverse(n=>{if(n.isMesh&&n.material===WEAPON_MATS.sleeveFabric)
+     wrongSleeves.push(n.name||'unnamed');});
+   if(wrongSleeves.length)throw Error('blue soldier sleeves visible on militia '+id);
    let meshes=0,triangles=0;
    root.traverse(n=>{
      if(!n.isMesh)return;
@@ -31,7 +37,7 @@ window.__foFactionQA={
    const world=bots.filter(b=>b.team==='red').map(b=>({
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
-   return {id,meshes,triangles,muzzle:[vmRefs.muzzlePoint.position.x,
+   return {id,meshes,triangles,cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
      drawCalls:renderer.info.render.calls};
