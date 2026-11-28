@@ -897,6 +897,7 @@
         <button id="btn-touch-drone-up" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-cyan-400/50 text-xs font-bold text-cyan-300">YÜKSEL</button>
         <button id="btn-touch-drone-spot" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-amber-400/50 text-xs font-bold text-amber-300">İŞARET</button>
       </div>
+      <button id="btn-touch-objective" aria-label="Görev etkileşimi, basılı tut" class="hidden px-4 py-2 rounded-lg bg-slate-900/85 border border-amber-400/60 text-xs font-bold text-amber-300">GÖREV · BASILI TUT</button>
       <div class="flex gap-2">
         <button id="btn-touch-pause" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-white">DURAKLAT</button>
         <button id="btn-touch-class" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-amber-300">SINIF</button>
@@ -10301,7 +10302,7 @@
       function foBombCanInteract(actor,site){
         if(!foBombInside(actor,site))return false;
         // FO_INTERACT_F_BEGIN bomb: only a held F key lets the player plant.
-        if(actor.player)return !!keys['KeyF']&&gameplayInputAllowed()&&
+        if(actor.player)return foObjectiveInteractHeld()&&gameplayInputAllowed()&&
           !droneSystem.isPlayerControlling()&&!player.reloading&&
           !mouseDownLeft&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
         // FO_INTERACT_F_END bomb
@@ -10869,7 +10870,7 @@
         }
         const result=stepFoRescue(foRescue,dt,matchState.timeRemaining,actors,(a,p)=>{
           if(!hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)))return false;
-          return a.player?!!keys['KeyF']&&gameplayInputAllowed()&&
+          return a.player?foObjectiveInteractHeld()&&gameplayInputAllowed()&&
             !droneSystem.isPlayerControlling()&&!mouseDownLeft&&Math.hypot(player.vel.x,player.vel.z)<1.3:
             !a.visibleEnemy&&!a.activeDroneId&&Math.hypot(a.moveVelX||0,a.moveVelZ||0)<1;
         });
@@ -10967,6 +10968,7 @@
         name: 'SEN (OYUNCU)',
         team: 'blue',
         classId: 'assault',
+        nextClassId: null,
         slot: 1,
         hp: 100,
         maxHp: 100,
@@ -16672,7 +16674,18 @@ return {createExperimentalRig,createAdaptiveRigController};
        p.grounded=true;p.spreadCurrent=.005;p.reloadStageTriggered={mid:false,end:false};
       }
 
+      // RD-049: a queued class is consumed only at an actual respawn.
+      function foQueueNextClass(actor,classId,classes){
+        if(!classes[classId])return false;
+        actor.nextClassId=classId===actor.classId?null:classId;
+        return true;
+      }
+      function foConsumeNextClass(actor,classes){
+        if(actor.nextClassId&&classes[actor.nextClassId])actor.classId=actor.nextClassId;
+        actor.nextClassId=null;
+      }
       function respawnPlayer() {
+        foConsumeNextClass(player,CLASSES);
         if(document.body.classList.contains('fo-spectating'))stopFoSpectator();
         droneSystem.onOperatorInterrupted('player');
         droneSystem.grantLifeCharge('player');
@@ -20103,8 +20116,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         sniper:Object.freeze({label:'Keskin nişancı',color:'#b3c3aa'}),
         heavy:Object.freeze({label:'Ağır piyade',color:'#cabd9e'})
       });
-      function foF316EquipmentStatus(actor,classes,weapons,droneCharges=0,droneActive=false){
-        const id=classes[actor.classId]?.slots[4],w=id&&weapons[id];
+      function foF316EquipmentStatus(actor,classes,weapons,droneCharges=0,droneActive=false,factionSlots=null){
+        const id=(factionSlots||classes[actor.classId]?.slots)?.[4],w=id&&weapons[id];
         if(!w)return {id:null,label:'—',state:'none',hint:'Bu sınıfta özel ekipman yok',opacity:.35};
         if(w.category==='drone'){
           const max=w.magSize,remaining=Math.max(0,Math.min(max,Number.isFinite(droneCharges)?droneCharges:0));
@@ -20125,14 +20138,14 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
         return {id,label:mag+'/'+w.magSize,state:mag>0?'ready':'empty',hint:mag>0?'Kalan ekipman: '+mag:'Ekipman tükendi',opacity:mag>0?1:.68};
       }
-      function foF316ApplyHud(actor,classes,weapons,drone,doc){
+      function foF316ApplyHud(actor,classes,weapons,drone,doc,factionSlots=null){
         const badge=doc.getElementById('hud-class-badge'),identity=FO_F316_IDENTITIES[actor.classId];
         if(badge&&identity){
           badge.style.color=identity.color;badge.style.borderColor=identity.color+'66';
           badge.title=identity.label;
         }
-        const isDrone=classes[actor.classId]?.slots[4]==='drone';
-        const status=foF316EquipmentStatus(actor,classes,weapons,isDrone?drone.getRemainingCharges('player'):0,isDrone&&drone.isPlayerControlling());
+        const isDrone=(factionSlots||classes[actor.classId]?.slots)?.[4]==='drone';
+        const status=foF316EquipmentStatus(actor,classes,weapons,isDrone?drone.getRemainingCharges('player'):0,isDrone&&drone.isPlayerControlling(),factionSlots);
         const box=doc.getElementById('slot-box-4'),sub=doc.getElementById('slot-sub-4');
         if(!box||!sub)return;
         // Preserve the established drone label and controls; improve other class slots.
@@ -20335,6 +20348,7 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       // FO_G324_END helper
       function updateHUD() {
+        foSyncTouchObjective();
         document.getElementById('hp-value').textContent = player.hp;
         const hpBar = document.getElementById('hp-bar');
         hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
@@ -20425,7 +20439,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
 
       // FO_F316_BEGIN hud
-        foF316ApplyHud(player,CLASSES,WEAPONS,droneSystem,document);
+        // RD-041: share the same real faction loadout as the main HUD.
+        foF316ApplyHud(player,CLASSES,WEAPONS,droneSystem,document,slots);
       // FO_F316_END hud
       // FO_G320_BEGIN hud
         foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document);
@@ -20694,13 +20709,24 @@ return {createExperimentalRig,createAdaptiveRigController};
         document.getElementById('scoreboard-overlay').classList.add('hidden');
         const menuEl = document.getElementById('menu-overlay');
         document.getElementById('menu-title').textContent = 'SINIF SEÇ';
-        document.getElementById('menu-subtitle').textContent = 'Sınıfını seç ve çatışmaya dön.';
-        document.getElementById('menu-subtitle').classList.add('hidden');
-        document.getElementById('btn-deploy').textContent = 'SINIFI ONAYLA';
+        document.getElementById('menu-subtitle').textContent = 'Seçimin bir sonraki doğuşta geçerli olur. Mevcut can ve mühimmat değişmez.';
+        document.getElementById('menu-subtitle').classList.remove('hidden');
+        document.getElementById('btn-deploy').textContent = 'SONRAKİ CAN İÇİN SEÇ';
+        selectMenuClass(document.querySelector('.class-card[data-class="'+(player.nextClassId||player.classId)+'"]'));
         document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
         foFactionPickerVisible(false);updateClassMenuPreview();
         menuEl.classList.remove('hidden');
         if (document.pointerLockElement === canvas) document.exitPointerLock();
+      }
+      // RD-047: only a real class menu can confirm a class selection.
+      function foClassConfirmAllowed(state,mapPending,paused,menuHidden){
+        return state.started&&!state.ended&&state.mode==='deathmatch'&&!mapPending&&paused&&!menuHidden;
+      }
+      function foConfirmClassMenu(){
+        if(!foClassConfirmAllowed(matchState,mapSwitchPending,gamePaused,document.getElementById('menu-overlay').classList.contains('hidden')))return false;
+        if(!foQueueNextClass(player,selectedMenuClass,CLASSES))return false;
+        resumeFromPause();
+        return true;
       }
       function openPauseScoreboard() {
         if (!gamePaused) return;
@@ -20812,8 +20838,8 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
       foModeSelect.addEventListener('change',refreshMapMenuCaption);
       document.getElementById('btn-deploy').addEventListener('click', (e) => {
-        if(!mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
-          resumeFromPause();return;
+        if(!mapSwitchPending&&matchState.started&&!matchState.ended){
+          foConfirmClassMenu();return;
         }
         if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
           e.currentTarget.blur();
@@ -20857,11 +20883,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         refreshFoModeUi();
         document.getElementById('fo-mode-picker').style.display='none';
         foFactionPickerVisible(false);
-        if (isNewMatch || !player.alive) {
+        if (isNewMatch) {
+          player.nextClassId = null;
           player.classId = selectedMenuClass;
           respawnPlayer();
-        } else {
-          initPlayerLoadout(selectedMenuClass);
         }
         document.getElementById('menu-overlay').classList.add('hidden');
         if (canvas.requestPointerLock) {
@@ -20933,10 +20958,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (e.code === 'KeyB' && matchState.started && !matchState.ended && !e.repeat) {
           if(foSingleLife()){keys[e.code]=false;return;}
           if (menuHidden) openClassMenu();
-          else {
-            initPlayerLoadout(selectedMenuClass);
-            resumeFromPause();
-          }
+          else foConfirmClassMenu();
           keys[e.code] = false;
           return;
         }
@@ -20973,7 +20995,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           const classId = classHotkeys[e.code];
           if (classId) {
             selectMenuClass(document.querySelector('.class-card[data-class="' + classId + '"]'));
-            player.classId = selectedMenuClass;
+            foQueueNextClass(player,selectedMenuClass,CLASSES);
           }
           return;
         }
@@ -21135,13 +21157,23 @@ return {createExperimentalRig,createAdaptiveRigController};
       let lookTouchId = null;
       let lastLookTouchX = 0;
       let lastLookTouchY = 0;
-      let fireTouchId=null,upTouchId=null,downTouchId=null;
+      let fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
+      // RD-013: independent held input; keyboard and touch cannot cancel each other.
+      function foObjectiveInteractHeld(){return !!keys['KeyF']||objectiveTouchId!==null;}
+      function foTouchObjectiveAvailable(state,actor,droneActive){
+        return state.started&&!state.ended&&(state.mode==='bomb'||state.mode==='rescue')&&actor.alive&&!droneActive;
+      }
+      function foSyncTouchObjective(){
+        const available=foTouchObjectiveAvailable(matchState,player,droneSystem.isPlayerControlling());
+        document.getElementById('btn-touch-objective').classList.toggle('hidden',!available);
+        if(!available)objectiveTouchId=null;
+      }
       function foChangedTouchHas(event,id){
        return id!==null&&Array.from(event.changedTouches||[]).some(t=>t.identifier===id);
       }
       function foTouchAltitude(up,down){return (up!==null?1:0)-(down!==null?1:0);}
       function resetTouchControls(){
-        moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;
+        moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
         lastLookTouchX=0;lastLookTouchY=0;touchDroneAlt=0;
         touchMoveVec.x=0;touchMoveVec.y=0;touchKnob.style.transform='translate(0px, 0px)';
       }
@@ -21227,6 +21259,15 @@ return {createExperimentalRig,createAdaptiveRigController};
       canvas.addEventListener('touchend',resetTouchLook);
       canvas.addEventListener('touchcancel',resetTouchLook);
 
+      const touchObjective=document.getElementById('btn-touch-objective');
+      touchObjective.addEventListener('touchstart',e=>{
+        e.preventDefault();
+        if(!gameplayInputAllowed()||!foTouchObjectiveAvailable(matchState,player,droneSystem.isPlayerControlling())||objectiveTouchId!==null)return;
+        const t=e.changedTouches[0];if(t)objectiveTouchId=t.identifier;
+      },{passive:false});
+      const releaseTouchObjective=e=>{if(foChangedTouchHas(e,objectiveTouchId))objectiveTouchId=null;};
+      touchObjective.addEventListener('touchend',releaseTouchObjective);
+      touchObjective.addEventListener('touchcancel',releaseTouchObjective);
       const touchFire=document.getElementById('btn-touch-fire');
       touchFire.addEventListener('touchstart', (e) => {
         e.preventDefault();
