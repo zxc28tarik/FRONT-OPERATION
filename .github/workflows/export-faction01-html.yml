@@ -8,6 +8,7 @@ on:
       - art/fo-milis05-grip-mechanics
       - perf/fo-milis06-viewmodel-batching
       - test/fo-milis07-platform-switch-perf
+      - art/fo-milis09-weapon-silhouettes
     paths:
       - 'index.html'
       - '.github/workflows/export-faction01-html.yml'
@@ -32,13 +33,15 @@ jobs:
           grep -q 'FO_MILIS05_glove_knuckle' index.html
           grep -q 'FO_MILIS06_BEGIN static viewmodel batching' index.html
           grep -q 'FO_MILIS07_BEGIN draw transition' index.html
+          grep -q 'FO_MILIS09_BEGIN weapon identity refinement' index.html
+          grep -q 'foMilis09Art' index.html
           mkdir -p export
-          cp index.html export/FRONT_OPERATION_MILIS07.html
-          cmp index.html export/FRONT_OPERATION_MILIS07.html
-          sha256sum index.html export/FRONT_OPERATION_MILIS07.html > export/SHA256.txt
+          cp index.html export/FRONT_OPERATION_MILIS09.html
+          cmp index.html export/FRONT_OPERATION_MILIS09.html
+          sha256sum index.html export/FRONT_OPERATION_MILIS09.html > export/SHA256.txt
           git rev-parse HEAD > export/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FRONT_OPERATION_MILIS07_HTML
+          name: FRONT_OPERATION_MILIS09_HTML
           path: export/
           retention-days: 30
