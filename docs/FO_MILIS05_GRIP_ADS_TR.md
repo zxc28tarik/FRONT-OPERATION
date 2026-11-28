@@ -42,7 +42,7 @@ MİLİS04'e göre MİLİS05 ek birinci şahıs ağ/üçgen maliyeti:
 
 - Geniş JS/regresyon: [46158356889](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158356889) — başarılı (ADS düzeltmesi), ve optik sonrası [46158592887](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158592887) — başarılı.
 - 6 görsel ADS merkezleme + 7 silah + 3 oyun modu × 2 takım + Molotof: [46158356973](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158356973) — başarılı (optik gövde değiştirilmeden önce).
-- Güncel optik sonrası canlı tarayıcı ve negatif kontrol: [46158592929](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158592929) (bu belge oluşturulurken sonuç bekleniyordu; tamamlandığında ayrıca doğrulanmalı).
+- Güncel optik sonrası canlı Chromium/WebGL testi ve negatif kontrol: [46158592929](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158592929) — **başarılı**, 7 silah + 6 merkezlenmiş ADS görüntüsü + 3 mod × 2 takım + Molotof hasarı, dost ateşi kontrolü ve varlık temizliği; JavaScript hata sayısı 0.
 - MİLİS05 tek HTML: [46158577241](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46158577241) — başarılı, `FRONT_OPERATION_MILIS05_HTML` artifact; oyun kaynak SHA256 `2326dd2698733a2aa134233ba41b721a897e8994680ff2a02a2af32a14aa44ae`.
 
 ## Kabul dışı / sınırlar
