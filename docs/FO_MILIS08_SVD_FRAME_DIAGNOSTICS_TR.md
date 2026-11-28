@@ -37,6 +37,7 @@ Hızlı kabulde her test 1 tur ısınır ve ardından mod sırası değiştirile
 İki bağımsız gerçek Chromium/SwiftShader koşumu **başarılı**:
 - Uzun A/B ölçümü, her silah/mod için 9 örnek: [GitHub Actions 46165643224](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46165643224).
 - Kısa tekrar ölçümü, her silah/mod için 5 örnek: [GitHub Actions 46165962451](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46165962451).
+- Son odaklı **SVD–Uzi kontrolü** (PC ve mobil ekran, 4 örnek): [GitHub Actions 46166199519](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46166199519) — **başarılı**, JS hatası 0. Odaklı testte SVD'nin tek başına maksimum çizim süresi PC'de 0,5 ms, mobil emülasyonda 0,8 ms; SVD gizlenmiş dünya medyanları 18,3 / 21,8 ms, dünya+SVD 13,8 / 20,6 ms. Bu koşumda daha önceki ağır uç değerler tekrar etmedi; sıra ve yazılımsal GPU yükünün kararsızlığını gösterir.
 - Her ikisinin `fo-milis08-svd-gpu-isolation` artifact'inde `milis08-diagnostics.json` var. Konsol/JavaScript hataları **0**; model üçgen sayıları önceki kabul ile birebir aynı ve kaynak referanslar sağlam.
 
 ### Uzun koşu: tam sahne / yalnız silah (medyan, ms)
