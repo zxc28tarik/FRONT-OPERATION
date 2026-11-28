@@ -242,3 +242,4 @@ jobs:
           node scripts/check-redesign05.mjs
           node scripts/check-redesign06.mjs
           node scripts/check-redesign07.mjs
+          node scripts/check-redesign08.mjs
