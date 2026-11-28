@@ -63,7 +63,39 @@ window.__foM07={
    return {id,unbatched,times,drawCalls,triangleCounts,batch,
      sceneTriangles:triangleCounts[0],calls:drawCalls[0],
      modelTriangles:model.triangles,refState,meshCount:model.meshes,
+     portrait:this.fitStatus(),
      scopeProtected:id==='svd'?!!root.children.find(n=>n.name==='FO_MILIS05_scope_open_tube'):null};
+ },
+ fitStatus(){
+   const root=currentViewmodelMesh;
+   root.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+   const ndc=root.getWorldPosition(new THREE.Vector3()).project(camera);
+   return {weapon:root.userData.foMilisModelId,
+     shift:root.userData.foMilis07Portrait,
+     ndc:[ndc.x,ndc.y],aspect:camera.aspect};
+ },
+ previewSight(id){
+   const root=currentViewmodelMesh;
+   if(root.userData.foMilisModelId!==id)throw Error('wrong weapon for ADS '+id);
+   const w=WEAPONS[id],align=w.adsAlign,offset=FO_MILIS05_ADS_VISUAL[id];
+   const sight={uzi:[0,.105,.064],pkm:[0,.109,.065],
+     svd:[.020,.098,.015]}[id];
+   if(!align||!offset||!sight)throw Error('missing visual sight config '+id);
+   const saved={pos:viewmodelGroup.position.clone(),
+     rot:viewmodelGroup.rotation.clone(),fov:camera.fov};
+   try{
+     viewmodelGroup.position.set(align.adsX+offset[0]-
+       (root.userData.foMilis07Portrait?.x||0),align.adsY+offset[1],align.adsZ);
+     viewmodelGroup.rotation.set(0,0,0);
+     camera.fov=w.adsFov;camera.updateProjectionMatrix();
+     camera.updateMatrixWorld(true);root.updateMatrixWorld(true);
+     const ndc=root.localToWorld(new THREE.Vector3(...sight)).project(camera);
+     return {id,ndc:[ndc.x,ndc.y]};
+   }finally{
+     viewmodelGroup.position.copy(saved.pos);
+     viewmodelGroup.rotation.copy(saved.rot);
+     camera.fov=saved.fov;camera.updateProjectionMatrix();
+   }
  },
  beginPose(id,phase){
    const root=currentViewmodelMesh;
@@ -221,9 +253,29 @@ try{
        JSON.stringify([base.drawCalls,optimized.drawCalls]));
      assert(optimized.batch?.savedDrawCalls>=10,'batching was not applied '+id);
      assert(optimized.batch.refsIntact&&optimized.batch.trianglesPreserved);
-     entry.benchmark.push({id,unbatched:base,optimized,
+     assert.equal(optimized.portrait.shift.strength,
+       spec.isMobile?1:0,'portrait fit did not match screen ratio '+id);
+     assert(optimized.portrait.ndc[0]<.95&&optimized.portrait.ndc[0]>-.75,
+       'militia gun root outside viewport '+id+' '+
+       JSON.stringify(optimized.portrait));
+     const sight=await page.evaluate(id=>window.__foM07.previewSight(id),id);
+     assert(Math.abs(sight.ndc[0])<.13&&Math.abs(sight.ndc[1])<.13,
+       'portrait aim sight no longer centered '+JSON.stringify(sight));
+     entry.benchmark.push({id,unbatched:base,optimized,sight,
        savedDrawCalls:median(base.drawCalls)-median(optimized.drawCalls),
        medianMsChange:optimized.medianMs-base.medianMs});
+   }
+   if(spec.isMobile){
+     // Rotation should restore the desktop gun offsets without an equipment
+     // switch and then re-apply portrait positioning when rotated back.
+     const before=await page.evaluate(()=>window.__foM07.fitStatus());
+     await page.setViewportSize({width:852,height:393});
+     const landscape=await page.evaluate(()=>window.__foM07.fitStatus());
+     assert.equal(landscape.shift.strength,0,'rotate-to-landscape failed');
+     await page.setViewportSize({width:393,height:852});
+     const portrait=await page.evaluate(()=>window.__foM07.fitStatus());
+     assert.equal(portrait.shift.strength,1,'rotate-back-to-portrait failed');
+     entry.rotation={before,landscape,portrait};
    }
    for(const {classId,altSlot} of [
     {classId:'medic',altSlot:2},{classId:'heavy',altSlot:4},
