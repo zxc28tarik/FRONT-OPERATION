@@ -5662,6 +5662,29 @@
       });
       // FO_MILIS05_END ADS artwork sight correction.
 
+      // FO_MILIS07_BEGIN portrait-fit: aspect-ratio-only visual gun placement.
+      // Keep the desktop view unchanged, shift narrow-screen hip models inward
+      // and slightly back. ADS compensates the X shift so the sight remains
+      // centered. No camera rays, ballistics, hitboxes or weapon stats change.
+      const FO_MILIS07_PORTRAIT_X=Object.freeze({
+        akm:.125,uzi:.112,svd:.132,pkm:.154,
+        tt33:.107,rpg7:.139,molotov:.092
+      });
+      function foMilis07ApplyPortraitFit(root,id){
+        if(!root.userData.foMilis07BasePosition)
+          root.userData.foMilis07BasePosition=root.position.clone();
+        root.position.copy(root.userData.foMilis07BasePosition);
+        const aspect=window.innerWidth/Math.max(1,window.innerHeight);
+        const strength=Math.max(0,Math.min(1,(.86-aspect)/.38));
+        const x=-strength*(FO_MILIS07_PORTRAIT_X[id]||0);
+        const z=-strength*.048;
+        root.position.x+=x;
+        root.position.z+=z;
+        root.userData.foMilis07Portrait={strength,x,z,aspect};
+        return root.userData.foMilis07Portrait;
+      }
+      // FO_MILIS07_END portrait-fit.
+
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
@@ -6016,6 +6039,7 @@
         root.scale.setScalar(fit[3]);
         root.userData.foMilis04CameraFit=fit[3];
         // FO_MILIS04_END camera-fit
+        foMilis07ApplyPortraitFit(root,id);
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         return true;
@@ -16732,8 +16756,12 @@ return {createExperimentalRig,createAdaptiveRigController};
         // FO_MILIS05: align *rendered sights*, not the bullet trajectory.
         const foMilisAdsView=player.team==='red'&&w
           ? FO_MILIS05_ADS_VISUAL[w.id] : null;
+        // Portrait hipfire moves the *model* inward; undo that translation
+        // only for ADS so the same 3D sight stays on the actual camera center.
+        const foPortraitX=foMilisAdsView
+          ? (currentViewmodelMesh?.userData?.foMilis07Portrait?.x||0) : 0;
         const targetVmX = adsFactor
-          ? align.adsX+(foMilisAdsView?.[0]||0) : bobX;
+          ? align.adsX+(foMilisAdsView?.[0]||0)-foPortraitX : bobX;
         const targetVmY = (adsFactor
           ? align.adsY+(foMilisAdsView?.[1]||0) : bobY) - (player.reloading ? Math.sin(Math.min(1, (1 - player.reloadTimer / Math.max(0.01, player.reloadDuration))) * Math.PI) * 0.14 : 0) - player.switchAnim * 0.16;
         const targetVmZ = adsFactor ? align.adsZ : 0;
@@ -21073,6 +21101,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        // FO_MILIS07: recompute the art-only offset on portrait rotation.
+        if(currentViewmodelMesh?.userData?.foMilisModelId)
+          foMilis07ApplyPortraitFit(
+            currentViewmodelMesh,currentViewmodelMesh.userData.foMilisModelId);
       });
 
       // =========================================================================
