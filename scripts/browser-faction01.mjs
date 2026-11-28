@@ -12,6 +12,30 @@ assert(src.includes('FO_FACTION01_BEGIN arsenal')&&src.includes('FO_FACTION02_BE
 const hook=String.raw`
 window.__foFactionQA={
  ready:()=>!!FO_MAPS.deathmatch&&!!document.getElementById('fo-faction-red'),
+ milisWeapon(id){
+   if(player.team!=='red')throw Error('militia preview requires red player');
+   buildViewmodel(id);
+   const root=currentViewmodelMesh;
+   if(root?.userData?.foMilisModelId!==id)throw Error('missing independent visual identity '+id);
+   let meshes=0,triangles=0;
+   root.traverse(n=>{
+     if(!n.isMesh)return;
+     meshes++;
+     const g=n.geometry,indices=g?.index?.count||g?.attributes?.position?.count||0;
+     triangles+=Math.floor(indices/3);
+   });
+   renderer.render(scene,camera);renderer.getContext().finish();
+   const profile=WEAPONS[id];
+   const shot=id==='molotov'?null:sound._resolveWeaponProfile(profile.category,profile.id);
+   const flash=id==='molotov'?true:!!V273_FLASH_PROFILES[id];
+   const world=bots.filter(b=>b.team==='red').map(b=>({
+     role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
+   }));
+   return {id,meshes,triangles,muzzle:[vmRefs.muzzlePoint.position.x,
+      vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
+     flash,shot:!!shot,world,
+     drawCalls:renderer.info.render.calls};
+ },
  start(team,mode){
    const radio=document.querySelector('input[name="fo-faction"][value="'+team+'"]');
    radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));
@@ -118,6 +142,23 @@ try{
    await page.screenshot({path:path.join(out,fn),animations:'disabled'});
    report.scenarios.push({mode,team,...r,image:fn});
  }
+ // Verify distinctive full-resolution militia viewmodels and presentation-only world identity.
+ await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
+ report.weapons=[];
+ for(const id of ['akm','uzi','svd','pkm','tt33','rpg7','molotov']){
+   const r=await page.evaluate(id=>window.__foFactionQA.milisWeapon(id),id);
+   assert.equal(r.id,id);
+   assert(r.meshes>=10,'low-detail or absent militia model '+id);
+   assert(r.triangles>80,'missing modeled geometry '+id);
+   assert(r.flash,'missing flash visual profile '+id);
+   assert(id==='molotov'||r.shot,'missing audio shot identity '+id);
+   assert(r.drawCalls>0,'no WebGL submission for '+id);
+   assert(r.world.some(w=>w.weapon),'missing third-person militia weapon mapping');
+   const image='milis03-'+id+'.png';
+   await page.screenshot({path:path.join(out,image),animations:'disabled'});
+   report.weapons.push({...r,image});
+ }
+ await page.evaluate(()=>{initPlayerLoadout('assault');});
  // Molotov only on militia deathmatch; check impact, enemy-only fire, cleanup.
  await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
  report.molotov=await page.evaluate(()=>window.__foFactionQA.molotov());
@@ -130,7 +171,7 @@ try{
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
- console.log('PASS FACTION01 real Chromium/WebGL: six team/mode starts, ten class kits per mode, two teams, Uzi/RPG, Molotov damage and cleanup');
+ console.log('PASS FACTION01/MILIS03 Chromium/WebGL: six faction starts, seven modeled militia weapons, separate audio/flash profiles, Molotov combat and cleanup');
 }catch(e){
  process.exitCode=1;report.errors.push(String(e));
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
