@@ -5471,10 +5471,24 @@
         // V282: the incoming model follows a distinct soft presentation curve;
         // the actual slot switch and previous model disposal remain immediate.
         if(!aiming&&!shooting){
-          const arc=Math.sin(Math.PI*draw);
-          group.position.y+=profile.draw*(draw-easeDraw)-profile.draw*.35*arc;
-          group.rotation.x+=profile.tilt*(draw-easeDraw)-profile.tilt*.35*arc;
-          group.rotation.z-=profile.tilt*.20*arc;
+          // FO_MILIS07_BEGIN draw transition: a lowered incoming militia gun
+          // rises monotonically instead of appearing at rest, dipping, then
+          // returning. Pure render pose; actual slot timing is unchanged.
+          const milisDraw=['akm','uzi','svd','pkm','tt33','rpg7','molotov']
+            .includes(pose.id);
+          if(milisDraw){
+            const arrival=.86*easeDraw+.14*draw;
+            group.position.y-=profile.draw*.94*arrival;
+            group.rotation.x-=profile.tilt*.78*arrival;
+            group.rotation.z-=profile.tilt*.15*Math.sin(Math.PI*draw);
+            group.position.x+=profile.side*.52*arrival;
+          }else{
+            const arc=Math.sin(Math.PI*draw);
+            group.position.y+=profile.draw*(draw-easeDraw)-profile.draw*.35*arc;
+            group.rotation.x+=profile.tilt*(draw-easeDraw)-profile.tilt*.35*arc;
+            group.rotation.z-=profile.tilt*.20*arc;
+          }
+          // FO_MILIS07_END draw transition
           // V286: soften existing sprint orientation at transition boundaries.
           // Preserve the original ADS alignment and all recoil transforms.
           const delta=pose.sprint-sprintTarget;
