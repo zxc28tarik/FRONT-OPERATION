@@ -19,7 +19,7 @@ Bot kararları ve AI, isabet, hasar, mühimmat miktarı, atış hızı, gerçek 
 
 - Değiştirilmiş HTML'de GitHub Actions inline sözdizimi/genel regresyon: **PASS**, [#46172963228](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46172963228).
 - Tam HTML dışa aktarma, kaynakla birebir `cmp` ve SHA256 manifesti: **PASS**, [#46173007172](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46173007172); artifact `FRONT_OPERATION_MILIS10_HTML`, ID `15274760966`.
-- MİLİS10 için geliştirilmiş gerçek Chromium/WebGL doğrulaması: [#46173007062](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46173007062). Test başlatıldı; sonuç onaylanmadan PASS yazılmamalı. 7 milis silahı, hareketli şarjör/el, hareket sonu restore, 6 ADS, 3 mod × 2 takım ve Molotof kabulü incelenir.
+- MİLİS10 gerçek Chromium/WebGL doğrulaması: **PASS**, [#46172963208](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46172963208). 7 milis silahı, hareketli şarjör/el, hareket sonrası tam restore, 6 ADS, 3 mod × 2 takım ve Molotof test edildi. Karşılaştırma PNG ve JSON içeren `fo-faction01-real-webgl` artifact ID `15274875713`.
 - MİLİS09'dan taşınan uzun mobil QA [#46171613174](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46171613174) **FAIL**, tarayıcı ekran görüntüsü 30 saniye zaman aşımı. Bu oyun FPS regresyonu ölçümü değildir. MİLİS10 için fiziksel cihaz FPS kanıtı yok.
 
 ## Geri dönüş ve ölçüm sınırları
