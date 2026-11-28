@@ -40,6 +40,13 @@ window.__foFactionQA={
        throw Error('SVD scope still has an opaque barrel cap');
    }
    if(!root.userData.foMilis05ArtOnly)throw Error('milis05 visual marker missing');
+   const batching=root.userData.foMilis06Batch;
+   if(!batching?.refsIntact||!batching.trianglesPreserved)
+     throw Error('militia batching broke a magazine/slide reference or triangle count '+id);
+   if(batching.meshBefore-batching.meshAfter!==batching.savedDrawCalls)
+     throw Error('militia batch model count mismatch '+id);
+   if(batching.savedDrawCalls<(['pkm','uzi'].includes(id)?12:3))
+     throw Error('militia batching too weak '+id+' '+batching.savedDrawCalls);
    let meshes=0,triangles=0;
    root.traverse(n=>{
      if(!n.isMesh)return;
@@ -54,7 +61,7 @@ window.__foFactionQA={
    const world=bots.filter(b=>b.team==='red').map(b=>({
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
-   return {id,meshes,triangles,hands:actualHands.length,
+   return {id,meshes,triangles,hands:actualHands.length,batching,
      cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
@@ -204,6 +211,12 @@ try{
    assert.equal(r.id,id);
    assert(r.meshes>=10,'low-detail or absent militia model '+id);
    assert(r.triangles>80,'missing modeled geometry '+id);
+   const baselineTriangles={akm:1548,uzi:1932,svd:1838,pkm:2848,
+     tt33:824,rpg7:1640,molotov:551};
+   assert.equal(r.triangles,baselineTriangles[id],
+     'batching must preserve every visual triangle of '+id);
+   assert(r.batching.savedDrawCalls>=3,
+     'batching failed to reduce model draw calls '+id);
    assert(r.flash,'missing flash visual profile '+id);
    assert(id==='molotov'||r.shot,'missing audio shot identity '+id);
    assert(r.drawCalls>0,'no WebGL submission for '+id);
@@ -236,7 +249,7 @@ try{
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
- console.log('PASS MILIS05 Chromium/WebGL: factions, seven modeled militia weapons, six ADS sight previews, sound/flash identities, Molotov combat and cleanup');
+ console.log('PASS MILIS06 Chromium/WebGL: 7 render-equivalent batched militia models, 6 ADS sight views, all factions/modes, fire and cleanup');
 }catch(e){
  process.exitCode=1;report.errors.push(String(e));
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
