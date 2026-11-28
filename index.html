@@ -6041,7 +6041,12 @@
           shell(0,.055,-.064,.054,.028,.206,patina);
           box(.028,.058,-.055,.003,.018,.150,edge);
           box(.029,.050,-.043,.002,.024,.077,wear);
-          for(let i=0;i<7;i++)box(.030,.065,.007+i*.009,.003,.022,.004,S);
+          // FO_MILIS09: shallow engraved rear slide serrations, not a comb
+          // of tall teeth protruding beyond the steel slide silhouette.
+          for(let i=0;i<7;i++){
+            const etch=box(.028,.055,.007+i*.009,.0015,.011,.0035,patina);
+            etch.rotation.x=.18;
+          }
           rod(0,.033,-.180,.009,.056,D);
           const grip=box(0,-.068,.051,.043,.153,.060,wood);grip.rotation.x=-.19;
           // Tokarev slim grip scales, distinct medallion and frontstrap lines.
@@ -6072,8 +6077,10 @@
           const slideSeam=new THREE.Mesh(new THREE.BoxGeometry(.036,.003,.167),patina);
           slideSeam.position.set(0,.006,-.002);refs.slideMesh.add(slideSeam);
           for(let i=0;i<6;i++){
-            const tooth=new THREE.Mesh(new THREE.BoxGeometry(.003,.015,.004),steel);
-            tooth.position.set(.023,.001,.067-i*.012);refs.slideMesh.add(tooth);
+            const groove=new THREE.Mesh(new THREE.BoxGeometry(.0015,.006,.003),edge);
+            groove.position.set(.0215,-.001,.067-i*.012);
+            groove.rotation.x=.16;
+            refs.slideMesh.add(groove);
           }
           root.userData.foMilis09Art='tt33-slim-scales-slide-serrations-trigger';
           refs.muzzlePoint.position.set(0,.033,-.214);
