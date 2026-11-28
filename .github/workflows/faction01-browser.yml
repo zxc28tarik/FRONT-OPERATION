@@ -10,6 +10,7 @@ on:
       - test/fo-milis07-platform-switch-perf
       - art/fo-milis09-weapon-silhouettes
       - art/fo-milis10-metal-reload-grip
+      - art/fo-ai-visual01
   workflow_dispatch:
 permissions:
   contents: read

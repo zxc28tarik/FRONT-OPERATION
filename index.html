@@ -5803,6 +5803,24 @@
         foMilis10CachedRoughness=tex;
         return tex;
       }
+      // FO_VISUAL01: one small, deterministic artwork texture shared by both perspectives.
+      let foVisual01WoodCache=null;
+      function foVisual01WoodSurface(){
+        if(foVisual01WoodCache)return foVisual01WoodCache;
+        const w=64,h=32,data=new Uint8Array(w*h*4);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const u=x/w*Math.PI*2,v=y/h*Math.PI*2;
+          const contour=Math.sin(3*v+.34*Math.sin(u)+.21*Math.sin(2*u-v));
+          const grain=Math.sin(11*v+.55*Math.sin(u+v));
+          const value=Math.round(235+9*contour+5*grain+3*Math.cos(2*u+v));
+          const i=(y*w+x)*4;data[i]=value;data[i+1]=Math.max(0,value-3);data[i+2]=Math.max(0,value-5);data[i+3]=255;
+        }
+        const texture=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps=true;texture.needsUpdate=true;texture.name='FO_VISUAL01_wood_surface_shared';
+        foVisual01WoodCache=texture;return texture;
+      }
       // FO_MILIS10_END shared finish.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
@@ -5810,8 +5828,9 @@
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
         const D=WEAPON_MATS.metalDark,M=WEAPON_MATS.gunmetal,S=WEAPON_MATS.metalSteel,
               B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
-        const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
-              woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
+        const woodSurface=foVisual01WoodSurface();
+        const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:woodSurface}),
+              woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94,map:woodSurface}),
               wear=new THREE.MeshStandardMaterial({color:0x65706b,roughness:.67,metalness:.56}),
               khaki=new THREE.MeshStandardMaterial({color:0x93856b,roughness:.97}),
               glass=new THREE.MeshStandardMaterial({color:0x537163,roughness:.19,metalness:0,transparent:true,opacity:.64,depthWrite:false}),
@@ -5866,7 +5885,7 @@
         // Tiny metal parts share existing opaque materials so MILIS06 can
         // merge them. Do not move firing/ADS anchors or alter WEAPONS stats.
         const darkenedWood=new THREE.MeshStandardMaterial({
-          color:0x483127,roughness:.91,metalness:0
+          color:0x483127,roughness:.91,metalness:0,map:woodSurface
         });
         const frontRivet=(x,y,z,mat=edge)=>{
           const rivet=part(new THREE.CylinderGeometry(.0046,.0046,.0028,8),
@@ -9709,9 +9728,11 @@
         ];
         // Keep the approved torso vertex-based seam/contact shading on civilian cloth.
         for(const outfit of outfits){
-          const m=outfit.cloth.clone();
-          m.vertexColors=true;m.needsUpdate=true;
-          m.name='FO_MILIS03_FABRIC';outfit.clothContact=m;
+          for(const garment of ['cloth','pants']){
+            const m=outfit[garment].clone();
+            m.vertexColors=true;m.needsUpdate=true;
+            m.name='FO_MILIS03_FABRIC';outfit[garment+'Contact']=m;
+          }
         }
         // FO_MILIS04: let the approved sculpted torso be the actual shirt.
         // The previous two deep rectangular front panels read as body armour.
@@ -9760,8 +9781,40 @@
         ]);
         FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,
           faceDark:plain(0x292521),stubble:plain(0x40352d),
-          sleevePatch:plain(0x8d4640),weaponWood:plain(0x62472d)};
+          sleevePatch:plain(0x8d4640),
+          weaponWood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
+          weaponBody:new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
+          weaponDark:new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46})};
         return FO_MILIS02_ASSETS;
+      }
+      function foVisual01GarmentMaterial(mesh,outfit,kind){
+        const colors=mesh.geometry?.getAttribute?.('color');
+        return colors&&mesh.material?.vertexColors===true?outfit[kind+'Contact']:outfit[kind];
+      }
+      function foVisual01RecolorGarments(root,model,outfit,kind,colors){
+        const similar=(a,b)=>Math.abs((a>>16&255)-(b>>16&255))<25&&
+          Math.abs((a>>8&255)-(b>>8&255))<25&&Math.abs((a&255)-(b&255))<25;
+        function visit(n){
+          // Do not traverse a weapon, head, or role-kit subtree as fabric.
+          if(n===model.weaponPivot||n===model.head||n.userData?.v149Pack)return;
+          if(n.isMesh&&n.material&&!Array.isArray(n.material)){
+            const source=n.material,hex=source.color?.getHex?.(),name=source.name||'',ud=n.userData||{};
+            const isCloth=ud.v247Tailored||ud.v164Textile?.startsWith('uniform-')||name==='V112 camouflage'||
+              (!ud.v249Finish&&hex!==undefined&&colors.some(c=>similar(hex,c)));
+            if(isCloth)n.material=foVisual01GarmentMaterial(n,outfit,kind);
+          }
+          for(const child of n.children||[])visit(child);
+        }
+        visit(root);
+      }
+      function foVisual01WorldFinish(node,classId,assets){
+        if(!node.isMesh)return null;
+        const part=node.userData?.v263Part;
+        const compact=classId==='medic'||classId==='engineer';
+        if(part==='body')return assets.weaponBody;
+        if(part==='stock')return compact?assets.weaponDark:assets.weaponWood;
+        if(part==='guard')return classId==='assault'||classId==='sniper'?assets.weaponWood:classId==='heavy'?assets.weaponBody:assets.weaponDark;
+        return null;
       }
       function foApplyMilis02Visual(model,classId,variant){
         const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
@@ -9791,27 +9844,15 @@
         }
         // Repaint only inherited garment fabric, not weapons, skin or class kits.
         const uniform=[0x563536,0x634547,0x3d292d],trousers=[0x3e2c2e];
-        const similar=(a,b)=>Math.abs((a>>16&255)-(b>>16&255))<25&&
-          Math.abs((a>>8&255)-(b>>8&255))<25&&Math.abs((a&255)-(b&255))<25;
-        const recolor=(root,colors,material)=>{
-          root.traverse(n=>{
-            if(!n.isMesh||!n.material||Array.isArray(n.material)||
-              n===model.weaponPivot||n.userData?.v149Pack)return;
-            const source=n.material,hex=source.color?.getHex?.(),name=source.name||'';
-            const isCloth=n.userData?.v247Tailored||name==='V112 camouflage'||
-              (hex!==undefined&&colors.some(c=>similar(hex,c)));
-            if(isCloth)n.material=n.userData?.v163Contact&&material===O.cloth?O.clothContact:material;
-          });
-        };
-        recolor(model.upperBody,uniform,O.cloth);
+        foVisual01RecolorGarments(model.upperBody,model,O,'cloth',uniform);
         for(const hip of [model.leftHip,model.rightHip])
-          recolor(hip,[...uniform,...trousers],O.pants);
+          foVisual01RecolorGarments(hip,model,O,'pants',[...uniform,...trousers]);
         // The maroon military pelvic shell was still showing as a thick belt.
         const waist=model.root.children.find(n=>n.userData?.v245Pelvis);
         if(waist)waist.material=O.pants;
         model.root.traverse(n=>{
           const joint=n.userData?.v154Joint;
-          if(joint)n.material=(joint==='hip'||joint==='knee')?O.pants:O.cloth;
+          if(joint)n.material=foVisual01GarmentMaterial(n,O,(joint==='hip'||joint==='knee')?'pants':'cloth');
         });
         const attach=(parent,name,geometry,material)=>{
           const m=new THREE.Mesh(geometry,material);
@@ -9849,9 +9890,12 @@
             stock.scale.z*=.56;
             stock.position.z+=.032;
           }else if(['assault','sniper','heavy'].includes(classId)){
-            stock.material=A.weaponWood;
             if(classId==='assault')receiver.scale.y*=1.05;
           }
+        }
+        for(const n of gun){
+          if(n===model.muzzleFlash)continue;
+          const finish=foVisual01WorldFinish(n,classId,A);if(finish)n.material=finish;
         }
         model.root.userData.foMilisWeapon={
           assault:'akm',medic:'uzi',engineer:'uzi',sniper:'svd',heavy:'pkm'
@@ -14132,6 +14176,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(proto===Object.prototype||proto===null)for(const item of Object.values(value))visit(item);
         };
         visit(SOLDIER_SHARED);visit(SOLDIER_V11_DETAIL_GEOMETRIES);visit(V273_MUZZLE_ASSETS);
+        visit(FO_MILIS02_ASSETS); // persistent militia outfit and weapon art caches
         foV344SoldierResources(liveScene,shared);
         for(const root of roots)foV344SoldierResources(root,retired);
         let released=0;
