@@ -1,0 +1,33 @@
+name: FO MILIS07 PC and emulated mobile visual-performance verification
+on:
+  push:
+    branches:
+      - test/fo-milis07-platform-switch-perf
+      - art/fo-milis09-weapon-silhouettes
+    paths:
+      - 'index.html'
+      - 'scripts/browser-milis07-platform-perf.mjs'
+      - '.github/workflows/milis07-platform-perf.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  militia-platform-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test-only Chromium and Three.js
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0 three@0.128.0
+          npx playwright install --with-deps chromium
+      - name: Benchmark PC/mobile viewport and verify rapid weapon switching
+        run: node scripts/browser-milis07-platform-perf.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fo-milis07-platform-qa
+          path: test-artifacts/milis07/

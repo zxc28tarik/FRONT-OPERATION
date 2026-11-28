@@ -1,0 +1,35 @@
+name: FRONT OPERATION MILIS10 playable HTML
+on:
+  push:
+    branches:
+      - art/fo-milis10-metal-reload-grip
+    paths:
+      - 'index.html'
+      - '.github/workflows/export-milis10-html.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and package exact game HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '<!DOCTYPE html>' index.html
+          grep -q 'FO_MILIS10_BEGIN' index.html
+          grep -q 'foMilis10MetalRoughness' index.html
+          grep -q 'FO_MILIS09_BEGIN weapon identity refinement' index.html
+          mkdir -p export
+          cp index.html export/FRONT_OPERATION_MILIS10.html
+          cmp index.html export/FRONT_OPERATION_MILIS10.html
+          sha256sum index.html export/FRONT_OPERATION_MILIS10.html > export/SHA256.txt
+          git rev-parse HEAD > export/COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FRONT_OPERATION_MILIS10_HTML
+          path: export/
+          if-no-files-found: error
+          retention-days: 30
