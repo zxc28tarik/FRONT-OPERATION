@@ -5650,6 +5650,22 @@
           const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
         };
         const box=(x,y,z,w,h,d,mat=D)=>part(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+        // FO_MILIS04_BEGIN low-cost shaped housings, rather than square silhouettes.
+        const steel=new THREE.MeshStandardMaterial({color:0x4d5655,roughness:.67,metalness:.33}),
+              edge=new THREE.MeshStandardMaterial({color:0x68716b,roughness:.60,metalness:.40}),
+              patina=new THREE.MeshStandardMaterial({color:0x3a4440,roughness:.77,metalness:.23}),
+              milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
+              milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
+              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0});
+        const shell=(x,y,z,w,h,d,mat=steel)=>{
+          const bevel=Math.min(.006,w*.10,h*.12,d*.045);
+          return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
+        };
+        const screw=(x,y,z)=>{
+          const stud=part(new THREE.CylinderGeometry(.0042,.0042,.003,8),edge,x,y,z);
+          stud.rotation.z=Math.PI/2;return stud;
+        };
+        // FO_MILIS04_END shaped housings
         const rod=(x,y,z,r,length,mat=M,radial=10)=>{
           const mesh=part(new THREE.CylinderGeometry(r,r,length,radial),mat,x,y,z);
           mesh.rotation.x=Math.PI/2;return mesh;
@@ -5669,9 +5685,17 @@
           strap.name='FO_MILIS03_sling';return strap;
         };
         const hands=(right,left,rightStyle='pistol_grip',leftStyle='foregrip_horizontal')=>{
-          const r=createFirstPersonHandArm('right',rightStyle);r.position.set(...right);root.add(r);
+          const r=createFirstPersonHandArm('right',rightStyle);
+          const dressMilisHand=(h)=>h.traverse(n=>{
+            if(!n.isMesh)return;
+            if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
+            else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
+            else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
+              n.material=milisGlove;
+          });
+          dressMilisHand(r);r.position.set(...right);root.add(r);
           if(left){
-            const l=createFirstPersonHandArm('left',leftStyle);l.position.set(...left);
+            const l=createFirstPersonHandArm('left',leftStyle);dressMilisHand(l);l.position.set(...left);
             l.userData.v267SupportHand=true;root.add(l);
           }
         };
@@ -5687,14 +5711,23 @@
         };
         if(id==='akm'){
           // Stamped receiver, wooden lower furniture and recognisable curved magazine.
-          box(0,.004,-.052,.071,.082,.23,D);
-          box(0,.052,-.066,.064,.018,.198,wear);
+          shell(0,.004,-.052,.071,.082,.23,steel);
+          shell(0,.052,-.066,.062,.017,.198,patina);
+          // Stamped receiver wall, ejection flap, retaining pins, fixed iron sight.
+          box(.037,.005,-.062,.004,.048,.168,edge);
+          box(.041,.013,-.055,.003,.023,.064,D);
+          box(.045,.016,-.048,.005,.015,.055,wear);
+          screw(.044,-.019,.027);screw(.044,-.019,-.108);
           box(.038,.004,-.060,.005,.030,.106,M);box(.042,.007,-.049,.006,.015,.057,S);
           box(0,-.061,.057,.035,.100,.048,G);
           const mag=longMagazine(-.068,.118);mag.rotation.x=-.22;
           box(0,-.158,-.098,.043,.028,.055,M);
-          box(0,.003,-.271,.064,.061,.226,wood);
-          box(0,.039,-.280,.047,.020,.215,woodEdge);
+          shell(0,.003,-.271,.064,.061,.226,wood);
+          shell(0,.039,-.280,.047,.020,.215,woodEdge);
+          box(.032,.001,-.281,.002,.030,.187,woodEdge);
+          box(-.032,.001,-.281,.002,.029,.187,woodEdge);
+          // Short wood grain insets read as separate furniture panels in hipfire.
+          for(const z of [-.355,-.302,-.247])box(.033,.008,z,.002,.009,.026,wood);
           for(const z of [-.360,-.286,-.214])box(.034,-.002,z,.005,.045,.008,wear);
           rod(0,.013,-.460,.010,.255,D);rod(0,.013,-.550,.014,.041,M);
           box(0,.048,-.432,.032,.030,.027,M);sight(-.528,.056);
@@ -5705,8 +5738,13 @@
           hands([.008,-.070,.048],[-.014,-.025,-.257]);
         }else if(id==='uzi'){
           // Rectangular stamped receiver, grip-fed magazine and folding wire stock.
-          box(0,.006,-.066,.086,.105,.245,D);
-          box(0,.066,-.068,.080,.018,.206,M);
+          shell(0,.006,-.066,.079,.100,.242,steel);
+          shell(0,.066,-.068,.076,.016,.209,patina);
+          // Uzi stamped side cover with lower cutout and raised charging channel.
+          box(.041,.015,-.074,.004,.062,.177,edge);
+          box(.045,.019,-.062,.003,.025,.095,patina);
+          box(0,.080,-.096,.025,.009,.104,D);
+          screw(.046,.050,.015);screw(.046,-.030,.013);
           box(.045,.028,-.053,.003,.035,.086,S);
           for(let i=0;i<5;i++)box(.043,.062,-.155+i*.029,.004,.009,.012,wear);
           rod(0,.013,-.229,.012,.118,M);rod(0,.013,-.270,.015,.024,D);
@@ -5727,12 +5765,16 @@
           hands([.007,-.093,.051],[-.018,-.031,-.120]);
         }else if(id==='svd'){
           // Long wooden precision rifle with small offset scope and slender barrel.
-          box(0,.005,-.053,.066,.079,.253,M);
+          shell(0,.005,-.053,.064,.075,.253,steel);
+          box(.033,.016,-.062,.003,.033,.139,patina);
+          box(.036,.013,-.110,.003,.016,.029,edge);
           box(.035,.022,-.082,.004,.030,.108,S);
           box(0,-.090,-.069,.048,.125,.055,M);
           refs.magazineMesh=box(0,-.135,-.073,.046,.135,.053,D);
-          box(0,.006,-.371,.068,.068,.339,wood);
-          box(0,.043,-.371,.059,.009,.310,woodEdge);
+          shell(0,.006,-.371,.068,.063,.339,wood);
+          shell(0,.043,-.371,.059,.009,.310,woodEdge);
+          box(.035,-.011,-.375,.002,.025,.274,woodEdge);
+          for(const z of [-.48,-.43,-.38,-.33])box(.038,-.002,z,.003,.008,.032,wood);
           for(let i=0;i<4;i++)box(.036,.013,-.490+i*.071,.005,.041,.012,woodEdge);
           rod(0,.012,-.641,.010,.260,D);rod(0,.012,-.774,.017,.049,M);
           box(0,.053,-.668,.027,.045,.020,M);sight(.062,.060);
@@ -5750,15 +5792,21 @@
           hands([.008,-.084,.032],[-.020,-.025,-.345]);
         }else if(id==='pkm'){
           // Heavy box receiver, belt carrier, folding bipod and wooden butt.
-          box(0,.013,-.084,.105,.117,.291,M);
-          box(0,.082,-.115,.087,.026,.205,D);
+          shell(0,.013,-.084,.096,.106,.283,steel);
+          shell(0,.082,-.115,.081,.022,.205,patina);
+          box(.050,.023,-.088,.004,.061,.191,edge);
+          for(const z of [-.192,-.137,-.082,-.027])box(.054,.038,z,.003,.007,.022,patina);
+          screw(.054,-.011,.013);screw(.054,-.021,-.161);
           box(.053,.020,-.118,.007,.032,.174,S);
-          box(0,.015,-.384,.087,.079,.297,wear);
+          shell(0,.015,-.384,.080,.069,.286,steel);
+          for(const z of [-.48,-.41,-.34,-.27])box(.042,.019,z,.004,.032,.019,patina);
           for(let i=0;i<5;i++)box(.046,.001,-.506+i*.056,.005,.046,.011,M);
           rod(0,.025,-.621,.016,.244,D,12);
           rod(0,.025,-.737,.021,.039,M,12);sight(-.661,.087);
           box(0,-.065,.059,.041,.102,.050,G);
-          const beltBox=box(.092,-.078,-.091,.122,.112,.134,O);
+          const beltBox=shell(.092,-.078,-.091,.114,.105,.130,O);
+          box(.151,-.054,-.090,.002,.061,.109,patina);
+          box(.151,-.015,-.090,.004,.008,.105,edge);
           beltBox.name='FO_MILIS03_ammo_box';refs.magazineMesh=beltBox;
           box(.092,-.019,-.092,.126,.010,.142,M);
           for(let i=0;i<6;i++)box(.029+i*.016,.044,-.122,.007,.014,.021,B);
@@ -5773,8 +5821,9 @@
           hands([.01,-.083,.060],[-.026,-.031,-.328]);
         }else if(id==='tt33'){
           // Narrow Tokarev silhouette, squared steel slide and ribbed wood grip.
-          box(0,.030,-.060,.054,.055,.214,M);
-          box(0,.055,-.064,.056,.031,.206,D);
+          shell(0,.030,-.060,.053,.053,.214,steel);
+          shell(0,.055,-.064,.054,.028,.206,patina);
+          box(.028,.058,-.055,.003,.018,.150,edge);
           box(.029,.050,-.043,.002,.024,.077,wear);
           for(let i=0;i<7;i++)box(.030,.065,.007+i*.009,.003,.022,.004,S);
           rod(0,.033,-.180,.009,.056,D);
@@ -5790,7 +5839,9 @@
           hands([.006,-.054,.068],null);
         }else if(id==='rpg7'){
           // Distinct rocket silhouette with flared rear, bulbous projectile and wooden grips.
-          rod(0,.014,-.066,.035,.745,O,14);
+          rod(0,.014,-.066,.033,.745,O,14);
+          rod(0,.014,-.128,.035,.270,patina,14);
+          for(const z of [-.29,-.03,.20])rod(0,.014,z,.038,.014,steel,12);
           rod(0,.014,.200,.044,.115,M,14);
           cone(0,.014,.344,.074,.038,.147,D);
           rod(0,.014,-.310,.047,.060,M,14);
@@ -5812,6 +5863,8 @@
         }else if(id==='molotov'){
           // Transparent bottle shell, inner fluid, worn paper label and rag.
           part(new THREE.CylinderGeometry(.034,.043,.168,12),glass,0,-.013,0);
+          box(0,-.051,.035,.078,.059,.008,khaki);
+          box(0,-.064,.040,.064,.012,.009,woodEdge);
           part(new THREE.CylinderGeometry(.030,.036,.075,12),liquid,0,-.061,0);
           part(new THREE.CylinderGeometry(.036,.037,.064,12),khaki,0,-.052,.002);
           rod(0,.085,0,.015,.043,glass,10).rotation.x=0;
@@ -5825,6 +5878,21 @@
           root.position.set(.154,-.167,-.282);
           hands([.015,-.033,.018],null,'knife_grip');
         }
+        // FO_MILIS04_BEGIN camera-fit: preserve weapon pivots, equip mechanics and muzzle.
+        // The muzzle/eject anchors are descendants, so gun and flash remain registered.
+        const fit={
+          akm:[.037,-.024,-.075,.89],
+          uzi:[.040,-.029,-.090,.88],
+          svd:[.038,-.022,-.075,.88],
+          pkm:[.048,-.036,-.103,.84],
+          tt33:[.024,-.016,-.055,.92],
+          rpg7:[.045,-.036,-.107,.84],
+          molotov:[.020,-.015,-.052,.94]
+        }[id];
+        root.position.x+=fit[0];root.position.y+=fit[1];root.position.z+=fit[2];
+        root.scale.setScalar(fit[3]);
+        root.userData.foMilis04CameraFit=fit[3];
+        // FO_MILIS04_END camera-fit
         root.userData.foMilisModelId=id;
         return true;
       }
