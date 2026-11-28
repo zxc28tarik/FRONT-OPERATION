@@ -5441,6 +5441,15 @@
       });
       // MILIS07: a single immutable model-ID lookup, no array allocation per frame.
       const FO_MILIS07_DRAW_SET=new Set(['akm','uzi','svd','pkm','tt33','rpg7','molotov']);
+      // FO_MILIS10_BEGIN: render-only reload profiles. No timer or ammo changes.
+      const FO_MILIS10_RELOAD_VISUAL=Object.freeze({
+        akm:Object.freeze({depth:.013,tilt:.16,hand:.012,roll:.052}),
+        uzi:Object.freeze({depth:.006,tilt:-.09,hand:.008,roll:-.030}),
+        svd:Object.freeze({depth:.011,tilt:.105,hand:.012,roll:.044}),
+        pkm:Object.freeze({depth:.005,tilt:.035,hand:.015,roll:.035}),
+        tt33:Object.freeze({depth:.003,tilt:.055,hand:0,roll:0})
+      });
+      // FO_MILIS10_END reload profiles.
       const v287Clamp=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
       function v287Ease(x){x=v287Clamp(x);return x*x*(3-2*x);}
       function v287Window(t,a,b,c,d){return v287Ease((t-a)/(b-a))*(1-v287Ease((t-c)/(d-c)));}
@@ -5511,10 +5520,33 @@
             support.position.x-=reach*profile.side*.8;
             support.rotation.z+=reach*profile.turn*.7;
           }
+          // FO_MILIS10: distinct magazine extraction arcs, pure render pose.
+          const visual=FO_MILIS10_RELOAD_VISUAL[pose.id];
+          if(visual){
+            const cant=v287Window(t,.14,.34,.53,.83);
+            mag.position.z+=out*visual.depth;
+            mag.rotation.x-=cant*visual.tilt;
+            if(support&&refs.supportRest){
+              support.position.z-=reach*visual.hand;
+              support.rotation.x+=reach*visual.roll;
+            }
+          }
         }else if(actor.reloading&&support&&profile.hand){
           // Existing two-hand utility/launcher model, compact visual shift only.
           support.position.y-=reach*profile.hand;
           support.rotation.z+=reach*profile.turn;
+          if(pose.id==='rpg7'){
+            support.position.z-=reach*.012;
+            support.rotation.x+=reach*.048;
+          }
+        }
+        // FO_MILIS10: settled running grip; ADS and reload remain untouched.
+        if(!actor.reloading&&!aiming&&!shooting&&support&&
+           FO_MILIS07_DRAW_SET.has(pose.id)){
+          const settle=v287Ease(pose.sprint);
+          support.position.y-=settle*.006*profile.heft;
+          support.rotation.x+=settle*.032;
+          support.rotation.z-=settle*.018;
         }
         // V285: use the already existing knife swing phase for a small
         // wrist follow-through. Single-use gear keeps its immediate slot switch.
@@ -5685,6 +5717,30 @@
       }
       // FO_MILIS07_END portrait-fit.
 
+      // FO_MILIS10_BEGIN: shared deterministic 32x32 steel roughness.
+      // Green-channel texture is cached for all future weapon switches.
+      let foMilis10CachedRoughness=null;
+      function foMilis10RoughnessTexture(){
+        if(foMilis10CachedRoughness)return foMilis10CachedRoughness;
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const hash=(Math.imul(x+31,73856093)^Math.imul(y+17,19349663))>>>0;
+          const grain=(hash%25)-12;
+          const brush=y%8===0?-13:y%8===1?-5:0;
+          const value=Math.max(175,Math.min(247,222+grain+brush));
+          const k=(y*n+x)*4;
+          data[k]=255;data[k+1]=value;data[k+2]=255;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS10_metal_roughness_shared';
+        foMilis10CachedRoughness=tex;
+        return tex;
+      }
+      // FO_MILIS10_END shared finish.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
@@ -5693,7 +5749,7 @@
               B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
         const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
               woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
-              wear=new THREE.MeshStandardMaterial({color:0x58605b,roughness:.7,metalness:.42}),
+              wear=new THREE.MeshStandardMaterial({color:0x65706b,roughness:.67,metalness:.56}),
               khaki=new THREE.MeshStandardMaterial({color:0x93856b,roughness:.97}),
               glass=new THREE.MeshStandardMaterial({color:0x537163,roughness:.19,metalness:0,transparent:true,opacity:.64,depthWrite:false}),
               liquid=new THREE.MeshStandardMaterial({color:0x72512f,roughness:.42,metalness:0,transparent:true,opacity:.85});
@@ -5702,12 +5758,15 @@
         };
         const box=(x,y,z,w,h,d,mat=D)=>part(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
         // FO_MILIS04_BEGIN low-cost shaped housings, rather than square silhouettes.
-        const steel=new THREE.MeshStandardMaterial({color:0x4d5655,roughness:.67,metalness:.33}),
-              edge=new THREE.MeshStandardMaterial({color:0x68716b,roughness:.60,metalness:.40}),
-              patina=new THREE.MeshStandardMaterial({color:0x3a4440,roughness:.77,metalness:.23}),
+        const steel=new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
+              edge=new THREE.MeshStandardMaterial({color:0x727b76,roughness:.56,metalness:.65}),
+              patina=new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46}),
               milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
               milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
               milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0});
+        // FO_MILIS10: zero additional meshes; cached per-session roughness.
+        const metalGrain=foMilis10RoughnessTexture();
+        for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
         const shell=(x,y,z,w,h,d,mat=steel)=>{
           const bevel=Math.min(.006,w*.10,h*.12,d*.045);
           return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
@@ -6168,6 +6227,7 @@
         foMilis07ApplyPortraitFit(root,id);
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
+        root.userData.foMilis10MetalRoughness=true;
         return true;
       }
       // FO_MILIS03_END viewmodel
