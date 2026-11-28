@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - art/fo-faction01-team-weapons-molotov
+      - art/fo-milis03-weapon-identity
   workflow_dispatch:
 permissions:
   contents: read
