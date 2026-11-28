@@ -5634,6 +5634,19 @@
 
       // FO_V336_END viewmodel-helper
 
+      // FO_MILIS05_BEGIN ADS artwork sight correction.
+      // Camera model placement only; never change actual aim vectors or WEAPONS stats.
+      // X/Y visual offsets were calibrated with 6 Chromium projected sight references.
+      const FO_MILIS05_ADS_VISUAL=Object.freeze({
+        akm:Object.freeze([-.042,.038]),
+        uzi:Object.freeze([-.030,.018]),
+        svd:Object.freeze([-.0606,.007]),
+        pkm:Object.freeze([-.053,.028]),
+        tt33:Object.freeze([-.050,-.002]),
+        rpg7:Object.freeze([-.0536,.007])
+      });
+      // FO_MILIS05_END ADS artwork sight correction.
+
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
@@ -16576,8 +16589,13 @@ return {createExperimentalRig,createAdaptiveRigController};
 
         const align = (w && w.adsAlign) ? w.adsAlign : { adsX: -0.17, adsY: 0.085, adsZ: -0.075, hipRotX: 0, hipRotY: 0 };
         const adsFactor = (player.ads && !(w && w.category === 'sniper' && player.scopeStage > 0)) ? 1 : 0;
-        const targetVmX = adsFactor ? align.adsX : bobX;
-        const targetVmY = (adsFactor ? align.adsY : bobY) - (player.reloading ? Math.sin(Math.min(1, (1 - player.reloadTimer / Math.max(0.01, player.reloadDuration))) * Math.PI) * 0.14 : 0) - player.switchAnim * 0.16;
+        // FO_MILIS05: align *rendered sights*, not the bullet trajectory.
+        const foMilisAdsView=player.team==='red'&&w
+          ? FO_MILIS05_ADS_VISUAL[w.id] : null;
+        const targetVmX = adsFactor
+          ? align.adsX+(foMilisAdsView?.[0]||0) : bobX;
+        const targetVmY = (adsFactor
+          ? align.adsY+(foMilisAdsView?.[1]||0) : bobY) - (player.reloading ? Math.sin(Math.min(1, (1 - player.reloadTimer / Math.max(0.01, player.reloadDuration))) * Math.PI) * 0.14 : 0) - player.switchAnim * 0.16;
         const targetVmZ = adsFactor ? align.adsZ : 0;
 
         viewmodelGroup.position.x += (targetVmX - viewmodelGroup.position.x) * Math.min(1, dt * 18);
