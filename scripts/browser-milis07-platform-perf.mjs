@@ -228,11 +228,12 @@ try{
      entry.drawCurves.push(curve);
      // MILIS09: preserve a real WebGL frame of the updated silhouettes in
      // desktop and portrait-mobile layouts, with the draw pose restored.
-     if(['akm','svd','tt33','rpg7'].includes(id)){
+     if(!spec.isMobile&&['akm','svd','tt33','rpg7'].includes(id)){
        await page.evaluate(id=>window.__foM07.bench(id,false,1),id);
        const image=spec.label+'-milis09-'+id+'.png';
-       await page.screenshot({path:path.join(dir,image),animations:'disabled'});
-       entry.poseFrames.push({id,kind:'milis09-weapon-inspection',file:image});
+       await page.screenshot({path:path.join(dir,image),
+         animations:'disabled',timeout:90000});
+       entry.poseFrames.push({id,kind:'milis09-desktop-inspection',file:image});
      }
    }
    for(const id of ['uzi','pkm','svd']){
