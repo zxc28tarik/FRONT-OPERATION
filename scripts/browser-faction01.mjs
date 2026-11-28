@@ -40,6 +40,30 @@ window.__foFactionQA={
        throw Error('SVD scope still has an opaque barrel cap');
    }
    if(!root.userData.foMilis05ArtOnly)throw Error('milis05 visual marker missing');
+   const milis09Names={
+     akm:'akm-curved-mag-selector-gas-tube',
+     svd:'svd-thumbhole-stock-optic-turrets',
+     tt33:'tt33-slim-scales-slide-serrations-trigger',
+     rpg7:'rpg7-rocket-fins-reinforced-tube-sight'
+   };
+   if(milis09Names[id]&&root.userData.foMilis09Art!==milis09Names[id])
+     throw Error('missing upgraded MILIS09 weapon identity '+id);
+   if(id==='akm'&&(!vmRefs.magazineMesh?.children?.length||
+     vmRefs.magazineMesh.children.length<5))
+     throw Error('AKM curved magazine must animate as one assembly');
+   if(id==='tt33'&&(!vmRefs.slideMesh?.parent||
+     vmRefs.slideMesh.children.length<7))
+     throw Error('TT33 slide serrations detached from moving slide');
+   if(id==='svd'&&!root.children.some(n=>n.name==='FO_MILIS09_scope_turret'))
+     throw Error('SVD elevation adjustment lost');
+   if(['akm','tt33'].includes(id)){
+     const old=vmRefs.magazineMesh?.position.clone();
+     const t=vmRefs.v287Pose;
+     if(!t?.entries?.some(e=>e.node===vmRefs.magazineMesh))
+       throw Error('animated magazine missing render pose '+id);
+     if(old&&!vmRefs.magazineMesh.position.equals(old))
+       throw Error('magazine shifted before render '+id);
+   }
    const batching=root.userData.foMilis06Batch;
    if(!batching?.refsIntact||!batching.trianglesPreserved)
      throw Error('militia batching broke a magazine/slide reference or triangle count '+id);
@@ -213,8 +237,12 @@ try{
    assert(r.triangles>80,'missing modeled geometry '+id);
    const baselineTriangles={akm:1548,uzi:1932,svd:1838,pkm:2848,
      tt33:824,rpg7:1640,molotov:551};
-   assert.equal(r.triangles,baselineTriangles[id],
-     'batching must preserve every visual triangle of '+id);
+   if(['akm','svd','tt33','rpg7'].includes(id))
+     assert(r.triangles>baselineTriangles[id]+90,
+       'MILIS09 model did not gain expected mechanical detail '+id);
+   else
+     assert.equal(r.triangles,baselineTriangles[id],
+       'untouched MILIS06 weapon triangle regression '+id);
    assert(r.batching.savedDrawCalls>=3,
      'batching failed to reduce model draw calls '+id);
    assert(r.flash,'missing flash visual profile '+id);
@@ -249,7 +277,7 @@ try{
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
- console.log('PASS MILIS06 Chromium/WebGL: 7 render-equivalent batched militia models, 6 ADS sight views, all factions/modes, fire and cleanup');
+ console.log('PASS MILIS09 Chromium/WebGL: 4 enhanced militia gun silhouettes, 7 faction weapons, 6 ADS sights, all game modes and Molotov');
 }catch(e){
  process.exitCode=1;report.errors.push(String(e));
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
