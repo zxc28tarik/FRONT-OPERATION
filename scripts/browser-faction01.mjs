@@ -23,6 +23,17 @@ window.__foFactionQA={
    root.traverse(n=>{if(n.isMesh&&n.material===WEAPON_MATS.sleeveFabric)
      wrongSleeves.push(n.name||'unnamed');});
    if(wrongSleeves.length)throw Error('blue soldier sleeves visible on militia '+id);
+   const actualHands=root.children.filter(n=>n.userData?.foMilis05Hand);
+   if(actualHands.length!==(['tt33','molotov'].includes(id)?1:2))
+     throw Error('unexpected militia hand count '+id+' '+actualHands.length);
+   if(!actualHands.every(h=>h.children.some(n=>n.name==='FO_MILIS05_glove_knuckle') &&
+     h.children.some(n=>n.name==='FO_MILIS05_cuff_band')))
+     throw Error('missing milis05 glove/cuff detail '+id);
+   if(id==='uzi'&&root.userData.foMilis05MechanicalDetail!=='uzi-folding-stock-trigger')
+     throw Error('Uzi mechanical art missing');
+   if(id==='pkm'&&root.userData.foMilis05MechanicalDetail!=='pkm-feed-belt-bipod')
+     throw Error('PKM mechanical art missing');
+   if(!root.userData.foMilis05ArtOnly)throw Error('milis05 visual marker missing');
    let meshes=0,triangles=0;
    root.traverse(n=>{
      if(!n.isMesh)return;
@@ -37,7 +48,8 @@ window.__foFactionQA={
    const world=bots.filter(b=>b.team==='red').map(b=>({
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
-   return {id,meshes,triangles,cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
+   return {id,meshes,triangles,hands:actualHands.length,
+     cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
      drawCalls:renderer.info.render.calls};
