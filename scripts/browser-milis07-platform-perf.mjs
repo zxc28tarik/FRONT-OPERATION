@@ -279,11 +279,18 @@ try{
      // switch and then re-apply portrait positioning when rotated back.
      const before=await page.evaluate(()=>window.__foM07.fitStatus());
      await page.setViewportSize({width:852,height:393});
+     // In Chromium mobile emulation setViewportSize does not always dispatch
+     // a resize event immediately. Send the resize event explicitly, exactly
+     // as the game listener receives on a physical orientation change.
+     await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
      const landscape=await page.evaluate(()=>window.__foM07.fitStatus());
-     assert.equal(landscape.shift.strength,0,'rotate-to-landscape failed');
+     assert.equal(landscape.shift.strength,0,
+       'rotate-to-landscape failed '+JSON.stringify(landscape));
      await page.setViewportSize({width:393,height:852});
+     await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
      const portrait=await page.evaluate(()=>window.__foM07.fitStatus());
-     assert.equal(portrait.shift.strength,1,'rotate-back-to-portrait failed');
+     assert.equal(portrait.shift.strength,1,
+       'rotate-back-to-portrait failed '+JSON.stringify(portrait));
      entry.rotation={before,landscape,portrait};
    }
    for(const {classId,altSlot} of [
