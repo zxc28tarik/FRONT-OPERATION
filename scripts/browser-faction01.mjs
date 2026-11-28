@@ -64,6 +64,51 @@ window.__foFactionQA={
      if(old&&!vmRefs.magazineMesh.position.equals(old))
        throw Error('magazine shifted before render '+id);
    }
+   // MILIS10: real Chromium verifies a shared metal texture, moving magazine
+   // assemblies, support-hand choreography and exact post-render restoration.
+   if(!root.userData.foMilis10MetalRoughness)
+     throw Error('MILIS10 finish marker missing '+id);
+   let metalMeshCount=0;
+   root.traverse(n=>{
+     if(n.isMesh&&n.material?.roughnessMap?.name==='FO_MILIS10_metal_roughness_shared')
+       metalMeshCount++;
+   });
+   if(id!=='molotov'&&metalMeshCount<2)
+     throw Error('MILIS10 metal finish not applied to weapon '+id);
+   let milis10Motion=null;
+   if(id!=='molotov'){
+     const pose=vmRefs.v287Pose;
+     if(!pose)throw Error('MILIS10 render pose absent '+id);
+     const entries=pose.entries.map(e=>({
+       node:e.node,pos:e.node.position.clone(),rot:e.node.rotation.clone()
+     }));
+     const mag=vmRefs.magazineMesh;
+     const magBefore=mag?.position.clone(),rotBefore=mag?.rotation.clone();
+     const hand=pose.support;
+     const handBefore=hand?.position.clone(),handRotBefore=hand?.rotation.clone();
+     const actor={alive:true,ads:false,sprinting:false,fireCooldown:0,
+       switchAnim:0,reloading:true,reloadDuration:2,reloadTimer:1,
+       slideKick:0,boltAnimTimer:0,knifeSwingTimer:0};
+     const applied=beginV287RenderPose(vmRefs,actor,1/60);
+     let moved=false;
+     try{
+       if(!applied)throw Error('MILIS10 render pose did not activate '+id);
+       if(id==='rpg7'){
+         moved=!!hand&&(!hand.position.equals(handBefore)||
+           !hand.rotation.equals(handRotBefore));
+       }else{
+         moved=!!mag&&(!mag.position.equals(magBefore)||
+           !mag.rotation.equals(rotBefore));
+       }
+       if(!moved)throw Error('MILIS10 reload motion missing '+id);
+     }finally{
+       restoreV287RenderPose(vmRefs);
+     }
+     const restored=entries.every(e=>e.node.position.equals(e.pos)&&
+       e.node.rotation.equals(e.rot));
+     if(!restored)throw Error('MILIS10 motion persisted after render '+id);
+     milis10Motion={applied,moved,restored};
+   }
    const batching=root.userData.foMilis06Batch;
    if(!batching?.refsIntact||!batching.trianglesPreserved)
      throw Error('militia batching broke a magazine/slide reference or triangle count '+id);
@@ -86,6 +131,7 @@ window.__foFactionQA={
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
    return {id,meshes,triangles,hands:actualHands.length,batching,
+     metalMeshCount,milis10Motion,
      cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
@@ -277,7 +323,7 @@ try{
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
- console.log('PASS MILIS09 Chromium/WebGL: 4 enhanced militia gun silhouettes, 7 faction weapons, 6 ADS sights, all game modes and Molotov');
+ console.log('PASS MILIS10 Chromium/WebGL: metal finishes, reload poses and exact restore; 7 militia weapons, 6 ADS sights, 3 modes, Molotov');
 }catch(e){
  process.exitCode=1;report.errors.push(String(e));
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
