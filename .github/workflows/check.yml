@@ -245,3 +245,5 @@ jobs:
           node scripts/check-redesign08.mjs
       - name: AI CORE VISUAL01 source and resource lifetime
         run: node scripts/check-ai-visual01.mjs
+      - name: AI VISUAL02 face and nested finish
+        run: node scripts/check-ai-visual02.mjs

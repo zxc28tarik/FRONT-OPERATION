@@ -11,6 +11,7 @@ on:
       - art/fo-milis09-weapon-silhouettes
       - art/fo-milis10-metal-reload-grip
       - art/fo-ai-visual01
+      - art/fo-ai-visual02
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +28,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.55.0 three@0.128.0
           npx playwright install --with-deps chromium
+      - name: Validate actual Three.js model factory and all existing contracts
+        run: node scripts/check-soldier-real-geometry.mjs
       - name: Test selectable factions across three maps and Molotov
         run: node scripts/browser-faction01.mjs
       - uses: actions/upload-artifact@v4

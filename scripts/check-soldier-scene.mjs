@@ -71,13 +71,18 @@ const THREE = new Proxy({
 }, { get: (o, k) => o[k] || Object3D });
 
 // Hierarchy mock: packed accessory data is covered by the actual Chromium/WebGL test.
-const militiaStub = "function foMilis02Assets(){const m=()=>new THREE.MeshStandardMaterial({color:0x555555});const outfit=()=>({cloth:m(),pants:m(),trim:m(),detail:m(),headwear:m()});return {outfits:[outfit(),outfit()],jacketBody:{},jacketTrim:{},jacketDetail:{},headwear:[{},{},{}],eyes:{},beard:{},faceDark:m(),stubble:m()};}";
+const militiaStub = "function foMilis02Assets(){const m=()=>new THREE.MeshStandardMaterial({color:0x555555});const outfit=()=>({cloth:m(),pants:m(),trim:m(),detail:m(),headwear:m(),clothContact:m(),pantsContact:m()});return {outfits:[outfit(),outfit()],jacketBody:{},jacketTrim:{},jacketDetail:{},headwear:[{},{},{}],eyes:[{},{}],beard:{},faceDark:m(),stubble:m(),weaponWood:m(),weaponBody:m(),weaponDark:m()};}";
 assert.match(source,/FO_MILIS02_BEGIN[\s\S]*FO_MILIS02_END/,'militia V2 visual section');
 assert.match(extract('foMilis02Assets'),/g\.setAttribute\('position'/,'packed buffer geometry builder');
 const modelCode = `let SOLDIER_SHARED = null;
 let SOLDIER_V11_DETAIL_GEOMETRIES = null;
 let FO_MILIS02_ASSETS = null;
+let foVisual01WoodCache=null;
+${extract('foVisual01WoodSurface')}
 ${militiaStub}
+${extract('foVisual01GarmentMaterial')}
+${extract('foVisual01RecolorGarments')}
+${extract('foVisual01WorldFinish')}
 ${extract('foApplyMilis02Visual')}
 ${extract('getSoldierSharedAssets')}
 ${extract('createLimbMesh')}
