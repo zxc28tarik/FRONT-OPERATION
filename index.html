@@ -5841,9 +5841,31 @@
           stock(.218,.055);
           // Steel receiver bridge, off-centre scope mount, metal scope rings.
           box(.020,.065,-.070,.034,.027,.148,wear);
-          rod(.020,.098,-.105,.024,.263,D,14);
-          rod(.020,.098,-.235,.035,.034,M,14);
-          rod(.020,.098,.015,.028,.034,M,14);
+          // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
+          // Transparent front lens allows the target scene to remain visible in ADS.
+          const scopeShell=new THREE.MeshStandardMaterial({
+            color:0x2f3738,roughness:.62,metalness:.39,side:THREE.DoubleSide
+          });
+          const scopeGlass=new THREE.MeshBasicMaterial({
+            color:0x275855,transparent:true,opacity:.39,
+            depthWrite:false,side:THREE.DoubleSide
+          });
+          const scopeTube=part(new THREE.CylinderGeometry(.024,.024,.263,16,1,true),
+            scopeShell,.020,.098,-.105);
+          scopeTube.rotation.x=Math.PI/2;
+          scopeTube.name='FO_MILIS05_scope_open_tube';
+          const scopeObjective=part(new THREE.CylinderGeometry(.035,.035,.034,16,1,true),
+            M,.020,.098,-.235);
+          scopeObjective.rotation.x=Math.PI/2;
+          const scopeEyepiece=part(new THREE.CylinderGeometry(.028,.028,.034,16,1,true),
+            M,.020,.098,.015);
+          scopeEyepiece.rotation.x=Math.PI/2;
+          const rearRing=part(new THREE.TorusGeometry(.025,.0035,7,18),
+            wear,.020,.098,.033);
+          rearRing.name='FO_MILIS05_scope_ocular';
+          const frontLens=part(new THREE.CircleGeometry(.023,18),
+            scopeGlass,.020,.098,-.252);
+          frontLens.name='FO_MILIS05_scope_front_glass';
           for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
           sling(-.46,.22);
           refs.muzzlePoint.position.set(0,.012,-.808);
