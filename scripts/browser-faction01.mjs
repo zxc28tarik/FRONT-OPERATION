@@ -33,6 +33,12 @@ window.__foFactionQA={
      throw Error('Uzi mechanical art missing');
    if(id==='pkm'&&root.userData.foMilis05MechanicalDetail!=='pkm-feed-belt-bipod')
      throw Error('PKM mechanical art missing');
+   if(id==='svd'){
+     const tube=root.children.find(n=>n.name==='FO_MILIS05_scope_open_tube');
+     const glass=root.children.find(n=>n.name==='FO_MILIS05_scope_front_glass');
+     if(!tube?.geometry?.parameters?.openEnded||!glass?.material?.transparent)
+       throw Error('SVD scope still has an opaque barrel cap');
+   }
    if(!root.userData.foMilis05ArtOnly)throw Error('milis05 visual marker missing');
    let meshes=0,triangles=0;
    root.traverse(n=>{
