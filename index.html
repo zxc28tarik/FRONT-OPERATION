@@ -5675,6 +5675,20 @@
           mesh.rotation.x=Math.PI/2;return mesh;
         };
         const sight=(z,y=.083)=>{box(0,y,z,.027,.021,.014,M);box(0,y+.016,z,.007,.016,.008,S);};
+        // FO_MILIS05_BEGIN visual shaping, without a new draw loop or gameplay logic.
+        const strut=(a,b,r=.0045,mat=patina)=>{
+          const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b);
+          const vector=end.clone().sub(start);
+          const mesh=part(new THREE.CylinderGeometry(r,r,vector.length(),8),mat,0,0,0);
+          mesh.position.copy(start.add(end).multiplyScalar(.5));
+          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),vector.normalize());
+          return mesh;
+        };
+        const pin=(x,y,z,r=.006,mat=steel)=>
+          part(new THREE.CylinderGeometry(r,r,.006,10),mat,x,y,z);
+        const sideRib=(x,y,z,len=.022,mat=patina)=>
+          box(x,y,z,.003,.008,len,mat);
+        // FO_MILIS05_END visual shaping
         const sling=(z1,z2,x=-.052)=>{
           const curve=new THREE.CatmullRomCurve3([
             new THREE.Vector3(x,-.008,z1),
@@ -5686,16 +5700,35 @@
         };
         const hands=(right,left,rightStyle='pistol_grip',leftStyle='foregrip_horizontal')=>{
           const r=createFirstPersonHandArm('right',rightStyle);
-          const dressMilisHand=(h)=>h.traverse(n=>{
-            if(!n.isMesh)return;
-            if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
-            else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
-            else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
-              n.material=milisGlove;
-          });
-          dressMilisHand(r);r.position.set(...right);root.add(r);
+          const dressMilisHand=(h,side)=>{
+            h.traverse(n=>{
+              if(!n.isMesh)return;
+              if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
+              else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
+              else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
+                n.material=milisGlove;
+            });
+            // FO_MILIS05: cuff band, cloth seam and soft glove knuckle panel.
+            // These are children of the animated hand, not static weapon parts.
+            const band=new THREE.Mesh(new THREE.CylinderGeometry(.034,.036,.018,10),milisCuff);
+            band.position.set((side==='right'?1:-1)*.014,-.018,.055);
+            band.rotation.x=Math.PI/2-.12;
+            band.name='FO_MILIS05_cuff_band';h.add(band);
+            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisSleeve);
+            seam.position.set((side==='right'?1:-1)*.05,-.036,.113);
+            seam.rotation.x=-.12;h.add(seam);
+            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisCuff);
+            knuckle.position.set(0,.015,-.004);
+            knuckle.name='FO_MILIS05_glove_knuckle';h.add(knuckle);
+            h.userData.foMilis05Hand=true;
+          };
+          dressMilisHand(r,'right');
+          r.position.set(...right);root.add(r);
           if(left){
-            const l=createFirstPersonHandArm('left',leftStyle);dressMilisHand(l);l.position.set(...left);
+            const l=createFirstPersonHandArm('left',leftStyle);
+            dressMilisHand(l,'left');
+            l.position.set(...left);
+            l.rotation.y=-.15;
             l.userData.v267SupportHand=true;root.add(l);
           }
         };
@@ -5744,25 +5777,39 @@
           box(.041,.015,-.074,.004,.062,.177,edge);
           box(.045,.019,-.062,.003,.025,.095,patina);
           box(0,.080,-.096,.025,.009,.104,D);
+          // Raised Uzi charging knob and roller, stamped grooves and eject slot.
+          pin(0,.092,-.092,.010,steel);
+          shell(0,.103,-.092,.022,.010,.017,M);
+          box(.047,.021,-.109,.004,.020,.056,D);
+          box(.050,.018,-.118,.004,.008,.021,edge);
+          for(const z of [-.164,-.135,-.106])sideRib(.047,-.015,z,.015,D);
           screw(.046,.050,.015);screw(.046,-.030,.013);
           box(.045,.028,-.053,.003,.035,.086,S);
           for(let i=0;i<5;i++)box(.043,.062,-.155+i*.029,.004,.009,.012,wear);
           rod(0,.013,-.229,.012,.118,M);rod(0,.013,-.270,.015,.024,D);
-          box(0,-.082,.048,.049,.147,.052,G);
-          refs.magazineMesh=box(0,-.153,.049,.036,.112,.034,M);
-          box(.020,-.082,.048,.004,.099,.042,wear);
+          shell(0,-.082,.048,.049,.145,.050,G);
+          refs.magazineMesh=shell(0,-.158,.049,.035,.105,.034,patina);
+          box(.021,-.078,.048,.003,.090,.040,wear);
+          for(let y=-.117;y<-.045;y+=.018)box(.024,y,.051,.003,.006,.036,D);
           box(0,-.036,-.067,.034,.006,.065,M);
-          // Foldable metal stock with two visibly separated bars.
-          for(const x of [-.028,.028]){
-            box(x,-.019,.204,.008,.009,.227,M);
-            box(x,-.056,.305,.009,.074,.011,M);
+          // U-shaped trigger guard and visible trigger below the receiver.
+          strut([-.028,-.035,-.015],[-.028,-.071,-.018],.0035,D);
+          strut([-.028,-.071,-.018],[-.028,-.075,.043],.0035,D);
+          strut([-.029,-.030,.007],[-.029,-.053,.008],.003,S);
+          // Folding steel wire stock: four diagonal rails with clear negative space.
+          for(const x of [-.029,.029]){
+            strut([x,-.016,.058],[x,-.019,.308],.004,M);
+            strut([x,-.019,.103],[x,-.068,.306],.0035,edge);
+            strut([x,-.019,.308],[x,-.083,.308],.0045,D);
           }
-          box(0,-.061,.314,.071,.018,.012,G);
+          shell(0,-.085,.313,.067,.019,.013,G);
+          box(0,-.010,.093,.040,.013,.016,patina);
           sight(-.165,.084);sight(.064,.084);
           refs.muzzlePoint.position.set(0,.013,-.297);
           refs.ejectPoint.position.set(.049,.040,-.060);
           root.position.set(.155,-.166,-.315);
-          hands([.007,-.093,.051],[-.018,-.031,-.120]);
+          hands([.007,-.100,.053],[-.014,-.047,-.134]);
+          root.userData.foMilis05MechanicalDetail='uzi-folding-stock-trigger';
         }else if(id==='svd'){
           // Long wooden precision rifle with small offset scope and slender barrel.
           shell(0,.005,-.053,.064,.075,.253,steel);
@@ -5794,31 +5841,57 @@
           // Heavy box receiver, belt carrier, folding bipod and wooden butt.
           shell(0,.013,-.084,.096,.106,.283,steel);
           shell(0,.082,-.115,.081,.022,.205,patina);
+          // Ribbed feed cover hinge and PKM belt feed gate.
+          box(0,.095,-.111,.056,.011,.172,edge);
+          for(const z of [-.173,-.132,-.091,-.050])box(0,.101,z,.057,.003,.006,D);
           box(.050,.023,-.088,.004,.061,.191,edge);
           for(const z of [-.192,-.137,-.082,-.027])box(.054,.038,z,.003,.007,.022,patina);
           screw(.054,-.011,.013);screw(.054,-.021,-.161);
           box(.053,.020,-.118,.007,.032,.174,S);
           shell(0,.015,-.384,.080,.069,.286,steel);
+          // Ventilated jacket with separated front clamping ring and seam.
+          for(const z of [-.485,-.425,-.365,-.305]) {
+            shell(.042,.018,z,.005,.033,.027,patina);
+            box(.046,.020,z,.003,.017,.013,D);
+          }
           for(const z of [-.48,-.41,-.34,-.27])box(.042,.019,z,.004,.032,.019,patina);
+          rod(0,.025,-.545,.021,.036,patina,12);
           for(let i=0;i<5;i++)box(.046,.001,-.506+i*.056,.005,.046,.011,M);
           rod(0,.025,-.621,.016,.244,D,12);
           rod(0,.025,-.737,.021,.039,M,12);sight(-.661,.087);
           box(0,-.065,.059,.041,.102,.050,G);
-          const beltBox=shell(.092,-.078,-.091,.114,.105,.130,O);
-          box(.151,-.054,-.090,.002,.061,.109,patina);
-          box(.151,-.015,-.090,.004,.008,.105,edge);
+          const beltBox=shell(.104,-.083,-.095,.114,.111,.141,O);
+          shell(.104,-.020,-.095,.119,.012,.142,M);
+          box(.163,-.054,-.095,.004,.073,.117,patina);
+          box(.165,-.015,-.095,.005,.010,.123,edge);
+          for(const z of [-.149,-.124,-.099,-.074,-.049]){
+            box(.168,-.073,z,.003,.029,.008,wear);
+          }
           beltBox.name='FO_MILIS03_ammo_box';refs.magazineMesh=beltBox;
-          box(.092,-.019,-.092,.126,.010,.142,M);
-          for(let i=0;i<6;i++)box(.029+i*.016,.044,-.122,.007,.014,.021,B);
-          stock(.226,.065);sight(.065,.087);
+          // Distinct ammunition belt: brass cartridges running into feed tray.
+          for(let i=0;i<7;i++) {
+            const z=-.168+i*.024;
+            pin(.044+i*.004,.051,z,.0055,B);
+            box(.045+i*.004,.065,z,.011,.008,.014,D);
+          }
+          // Frame-shaped rear PKM stock, rather than a solid rectangular block.
+          shell(0,-.003,.219,.061,.023,.205,wood);
+          strut([-.021,-.010,.130],[-.021,-.070,.291],.009,woodEdge);
+          strut([ .021,-.010,.130],[ .021,-.070,.291],.009,woodEdge);
+          shell(0,-.069,.240,.065,.020,.112,wood);
+          shell(0,-.031,.323,.075,.105,.020,woodEdge);
+          box(0,.017,.136,.054,.016,.036,wear);
+          sight(.065,.087);
           for(const x of [-.03,.03]){
-            const leg=box(x,-.088,-.510,.009,.145,.012,M);leg.rotation.z=x>0?-.23:.23;
+            strut([x,-.015,-.505],[x*1.80,-.167,-.526],.0055,M);
+            shell(x*1.80,-.169,-.526,.025,.011,.040,D);
           }
           sling(-.490,.235,-.067);
           refs.muzzlePoint.position.set(0,.025,-.763);
           refs.ejectPoint.position.set(.060,.052,-.064);
           root.position.set(.19,-.176,-.30);
-          hands([.01,-.083,.060],[-.026,-.031,-.328]);
+          hands([.010,-.088,.061],[-.025,-.046,-.319]);
+          root.userData.foMilis05MechanicalDetail='pkm-feed-belt-bipod';
         }else if(id==='tt33'){
           // Narrow Tokarev silhouette, squared steel slide and ribbed wood grip.
           shell(0,.030,-.060,.053,.053,.214,steel);
@@ -5894,6 +5967,7 @@
         root.userData.foMilis04CameraFit=fit[3];
         // FO_MILIS04_END camera-fit
         root.userData.foMilisModelId=id;
+        root.userData.foMilis05ArtOnly=true;
         return true;
       }
       // FO_MILIS03_END viewmodel
