@@ -15082,7 +15082,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         },isBlast?150:90));
       }
 
-      function applyDamageToPlayer(rawDamage, attackerName, weaponLabel, shotFromPos = null, isBlast = false) {
+      function applyDamageToPlayer(rawDamage, attackerName, weaponLabel, shotFromPos = null, isBlast = false, attackerTeam = null) {
         if (!player.alive || matchState.ended) return;
 
         const dmgMult = player.rollTimer > 0 ? 0.55 : 1.0;
@@ -15145,8 +15145,12 @@ return {createExperimentalRig,createAdaptiveRigController};
           }
 
           clearDeadTargetMemory('player');
-          addKillfeedEntry(attackerName, 'red', player.name, 'blue', weaponLabel, false);
-          registerTeamKill('red');
+          // RD-033: use the damage owner's team, not the original fixed player faction.
+          const victimTeam = player.team;
+          const scoringTeam = attackerTeam === 'blue' || attackerTeam === 'red' ? attackerTeam :
+            (killerBot?.team === 'blue' || killerBot?.team === 'red' ? killerBot.team : (victimTeam === 'blue' ? 'red' : 'blue'));
+          addKillfeedEntry(attackerName, scoringTeam, player.name, victimTeam, weaponLabel, false);
+          registerTeamKill(scoringTeam);
         }
       }
 
@@ -16101,7 +16105,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             const target=player.pos.clone().add(new THREE.Vector3(0,1,0));
             const dist=Math.hypot(target.x-origin.x,target.z-origin.z);
             if(dist<radius&&Math.abs(target.y-origin.y)<1.75&&hasLineOfSight(origin,target))
-              applyDamageToPlayer(damage(dist),f.ownerName,'MOLOTOF',f.pos,true);
+              applyDamageToPlayer(damage(dist),f.ownerName,'MOLOTOF',f.pos,true,f.team);
           }
           for(const b of bots){
             if(!b.alive||b.team===f.team)continue;
@@ -16196,7 +16200,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             const falloff = isLinearZeroEdge ? Math.max(0, 1 - d / radius) : (1 - (d / radius) * 0.65);
             const dmg = Math.round(maxDamage * falloff);
             if (dmg > 0) {
-              applyDamageToPlayer(dmg, ownerName, weaponLabel, pos, true);
+              applyDamageToPlayer(dmg, ownerName, weaponLabel, pos, true, team);
             }
           }
         }
@@ -18958,7 +18962,7 @@ return {createExperimentalRig,createAdaptiveRigController};
               if (hitSuccess) {
                 const dmg = Math.round(bw.damage * 0.72);
                 if (bestEnemy.isPlayer) {
-                  applyDamageToPlayer(dmg, bot.name, bw.slotName, bot.pos, false);
+                  applyDamageToPlayer(dmg, bot.name, bw.slotName, bot.pos, false, bot.team);
                 } else {
                   const victimBot = bots.find((x) => x.id === bestEnemy.id);
                   if (victimBot) {
@@ -20201,7 +20205,8 @@ return {createExperimentalRig,createAdaptiveRigController};
           let p;
           if(mode==='deathmatch')p=foG320DeathmatchPresentation(state,target,actor.team);
           else{
-            let blue=actor.alive?1:0,red=0;
+            // RD-014: the human may belong to either faction.
+            let blue=actor.alive&&actor.team==='blue'?1:0,red=actor.alive&&actor.team==='red'?1:0;
             for(const b of teamBots)if(b.alive){if(b.team==='blue')blue++;else if(b.team==='red')red++;}
             p=foG320BombPresentation(bomb,rules,blue,red);
           }
