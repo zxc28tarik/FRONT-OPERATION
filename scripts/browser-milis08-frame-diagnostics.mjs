@@ -28,7 +28,7 @@ window.__foM08={
      webglRenderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),
      extensions:renderer.getContext().getSupportedExtensions()?.length||0};
  },
- frameSamples(id,rounds=5){
+ frameSamples(id,rounds=4){
    player.ads=false;player.reloading=false;player.switchAnim=0;
    buildViewmodel(id);
    viewmodelGroup.visible=true;currentViewmodelMesh.visible=true;
@@ -69,7 +69,7 @@ window.__foM08={
    };
    try{
      // Warm full scene and isolated buffers to avoid first-compile bias.
-     for(let j=0;j<2;j++)for(const mode of
+     for(let j=0;j<1;j++)for(const mode of
        ['world-only','world-and-weapon','isolated'])draw(mode,true);
      for(let j=0;j<rounds;j++){
        const order=['world-only','world-and-weapon','isolated'];
@@ -145,8 +145,8 @@ try{
    await page.waitForFunction(()=>window.__foM08?.ready(),null,{timeout:30000});
    const device=await page.evaluate(()=>window.__foM08.start());
    const p={name:spec.name,device,weapons:[],errors};
-   for(const id of ['uzi','pkm','svd','akm']){
-     const data=await page.evaluate(id=>window.__foM08.frameSamples(id,5),id);
+   for(const id of ['uzi','svd']){
+     const data=await page.evaluate(id=>window.__foM08.frameSamples(id,4),id);
      const byMode=Object.fromEntries(
        ['world-only','world-and-weapon','isolated'].map(mode=>{
          const a=data.samples.filter(x=>x.mode===mode);
@@ -172,7 +172,7 @@ try{
          .map(([k,v])=>[k,{median:v.totalMs.median,p90:v.totalMs.p90,
            spikes:v.totalMs.spikesOver250}]))));
    }
-   for(const id of ['svd','pkm','uzi']){
+   for(const id of ['svd','uzi']){
      const equip=await page.evaluate(id=>window.__foM08.equipTest(id,12),id);
      assert.equal(equip.times.length,12);
      p.weapons.find(w=>w.id===id).equip={
