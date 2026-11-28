@@ -780,7 +780,8 @@
           <div class="mono text-[10px] text-slate-400 text-center mt-1 tracking-wider font-semibold">
             <span id="fo-radar-map">MARIEN • CQC</span>
           </div>
-          <div class="fo-radar-legend" aria-label="Radar: daire dost, kare rakip"><span>● DOST</span><span>■ RAKİP</span></div>
+          <div class="fo-radar-legend" aria-label="Radar: daire dost, kare yakın rakip, boş kare ateş olayı, sarı elmas drone son gözlemi"><span>● DOST</span><span>■ RAKİP / □ ATEŞ</span></div>
+          <div id="fo-radar-extra" style="font-size:8px;text-align:center;color:#d3be91;line-height:1.2;">◇ DRONE İZİ</div>
         </div>
         <div id="zone-indicator" class="hud-glass rounded-lg px-2.5 py-1 mono text-[10px] font-bold tracking-wider text-slate-300">
           ASKER ÜSSÜ (GÜNEY)
@@ -848,7 +849,7 @@
         </div>
 
         <div class="flex items-center justify-between mb-1">
-          <span class="text-[11px] font-bold tracking-wider uppercase text-slate-300">DAYANIKLILIK</span>
+          <span id="fo-stamina-label" class="text-[11px] font-bold tracking-wider uppercase text-slate-300">DAYANIKLILIK</span>
           <span id="sp-value" class="mono text-xs font-bold text-sky-300">100%</span>
         </div>
         <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70">
@@ -1062,6 +1063,7 @@
           <h2 id="selected-class-title">Hücum Piyadesi</h2>
           <span id="selected-class-description">ÇOK YÖNLÜ</span>
         </div>
+        <div id="fo-class-faction-note" style="font-size:9px;color:#aebcbe;margin:3px 0;"></div>
         <div id="selected-class-loadout" class="fo-slot-list">
           <span><b>1.</b> HK416A5</span>
           <span><b>2.</b> P320</span>
@@ -10857,10 +10859,16 @@
         syncFoRescueMarkers();
       }
       // FO_INTERACT_F_BEGIN escort: keep the civilian visible next to the carrier.
+      function foEscortVisualPosition(carrier,x,z,floorAt,clear){
+        if(!carrier)return {x,y:0,z};
+        const y=floorAt(x,z,carrier.y+.35),baseY=floorAt(carrier.x,carrier.z,carrier.y+.35);
+        if(Math.abs(y-baseY)>.85||!clear(carrier.x,baseY,carrier.z,x,y,z))return {x:carrier.x,y:baseY,z:carrier.z};
+        return {x,y,z};
+      }
       function syncFoRescueMarkers(dt=0){
         for(const p of foRescue.captives){
           const marker=FO_RESCUE_POINTS.find(q=>q.id===p.id);
-          let visibleX=p.x,visibleZ=p.z;
+          let visibleX=p.x,visibleZ=p.z,visibleY=0;
           if(p.carrier&&!p.saved){
             const actor=foBombActors().find(a=>a.id===p.carrier&&a.alive);
             const vx=actor?(actor.player?player.vel.x:(actor.moveVelX||0)):0;
@@ -10874,7 +10882,8 @@
             const t=dt>0?Math.min(1,dt*7):1;
             p.visualX+=(targetX-p.visualX)*t;
             p.visualZ+=(targetZ-p.visualZ)*t;
-            visibleX=p.visualX;visibleZ=p.visualZ;
+            const vpos=foEscortVisualPosition(actor?.pos,p.visualX,p.visualZ,getFloorHeightAt,(ax,ay,az,bx,by,bz)=>hasLineOfSight(new THREE.Vector3(ax,ay+.8,az),new THREE.Vector3(bx,by+.8,bz)));
+            p.visualX=visibleX=vpos.x;p.visualZ=visibleZ=vpos.z;visibleY=vpos.y;
           }else{
             p.visualX=p.x;p.visualZ=p.z;
             p.followDir=null;
@@ -10882,7 +10891,7 @@
           for(const part of marker.parts||[]){
             // The rescue icon is hidden while escorted, but the person remains.
             part.mesh.visible=!p.saved&&(!part.isIndicator||!p.carrier);
-            part.mesh.position.set(visibleX+(part.dx||0),part.y,visibleZ+(part.dz||0));
+            part.mesh.position.set(visibleX+(part.dx||0),visibleY+part.y,visibleZ+(part.dz||0));
           }
         }
       }
@@ -13639,6 +13648,23 @@
         };
       }
 
+      function foNewExperienceSample(mode,team,rematchWaitMs=null){
+        return {mode,team,simSec:0,aliveSec:0,respawnSec:0,spectatorSec:0,droneSec:0,objectiveSec:0,firstEventSec:null,rematchWaitMs};
+      }
+      function foSampleExperience(sample,dt,alive,drone,objective,event){
+        sample.simSec+=dt;
+        if(alive)sample.aliveSec+=dt;
+        else if(sample.mode==='deathmatch')sample.respawnSec+=dt;
+        else sample.spectatorSec+=dt;
+        if(alive&&drone)sample.droneSec+=dt;
+        if(objective)sample.objectiveSec+=dt;
+        if(event&&sample.firstEventSec===null)sample.firstEventSec=sample.simSec;
+      }
+      function foMapCacheSnapshot(maps,active,memory){
+        return {active,cache:Object.entries(maps).map(([mode,m])=>({mode,roots:m.objects.length,meshes:m.meshes.length,colliders:m.colliders.length,ramps:m.ramps.length})),renderer:{geometries:memory?.geometries??null,textures:memory?.textures??null}};
+      }
+      const foExperienceQaEnabled=typeof location!=='undefined'&&location.hostname==='127.0.0.1';
+      let foExperienceSample=null,foExperienceEndedAt=null;
       // Test-only, read-only diagnostics: available solely on the local
       // Chromium QA server, never on a normal hosted game or file:// load.
       if (typeof location !== 'undefined' && location.hostname === '127.0.0.1') {
@@ -13661,6 +13687,8 @@
           playerAlive: player.alive,
           tacticTeams: Object.keys(TEAM_TACTICS),
           botMetrics: getBotMetricsSnapshot(),
+          experience:foExperienceSample?{...foExperienceSample}:null,
+          mapCache:foMapCacheSnapshot(FO_MAPS,foActiveMap,renderer.info.memory),
           navValidation: {
             checked: NAV_VALIDATION.checked,
             activeEdges: NAV_VALIDATION.activeEdges,
@@ -14978,7 +15006,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         }, holdMs);
       }
 
-      function showKillBanner(text, isHeadshot = false) {
+      function foKillBannerHold(mode,personal){return personal&&mode!=='deathmatch'?1100:1650;}
+      function showKillBanner(text, isHeadshot = false, personalElimination=false) {
         const el = document.getElementById('kill-banner');
         const txt = document.getElementById('kill-banner-text');
         txt.textContent = text;
@@ -14988,7 +15017,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         clearTimeout(killBannerTimeout);
         killBannerTimeout = setTimeout(() => {
           el.style.opacity = '0';
-        }, 1650);
+        }, foKillBannerHold(matchState.mode,personalElimination));
       }
 
       function addKillfeedEntry(killerName, killerTeam, victimName, victimTeam, weaponLabel, isHeadshot) {
@@ -15036,6 +15065,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         document.getElementById('btn-deploy').textContent=foRematchButtonText(matchState,player,mode,team);
       }
       function endMatch(winnerTeam) {
+        if(foExperienceQaEnabled&&!matchState.ended)foExperienceEndedAt=performance.now();
         matchState.ended = true;
         gamePaused = false;
         scoreboardReturnToPause = false;
@@ -15122,7 +15152,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             const bannerText = isHeadshot
               ? `HEADSHOT! ${bot.name} (${matchState.killStreak} SERİ)`
               : `ELİMİNASYON: ${bot.name} (${matchState.killStreak} SERİ)`;
-            showKillBanner(bannerText, isHeadshot);
+            showKillBanner(bannerText, isHeadshot,true);
           } else {
             const killerBot = bots.find((b) => b.name === attackerName);
             if (killerBot) {
@@ -16667,6 +16697,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         sound.playReloadStage('out');
       }
 
+      function foRollUiText(actor,drone){
+        if(!actor.alive||drone)return 'DAYANIKLILIK';
+        return actor.rollTimer>0?'TAKLA · HAREKETTE':!actor.grounded?'TAKLA · YERE İN':actor.sp<25?'TAKLA · ENERJİ YETERSİZ':'DAYANIKLILIK · TAKLA HAZIR';
+      }
       function triggerCombatRoll(dir) {
         if (!player.alive || player.rollTimer > 0 || !player.grounded || player.sp < 25) return;
         if (droneSystem.isPlayerControlling()) return;
@@ -16715,6 +16749,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         document.getElementById('fo-spectator-hud').classList.add('hidden');
         viewmodelGroup.visible=true;
       }
+      function foSpectatorNameText(bot,classes){
+        const label=classes[bot.classId]?.name||'';
+        return 'İZLENİYOR • '+bot.name+(label?' · '+label:'')+' · '+Math.max(0,Math.ceil(bot.hp))+' HP';
+      }
       function updateFoSpectator(dt){
         if(!isFoSpectating())return;
         if(!document.body.classList.contains('fo-spectating'))startFoSpectator();
@@ -16734,7 +16772,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             }
             camera.position.copy(desired);
             camera.lookAt(eye.clone().add(new THREE.Vector3(Math.sin(yaw)*5,0,Math.cos(yaw)*5)));
-            name.textContent='İZLENİYOR • '+bot.name+' · '+Math.max(0,Math.ceil(bot.hp))+' HP';
+            name.textContent=foSpectatorNameText(bot,CLASSES);
             return;
           }
         }
@@ -20501,6 +20539,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
       function updateHUD() {
         foSyncHudPriority(matchState,player.team,document);
+        foG320Write(document.getElementById('fo-radar-extra'),'textContent',matchState.mode==='rescue'?'◇ DRONE İZİ · +/− KAT':'◇ DRONE İZİ');
         const reloadEl=document.getElementById('reload-indicator');
         const reloadText=matchState.ended?'':foReloadUiText(player,performance.now(),foReloadCancelUntil);
         reloadEl.classList.toggle('hidden',!reloadText);
@@ -20519,6 +20558,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         lowHp.classList.toggle('hidden',!lowHpText);
         if(lowHpText)foG320Write(lowHp,'textContent',lowHpText);
 
+        foG320Write(document.getElementById('fo-stamina-label'),'textContent',foRollUiText(player,droneSystem.isPlayerControlling()));
         const spPct = Math.round((player.sp / player.maxSp) * 100);
         document.getElementById('sp-value').textContent = `${spPct}%`;
         document.getElementById('sp-bar').style.width = `${spPct}%`;
@@ -20632,6 +20672,15 @@ return {createExperimentalRig,createAdaptiveRigController};
           ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fill();
         }else ctx.fillRect(x-r,z-r,2*r,2*r);
       }
+      function foRadarEnemyCue(firing,near){return near?'near':firing?'event':'none';}
+      function foRadarElevation(mode,refY,targetY){
+        if(mode!=='rescue'||!Number.isFinite(refY)||!Number.isFinite(targetY))return '';
+        const delta=targetY-refY;return delta>2.4?'+':delta< -2.4?'−':'';
+      }
+      function foRadarHeightMark(ctx,x,z,mode,refY,targetY,yaw){
+        const label=foRadarElevation(mode,refY,targetY);if(!label)return;
+        ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);ctx.fillStyle='#e5e7eb';ctx.font='bold 9px monospace';ctx.fillText(label,4,-4);ctx.restore();
+      }
       function renderRadar() {
         const w = radarCanvas.width;
         const h = radarCanvas.height;
@@ -20693,8 +20742,12 @@ return {createExperimentalRig,createAdaptiveRigController};
 
           if (b.team === player.team) {
             foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
           } else if (b.muzzleTimer > 0 || b.pos.distanceTo(refPos) < 16) {
-            foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            const cue=foRadarEnemyCue(b.muzzleTimer>0,b.pos.distanceTo(refPos)<16);
+            if(cue==='event'){rctx.strokeStyle='#f43f5e';rctx.lineWidth=1;rctx.strokeRect(bx-3.2,bz-3.2,6.4,6.4);}
+            else foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
           }
         }
 
@@ -20705,6 +20758,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           const dz = (dr.pos.z - refPos.z) * scale;
           if (Math.hypot(dx, dz) > cx - 6) continue;
           foRadarActorMark(rctx,dx,dz,dr.team,player.team,true);
+          foRadarHeightMark(rctx,dx,dz,matchState.mode,refPos.y,dr.pos.y,refYaw);
         }
 
         const teamSpots = droneSystem.getTeamSpottedTargets(player.team);
@@ -20715,6 +20769,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           if (Math.hypot(sx, sz) > cx - 6) continue;
 
           rctx.strokeStyle = '#fbbf24';
+          rctx.globalAlpha=.45+.55*Math.max(0,Math.min(1,(sp.expiresAt-performance.now()/1000)/DRONE_CONFIG.spotDuration));
           rctx.lineWidth = 1.6;
           rctx.beginPath();
           rctx.moveTo(sx, sz - 4.5);
@@ -20722,7 +20777,8 @@ return {createExperimentalRig,createAdaptiveRigController};
           rctx.lineTo(sx, sz + 4.5);
           rctx.lineTo(sx - 4.5, sz);
           rctx.closePath();
-          rctx.stroke();
+          rctx.stroke();rctx.globalAlpha=1;
+          foRadarHeightMark(rctx,sx,sz,matchState.mode,refPos.y,sp.pos.y,refYaw);
         }
 
         rctx.restore();
@@ -20949,6 +21005,12 @@ return {createExperimentalRig,createAdaptiveRigController};
         return count;
       }
       function foDroneUsedHint(mode){return mode==='deathmatch'?'YENİ CANDA HAZIR':'BU TUR TÜKENDİ';}
+      function foFactionLoadoutNote(classId,team,slotsFor,weapons){
+        const own=slotsFor(team,classId),other=slotsFor(team==='blue'?'red':'blue',classId);
+        if(!own||!other)return '';
+        const a=own[1],b=other[1],special=own[4],alt=other[4];
+        return [a!==b&&weapons[a]&&weapons[b]?'ANA SİLAH TAKIMA ÖZEL':'',special!==alt?'ÖZEL EKİPMAN FARKLI':''].filter(Boolean).join(' · ');
+      }
       function updateClassMenuPreview() {
         const description = CLASS_MENU_DESCRIPTIONS[selectedMenuClass];
         const previewTeam=document.querySelector('input[name="fo-faction"]:checked')?.value||player.team;
@@ -20960,6 +21022,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         const activeMode=newMatch?mode:matchState.mode;
         document.getElementById('selected-class-description').textContent=foClassModeText(selectedMenuClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(selectedMenuClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
         const slots = document.getElementById('selected-class-loadout');
+        const factionNote=foFactionLoadoutNote(selectedMenuClass,previewTeam,foFactionSlots,WEAPONS);
+        slots.title=factionNote;
+        foG320Write(document.getElementById('fo-class-faction-note'),'textContent',factionNote);
         slots.replaceChildren();
         for (const slot of [1, 2, 3, 4]) {
           const item = document.createElement('span');
@@ -21048,6 +21113,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (isNewMatch) {
           const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
           player.team=requestedTeam==='red'?'red':'blue';
+          if(foExperienceQaEnabled){foExperienceSample=foNewExperienceSample(selectedMode,player.team,foExperienceEndedAt===null?null:performance.now()-foExperienceEndedAt);foExperienceEndedAt=null;}
           matchState.ended = false;
           matchState.scoreBlue = 0;
           matchState.scoreRed = 0;
@@ -21653,6 +21719,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           recordBotFrameTiming(rawDt);
           for(let sub=0;sub<budget.count&&!matchState.ended&&!gamePaused;sub++){
             const dt=budget.dt,clockDt=dt;
+            const sampleBefore=foExperienceSample?{alive:player.alive,drone:droneSystem.isPlayerControlling(),hp:player.hp,kills:player.kills,deaths:player.deaths}:null;
             if(player.alive)updateV273PlayerFlash(dt);
             else clearV271PlayerFlash();
             matchState.timeRemaining = Math.max(0, matchState.timeRemaining - clockDt);
@@ -21666,6 +21733,11 @@ return {createExperimentalRig,createAdaptiveRigController};
             updateEntitiesAndFX(dt);
             updateFoBomb(dt,clockDt);
             updateFoRescue(dt);
+            if(sampleBefore){
+              const objective=matchState.mode==='bomb'?foBomb.actor==='player'&&foBomb.progress>0:matchState.mode==='rescue'&&foRescue.captives.some(p=>p.actor==='player'||p.carrier==='player');
+              const event=objective||player.hp!==sampleBefore.hp||player.kills!==sampleBefore.kills||player.deaths!==sampleBefore.deaths;
+              foSampleExperience(foExperienceSample,dt,sampleBefore.alive,sampleBefore.drone,objective,event);
+            }
             hudSyncTimer+=dt;
           }
           if(matchState.ended||gamePaused)foTimeDebt=0;
