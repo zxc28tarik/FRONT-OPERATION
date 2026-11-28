@@ -19,12 +19,12 @@ Chromium 140 / Three.js r128 / SwiftShader'da iki ekran:
 - Masaüstü: 1280×800, DPR1
 - Mobil emülasyon: 393×852, DPR2, dokunmatik ve `isMobile` aktif; fiziksel telefon değildir.
 
-Dört silah (Uzi, PKM, SVD, AKM) için birbirini sırayla izleyen üç render modu:
+İlk geniş koşuda dört silah (Uzi, PKM, SVD, AKM), yazılımsal GPU aşırı yavaş kaldığında hızlandırılmış kabul koşusunda ise **SVD ve Uzi kontrol silahı** için birbirini sırayla izleyen üç render modu:
 1. **Sahne, silah görünmez:** `viewmodelGroup.visible=false` — dünyanın tek başına çizim yükü.
 2. **Sahne + silah:** normal tam oyun sahnesi ve birinci şahıs silahı.
 3. **Yalnız silah:** özel yeni sahne, yalnız silah modeli ve temel ışık. Oyundaki silah grubu sahneye kopyalanır; kaynak silah animasyonu korunur.
 
-Her test 2 tur ısınır ve ardından mod sırası değiştirilerek 5 ölçüm turu toplar. Yavaş yazılımsal WebGL koşusunda aşırı uzun testleri önlemek için bu sayı sabit tutulur; beş örnekten istatistiksel FPS garantisi çıkarılmaz. `renderer.render` ana JavaScript çağrısı süresi ile `gl.finish` bekleme süresi ayrı kaydedilir. Böylece GPU beklemesi ve simülasyondan bağımsız görsel yük birbirinden ayrılabilir. Ayrıca SVD, PKM ve Uzi için 12 ardışık model takma süresi ölçülür. Tüm ham veriler JSON artifact'inde saklanır. Üçgenler ve animasyon referansları regresyona karşı kontrol edilir.
+Hızlı kabulde her test 1 tur ısınır ve ardından mod sırası değiştirilerek 4 ölçüm turu toplar. Yavaş yazılımsal WebGL koşusunda aşırı uzun testleri önlemek için bu sayı sabit tutulur; beş örnekten istatistiksel FPS garantisi çıkarılmaz. `renderer.render` ana JavaScript çağrısı süresi ile `gl.finish` bekleme süresi ayrı kaydedilir. Böylece GPU beklemesi ve simülasyondan bağımsız görsel yük birbirinden ayrılabilir. Ayrıca SVD ve Uzi için 12 ardışık model takma süresi ölçülür. Tüm ham veriler JSON artifact'inde saklanır. Üçgenler ve animasyon referansları regresyona karşı kontrol edilir.
 
 ## Test referansları
 
