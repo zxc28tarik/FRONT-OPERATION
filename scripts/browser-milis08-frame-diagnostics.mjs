@@ -28,7 +28,7 @@ window.__foM08={
      webglRenderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),
      extensions:renderer.getContext().getSupportedExtensions()?.length||0};
  },
- frameSamples(id,rounds=9){
+ frameSamples(id,rounds=5){
    player.ads=false;player.reloading=false;player.switchAnim=0;
    buildViewmodel(id);
    viewmodelGroup.visible=true;currentViewmodelMesh.visible=true;
@@ -69,7 +69,7 @@ window.__foM08={
    };
    try{
      // Warm full scene and isolated buffers to avoid first-compile bias.
-     for(let j=0;j<4;j++)for(const mode of
+     for(let j=0;j<2;j++)for(const mode of
        ['world-only','world-and-weapon','isolated'])draw(mode,true);
      for(let j=0;j<rounds;j++){
        const order=['world-only','world-and-weapon','isolated'];
@@ -146,7 +146,7 @@ try{
    const device=await page.evaluate(()=>window.__foM08.start());
    const p={name:spec.name,device,weapons:[],errors};
    for(const id of ['uzi','pkm','svd','akm']){
-     const data=await page.evaluate(id=>window.__foM08.frameSamples(id,9),id);
+     const data=await page.evaluate(id=>window.__foM08.frameSamples(id,5),id);
      const byMode=Object.fromEntries(
        ['world-only','world-and-weapon','isolated'].map(mode=>{
          const a=data.samples.filter(x=>x.mode===mode);
@@ -167,6 +167,10 @@ try{
      assert(byMode.isolated.medianCalls>0);
      p.weapons.push({id,stats:byMode,raw:data.samples,
        batch:data.batch,modelTriangles:data.geometryTriangles});
+     console.log('MILIS08 PROGRESS',spec.name,id,
+       JSON.stringify(Object.fromEntries(Object.entries(byMode)
+         .map(([k,v])=>[k,{median:v.totalMs.median,p90:v.totalMs.p90,
+           spikes:v.totalMs.spikesOver250}]))));
    }
    for(const id of ['svd','pkm','uzi']){
      const equip=await page.evaluate(id=>window.__foM08.equipTest(id,12),id);
