@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/fo-milis07-platform-switch-perf
+      - art/fo-milis09-weapon-silhouettes
     paths:
       - 'index.html'
       - 'scripts/browser-milis07-platform-perf.mjs'
