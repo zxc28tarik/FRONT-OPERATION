@@ -4,6 +4,7 @@ on:
     branches:
       - art/fo-faction01-team-weapons-molotov
       - art/fo-milis03-weapon-identity
+      - art/fo-milis04-viewmodel-polish
     paths:
       - 'index.html'
       - '.github/workflows/export-faction01-html.yml'
@@ -24,13 +25,14 @@ jobs:
           grep -q 'fo-faction-picker' index.html
           grep -q 'FO_MILIS05' index.html
           grep -q 'FO_MILIS03_BEGIN viewmodel' index.html
+          grep -q 'FO_MILIS04_BEGIN camera-fit' index.html
           mkdir -p export
-          cp index.html export/FRONT_OPERATION_MILIS03.html
-          cmp index.html export/FRONT_OPERATION_MILIS03.html
-          sha256sum index.html export/FRONT_OPERATION_MILIS03.html > export/SHA256.txt
+          cp index.html export/FRONT_OPERATION_MILIS04.html
+          cmp index.html export/FRONT_OPERATION_MILIS04.html
+          sha256sum index.html export/FRONT_OPERATION_MILIS04.html > export/SHA256.txt
           git rev-parse HEAD > export/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FRONT_OPERATION_MILIS03_HTML
+          name: FRONT_OPERATION_MILIS04_HTML
           path: export/
           retention-days: 30
