@@ -6,6 +6,7 @@ on:
       - art/fo-milis03-weapon-identity
       - art/fo-milis04-viewmodel-polish
       - art/fo-milis05-grip-mechanics
+      - perf/fo-milis06-viewmodel-batching
     paths:
       - 'index.html'
       - '.github/workflows/export-faction01-html.yml'
@@ -28,13 +29,14 @@ jobs:
           grep -q 'FO_MILIS03_BEGIN viewmodel' index.html
           grep -q 'FO_MILIS04_BEGIN camera-fit' index.html
           grep -q 'FO_MILIS05_glove_knuckle' index.html
+          grep -q 'FO_MILIS06_BEGIN static viewmodel batching' index.html
           mkdir -p export
-          cp index.html export/FRONT_OPERATION_MILIS05.html
-          cmp index.html export/FRONT_OPERATION_MILIS05.html
-          sha256sum index.html export/FRONT_OPERATION_MILIS05.html > export/SHA256.txt
+          cp index.html export/FRONT_OPERATION_MILIS06.html
+          cmp index.html export/FRONT_OPERATION_MILIS06.html
+          sha256sum index.html export/FRONT_OPERATION_MILIS06.html > export/SHA256.txt
           git rev-parse HEAD > export/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FRONT_OPERATION_MILIS05_HTML
+          name: FRONT_OPERATION_MILIS06_HTML
           path: export/
           retention-days: 30
