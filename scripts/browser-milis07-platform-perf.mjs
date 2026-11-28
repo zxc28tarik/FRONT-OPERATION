@@ -1,0 +1,211 @@
+// FRONT OPERATION / MILIS07 — desktop and emulated mobile viewmodel benchmark.
+// This test does not run on an actual phone. It is a Playwright/Chromium
+// software-WebGL measurement and validates transitions without changing gameplay.
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {chromium} from 'playwright';
+
+const dir=path.resolve('test-artifacts/milis07');fs.mkdirSync(dir,{recursive:true});
+const game=fs.readFileSync('index.html','utf8');
+const anchor='      window.onload = function () {';
+const batchCall='if(root.userData.foMilisModelId)foMilis06BatchStatic(root,vmRefs);';
+assert(game.includes(anchor)&&game.includes(batchCall),'MILIS06 must be present');
+
+const hook=String.raw`
+window.__foM07={
+ ready:()=>!!FO_MAPS.deathmatch&&!!document.getElementById('fo-faction-red'),
+ start(){
+   const red=document.querySelector('input[name="fo-faction"][value="red"]');
+   red.checked=true;red.dispatchEvent(new Event('change',{bubbles:true}));
+   const select=document.getElementById('fo-game-mode');
+   select.value='deathmatch';select.dispatchEvent(new Event('change',{bubbles:true}));
+   matchState.started=false;matchState.ended=false;
+   document.getElementById('menu-overlay').classList.remove('hidden');
+   document.getElementById('btn-deploy').click();
+   gamePaused=true;
+   if(!matchState.started||player.team!=='red'||!player.alive)
+     throw Error('MILIS07 did not deploy red player');
+   return {team:player.team,mode:matchState.mode,pixelRatio:renderer.getPixelRatio(),
+     canvas:[canvas.width,canvas.height]};
+ },
+ bench(id,unbatched,repeats=5){
+   window.__foMilis07NoBatch=unbatched;
+   buildViewmodel(id);
+   player.ads=false;player.reloading=false;player.sprinting=false;
+   player.switchAnim=0;
+   viewmodelGroup.visible=true;currentViewmodelMesh.visible=true;
+   const root=currentViewmodelMesh;
+   const times=[],drawCalls=[],triangleCounts=[];
+   renderer.render(scene,camera);renderer.getContext().finish();
+   for(let k=0;k<repeats;k++){
+     const start=performance.now();
+     renderer.render(scene,camera);
+     renderer.getContext().finish();
+     times.push(performance.now()-start);
+     drawCalls.push(renderer.info.render.calls);
+     triangleCounts.push(renderer.info.render.triangles);
+   }
+   const batch=root.userData.foMilis06Batch||null;
+   const refState={mag:!!vmRefs.magazineMesh?.parent,
+     muzzle:!!vmRefs.muzzlePoint?.parent,eject:!!vmRefs.ejectPoint?.parent,
+     renderPose:!!vmRefs.v287Pose};
+   return {id,unbatched,times,drawCalls,triangleCounts,batch,
+     triangles:triangleCounts[0],calls:drawCalls[0],
+     refState,meshCount:(()=>{let n=0;root.traverse(x=>{if(x.isMesh)n++;});return n;})(),
+     scopeProtected:id==='svd'?!!root.children.find(n=>n.name==='FO_MILIS05_scope_open_tube'):null};
+ },
+ beginPose(id,phase){
+   const root=currentViewmodelMesh;
+   if(root?.userData.foMilisModelId!==id)buildViewmodel(id);
+   player.alive=true;player.ads=false;player.reloading=false;player.sprinting=false;
+   player.fireCooldown=0;player.switchAnim=phase;
+   viewmodelGroup.visible=true;currentViewmodelMesh.visible=true;
+   const pose=vmRefs.v287Pose;
+   const snapshot=()=>JSON.stringify(pose.entries.map(e=>[
+     e.node.position.toArray(),e.node.rotation.toArray(),e.node.scale.toArray()]));
+   const before=snapshot(),begin=beginV287RenderPose(vmRefs,player,.016,false);
+   if(!begin||!pose.active)throw Error('render pose failed to begin '+id+' '+phase);
+   renderer.render(scene,camera);renderer.getContext().finish();
+   this._poseRestore={snapshot,before};
+   return {id,phase,drawCalls:renderer.info.render.calls,
+     triangles:renderer.info.render.triangles,active:pose.active};
+ },
+ endPose(){
+   if(!this._poseRestore)throw Error('missing pose start');
+   restoreV287RenderPose(vmRefs);
+   const {snapshot,before}=this._poseRestore;this._poseRestore=null;
+   return {restored:snapshot()===before,active:vmRefs.v287Pose?.active};
+ },
+ stress(classId,altSlot,count=18,unbatched=false){
+   window.__foMilis07NoBatch=unbatched;
+   player.alive=true;initPlayerLoadout(classId);
+   const samples=[],ids=[],mems=[];
+   for(let i=0;i<count;i++){
+     const slot=i%2===0?altSlot:1;
+     const started=performance.now();
+     switchSlot(slot);
+     samples.push(performance.now()-started);
+     const w=getCurrentWeapon();
+     if(!w||!currentViewmodelMesh||!vmRefs.v287Pose)throw Error('failed rapid equip '+classId+' '+slot);
+     const b=currentViewmodelMesh.userData.foMilis06Batch;
+     if(!unbatched&&(!b?.refsIntact||!b.trianglesPreserved))throw Error('invalid batching after rapid swap');
+     if(!vmRefs.muzzlePoint.parent||!vmRefs.ejectPoint.parent)throw Error('lost muzzle/ejection refs');
+     ids.push(w.id);
+     if(performance.memory?.usedJSHeapSize)mems.push(performance.memory.usedJSHeapSize);
+   }
+   return {classId,altSlot,count,unbatched,samples,ids,
+     memoryStart:mems[0]??null,memoryEnd:mems.at(-1)??null,
+     endSlot:player.slot,endWeapon:getCurrentWeapon()?.id,
+     endBatch:currentViewmodelMesh.userData.foMilis06Batch??null};
+ }
+};
+`;
+const modified=game.replace(batchCall,
+  'if(!window.__foMilis07NoBatch&&root.userData.foMilisModelId)foMilis06BatchStatic(root,vmRefs);'
+).replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','/three.min.js')
+ .replace(anchor,hook+anchor);
+const server=createServer((req,res)=>{
+ if(req.url==='/three.min.js'){
+   res.writeHead(200,{'content-type':'text/javascript'});
+   res.end(fs.readFileSync('node_modules/three/build/three.min.js'));return;
+ }
+ res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(modified);
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const median=values=>{
+ const s=values.slice().sort((a,b)=>a-b);
+ return s.length%2?s[(s.length-1)/2]:(s[s.length/2-1]+s[s.length/2])/2;
+};
+const report={tool:'Chromium SwiftShader / desktop and mobile viewport emulation',
+  note:'Not a physical-device benchmark or a live multiplayer frame-rate result',
+  platforms:[],errors:[]};
+let browser;
+try{
+ browser=await chromium.launch({headless:true,
+   args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl',
+     '--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+ for(const spec of [
+  {label:'desktop-1280x800-dpr1',viewport:{width:1280,height:800},deviceScaleFactor:1,isMobile:false,hasTouch:false},
+  {label:'mobile-393x852-dpr2',viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true}
+ ]){
+   const context=await browser.newContext({viewport:spec.viewport,
+     deviceScaleFactor:spec.deviceScaleFactor,isMobile:spec.isMobile,
+     hasTouch:spec.hasTouch,ignoreHTTPSErrors:true});
+   const page=await context.newPage();
+   const errors=[];
+   page.on('pageerror',e=>errors.push(String(e)));
+   await page.addInitScript(()=>{window.requestAnimationFrame=()=>1;});
+   await page.route('https://cdn.tailwindcss.com/**',r=>
+     r.fulfill({contentType:'text/javascript',body:''}));
+   await page.route('https://fonts.googleapis.com/**',r=>
+     r.fulfill({contentType:'text/css',body:''}));
+   await page.goto('http://127.0.0.1:'+server.address().port+'/',
+     {waitUntil:'load',timeout:90000});
+   await page.waitForFunction(()=>window.__foM07?.ready(),null,{timeout:30000});
+   const deployed=await page.evaluate(()=>window.__foM07.start());
+   assert.equal(deployed.team,'red');
+   assert.equal(deployed.mode,'deathmatch');
+   const entry={platform:spec.label,viewport:spec.viewport,
+     dpr:deployed.pixelRatio,canvas:deployed.canvas,benchmark:[],switches:[],
+     poseFrames:[],errors};
+   for(const id of ['uzi','pkm','svd']){
+     const samples=[];
+     for(const unbatched of [true,false]){
+       const result=await page.evaluate(({id,unbatched})=>
+         window.__foM07.bench(id,unbatched,4),{id,unbatched});
+       assert(result.drawCalls.every(n=>n===result.calls));
+       assert(result.triangleCounts.every(n=>n===result.triangles));
+       assert(Object.values(result.refState).every(Boolean),
+         'lost equipment/animation references '+id);
+       samples.push({...result,medianMs:median(result.times)});
+     }
+     const [base,optimized]=samples;
+     assert.equal(base.triangles,optimized.triangles,'triangle count changed '+id);
+     assert(optimized.calls<base.calls,'draw call regression '+id);
+     assert(optimized.batch?.savedDrawCalls>=10,'batching was not applied '+id);
+     assert(optimized.batch.refsIntact&&optimized.batch.trianglesPreserved);
+     entry.benchmark.push({id,unbatched:base,optimized,
+       savedDrawCalls:base.calls-optimized.calls,
+       medianMsChange:optimized.medianMs-base.medianMs});
+   }
+   for(const {classId,altSlot} of [
+    {classId:'medic',altSlot:2},{classId:'heavy',altSlot:4},
+    {classId:'assault',altSlot:4},{classId:'sniper',altSlot:2}
+   ]){
+     const result=await page.evaluate(({classId,altSlot})=>
+       window.__foM07.stress(classId,altSlot,18,false),{classId,altSlot});
+     assert.equal(result.count,18);
+     assert.equal(result.ids.length,18);
+     assert.equal(result.endSlot,1);
+     entry.switches.push({...result,medianMs:median(result.samples)});
+   }
+   for(const id of ['uzi','pkm']){
+     await page.evaluate(id=>window.__foM07.bench(id,false,1),id);
+     for(const phase of [1,.5,0]){
+       const pose=await page.evaluate(({id,phase})=>
+         window.__foM07.beginPose(id,phase),{id,phase});
+       assert(pose.active&&pose.drawCalls>0);
+       const file=spec.label+'-'+id+'-switch-'+String(phase).replace('.','p')+'.png';
+       await page.screenshot({path:path.join(dir,file),animations:'disabled'});
+       const restored=await page.evaluate(()=>window.__foM07.endPose());
+       assert(restored.restored&&!restored.active,
+         'render pose did not return to its original state '+id+' '+phase);
+       entry.poseFrames.push({...pose,file,restored});
+     }
+   }
+   assert.deepEqual(errors,[],spec.label+' JS errors');
+   report.platforms.push(entry);
+   await context.close();
+ }
+ assert.deepEqual(report.errors,[]);
+ console.log('PASS MILIS07 desktop/mobile viewport draw-call, 72 rapid swaps per platform, pose render restore');
+}catch(e){
+ process.exitCode=1;report.errors.push(String(e));
+ console.error('FAIL MILIS07',String(e));
+}finally{
+ fs.writeFileSync(path.join(dir,'milis07-report.json'),JSON.stringify(report,null,2));
+ await browser?.close();
+ await new Promise(resolve=>server.close(resolve));
+}
