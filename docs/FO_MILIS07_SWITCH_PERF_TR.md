@@ -16,6 +16,15 @@ MİLİS07, **yalnızca** `akm/uzi/svd/pkm/tt33/rpg7/molotov` görsel model kimli
 
 Eski V287 animasyonları asker modellerinde değişmedi. `switchSlot()`, oyuncu tuşları, nişan vektörü, isabet, hasar, şarjör/sürgü animasyon referansları, botlar ve haritalar değiştirilmedi. Her çizim pozunun `restoreV287RenderPose()` ile kusursuz geri yüklenmesi zorunlu.
 
+## Mobil dikey ekranda silahın kesilmesi — ek tespit ve düzeltme
+
+Gerçek mobil ekran emülasyonu ekran görüntülerinde Uzi ile özellikle PKM'nin sağ kenardan kesildiği görüldü. Bunun nedeni aynı dikey FOV ile kullanılan çok dar yatay görüş alanıydı. Masaüstü görsel konumu değiştirilmeden yalnız model sunumu katmanına `foMilis07ApplyPortraitFit(root,id)` eklendi:
+
+- Dar en-boy oranında milis silahı modelinin **kamera içindeki** X konumu silaha özgü miktarda sola ve Z konumu az geriye alınır. Dar ekran oranı ortadan kalkınca kaydırma sıfırlanır.
+- `resize` olayında ve silah hazırlanırken yeniden hesaplanır. Telefonun yatay/dikey çevrilmesi için tekrar silah seçmeye gerek yoktur.
+- ADS/nişan modelinde ekran kaydırması ters işaretle telafi edilir. Bu, isabet vektörünü, mermi yönünü, FOV veya gerçek silah değerlerini değiştirmez.
+- Ek otomatik test: Uzi, PKM, SVD kök modeli ekran projeksiyonunda görünür sınırlar içinde; nişan modeli merkezden sapmıyor; dikey → yatay → dikey dönüşte kaydırma uygulanıp geri alınabiliyor.
+
 ## Yeni test altyapısı
 
 `scripts/browser-milis07-platform-perf.mjs` içinde gerçek Chromium + Three r128 ile otomatik test yürütülür:
