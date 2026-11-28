@@ -240,3 +240,4 @@ jobs:
           node scripts/check-redesign03.mjs
           node scripts/check-redesign04.mjs
           node scripts/check-redesign05.mjs
+          node scripts/check-redesign06.mjs
