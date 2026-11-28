@@ -794,8 +794,7 @@
       <div class="flex flex-col items-end gap-1.5 max-w-[210px] sm:max-w-[270px]">
         <div id="killfeed" class="flex flex-col items-end gap-1 w-full"></div>
         <div class="hidden sm:flex fo-top-shortcuts items-center gap-1.5 text-[10px] mono text-slate-400 bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
-          <span>[B] SINIF</span>
-          <span>•</span>
+          <span id="fo-class-shortcut">[B] SINIF ·</span>
           <span>[TAB] SKOR</span>
           <span>•</span>
           <span>[Q/E] TAKLA</span>
@@ -10324,20 +10323,12 @@
         const blue=actors.filter(a=>a.team==='blue'&&a.alive).length,
           red=actors.filter(a=>a.team==='red'&&a.alive).length;
         const result=stepFoBomb(foBomb,dt,matchState.timeRemaining,blue,red,chosen,clockDt);
-        const status=document.getElementById('fo-bomb-status');
         const active=foBomb.phase==='planted';
         for(const site of FO_BOMB_SITES)if(site.beacon){
           site.beacon.visible=active&&site===foBomb.site;
           if(site.beacon.visible){site.beacon.rotation.y+=dt*2.4;site.beacon.position.y=1.0+Math.sin(foBomb.seconds*3)*.16;}
         }
-        const playerAtPlantZone=player.alive&&!active&&
-          FO_BOMB_SITES.some(site=>foBombInside({alive:true,pos:player.pos},site));
-        status.textContent=blue+' / '+red+' CANLI • '+(active
-          ?'BOMBA '+foBomb.site.id+' '+Math.ceil(foBomb.seconds)+' sn'
-          :foBomb.actor?'KURULUYOR '+foBomb.actionSite+' '+Math.min(100,Math.floor(foBomb.progress/FO_BOMB_RULES.plantSeconds*100))+'%'
-          :player.team==='red'?'BOMBA BÖLGELERİNİ SAVUN • F İLE İMHA ET':
-          playerAtPlantZone?'F BASILI TUT • BOMBA KUR':'A / B BÖLGESİNE GİT • F BASILI TUT');
-        if(active&&foBomb.actor)status.textContent+=' • ÇÖZÜLÜYOR '+Math.min(100,Math.floor(foBomb.progress/FO_BOMB_RULES.defuseSeconds*100))+'%';
+        // RD-012: objective text is owned by the presentation layer.
         // FO_V343_BEGIN c4-visual
         if(result?.reason==='Bomba patladı'&&foBomb.site){
           foV343SpawnBlast(new THREE.Vector3(foBomb.site.x,.25,foBomb.site.z),'C4');
@@ -10875,16 +10866,7 @@
             !a.visibleEnemy&&!a.activeDroneId&&Math.hypot(a.moveVelX||0,a.moveVelZ||0)<1;
         });
         syncFoRescueMarkers(dt);
-        const saved=foRescue.captives.filter(p=>p.saved).length;
-        const carrying=foRescue.captives.some(p=>p.carrier==='player');
-        const pickingUp=foRescue.captives.find(p=>p.actor==='player');
-        const closeToCaptive=player.alive&&foRescue.captives.some(p=>!p.saved&&!p.carrier&&
-          Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
-        document.getElementById('fo-bomb-status').textContent='ESİR '+saved+'/2 • '+
-          (carrying?'ESİR SENİ TAKİP EDİYOR • TAHLİYE BÖLGESİNE DÖN':
-          pickingUp?'F • KURTARILIYOR '+Math.min(100,Math.floor(pickingUp.progress/FO_RESCUE_RULES.holdSeconds*100))+'%':
-          player.team==='red'?'ESİRLERİ KORU • KURTARMA EKİBİNİ DURDUR':
-          closeToCaptive?'F BASILI TUT • ESİRİ AL':'ESİRİ BUL • YAKLAŞ VE F BASILI TUT');
+        // RD-012: rescue text is owned by the presentation layer.
         if(result){foRescue.reason=result.reason;endMatch(result.winner);}
       }
       function getFoRescueBotOrder(bot,dt){
@@ -11123,6 +11105,20 @@
         updateHUD();
       }
 
+      // RD-034: match the existing primary-pointer touch UI.
+      function foUsesTouchControls(){return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;}
+      function foScopeControlText(stage,touch){
+        const key=touch?'NİŞAN':'SAĞ TIK';
+        return stage===1?'ZOOM: 4.0X ['+key+': 10.0X]':'ZOOM: 10.0X ['+key+': KAPAT]';
+      }
+      function foDroneControlText(armed,touch){
+        if(touch)return armed?'HIZLI MOD · SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · PATLAT · R GERİ ÇAĞIR':'SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · İŞARET · HIZLI MOD · PATLAT · R GERİ ÇAĞIR';
+        return armed?'HIZLI MOD  ·  WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  SAĞ TIK/ÇARPMA PATLAT  ·  R GERİ ÇAĞIR':'WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR';
+      }
+      function foDroneTargetText(cand,canSpot,feedback,now,touch){
+        if(feedback&&feedback.id===cand.id&&now<feedback.until)return 'İŞARETLENDİ: '+cand.name;
+        return (canSpot?(touch?'[İŞARET] ':'[F] '):'GÖRÜLDÜ · ')+cand.name+' ('+Math.round(cand.dist)+'m)';
+      }
       function updateSniperScopeUI() {
         const scopeEl = document.getElementById('sniper-scope');
         const chEl = document.getElementById('crosshair');
@@ -11140,9 +11136,7 @@
           scopeEl.style.display = 'block';
           chEl.style.opacity = '0';
           if (currentViewmodelMesh) currentViewmodelMesh.visible = false;
-          labelEl.textContent = player.scopeStage === 1
-            ? 'ZOOM: 4.0X [SAĞ TIK: 10.0X]'
-            : 'ZOOM: 10.0X [SAĞ TIK: KAPAT]';
+          labelEl.textContent = foScopeControlText(player.scopeStage,foUsesTouchControls());
         } else {
           scopeEl.style.display = 'none';
           chEl.style.opacity = player.alive ? '1' : '0';
@@ -11564,10 +11558,9 @@
             sound.playDroneBeep('armed', drone.isPlayerOwned ? 0 : drone.pos.distanceTo(camera.position));
             if (drone.isPlayerOwned) {
               const badge = document.getElementById('drone-mode-badge');
-              badge.textContent = '⚠ HIZLI SALDIRI MODU (1.5X) // ÇARP VEYA [SAĞ TIK] PATLAT';
+              badge.textContent = foUsesTouchControls()?'⚠ HIZLI SALDIRI MODU (1.5X) // ÇARP VEYA PATLAT':'⚠ HIZLI SALDIRI MODU (1.5X) // ÇARP VEYA [SAĞ TIK] PATLAT';
               badge.className = 'mono text-xs font-extrabold tracking-widest uppercase px-4 py-1 rounded-full bg-rose-950/92 border border-rose-500 text-rose-300 shadow-lg animate-pulse';
-              document.getElementById('drone-controls-hint').textContent =
-                'HIZLI MOD  ·  WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  SAĞ TIK/ÇARPMA PATLAT  ·  R GERİ ÇAĞIR';
+              document.getElementById('drone-controls-hint').textContent = foDroneControlText(true,foUsesTouchControls());
             }
           }
           return true;
@@ -11679,13 +11672,12 @@
             const added = this.recordSpot(d.team, d.ownerId, best.id, best.pos);
             if (added) {
               sound.playDroneBeep('spot', 0);
-              const lbl = document.getElementById('drone-target-label');
-              if (lbl) lbl.textContent = `İŞARETLENDİ: ${best.name}`;
+              d.foSpotFeedback={id:best.id,until:performance.now()+900};
             }
           }
         },
 
-        _findBestVisibleEnemyForDrone(drone, requireCenterCone = false) {
+        _findBestVisibleEnemyForDrone(drone, requireCenterCone = false, hudSelection = false) {
           const camPos = drone.pos;
           const fwd = new THREE.Vector3(
             -Math.sin(drone.yaw) * Math.cos(drone.pitch),
@@ -11695,6 +11687,7 @@
 
           let bestCand = null;
           let bestScore = Infinity;
+          let centerCand=null,centerScore=Infinity;
 
           const consider = (id, name, pos, eyePos) => {
             const toTarget = new THREE.Vector3().subVectors(eyePos, camPos);
@@ -11714,6 +11707,8 @@
               bestScore = score;
               bestCand = { id, name, pos: pos.clone(), eyePos: eyePos.clone(), dist };
             }
+            // RD-035: center candidate uses the same scan and score as the real action.
+            if(hudSelection&&dot>=0.84&&score<centerScore){centerScore=score;centerCand={id,name,pos:pos.clone(),eyePos:eyePos.clone(),dist};}
           };
 
           if (player.alive && player.team !== drone.team) {
@@ -11727,6 +11722,7 @@
             consider(b.id, b.name, b.pos, bEye);
           }
 
+          if(hudSelection){const cand=centerCand||bestCand;return cand?{...cand,canSpot:!!centerCand}:null;}
           return bestCand;
         },
 
@@ -12224,7 +12220,7 @@
           this.scanTimer -= dt;
           if (this.scanTimer <= 0) {
             this.scanTimer = 0.08;
-            this._cachedVisibleTarget = this._findBestVisibleEnemyForDrone(d, false);
+            this._cachedVisibleTarget = this._findBestVisibleEnemyForDrone(d, false, true);
           }
 
           const boxEl = document.getElementById('drone-target-box');
@@ -12238,7 +12234,10 @@
                 const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
                 boxEl.style.left = `${sx}px`;
                 boxEl.style.top = `${sy}px`;
-                document.getElementById('drone-target-label').textContent = `[F] ${cand.name} (${Math.round(cand.dist)}m)`;
+                const delta=liveSnap.eye.clone().sub(d.pos),distance=delta.length();
+                const fwd=new THREE.Vector3(-Math.sin(d.yaw)*Math.cos(d.pitch),Math.sin(d.pitch),-Math.cos(d.yaw)*Math.cos(d.pitch)).normalize();
+                const canSpot=cand.canSpot&&distance>=.5&&distance<=45&&fwd.dot(delta.normalize())>=.84;
+                document.getElementById('drone-target-label').textContent=foDroneTargetText(cand,canSpot,d.foSpotFeedback,performance.now(),foUsesTouchControls());
                 boxEl.classList.remove('hidden');
               } else {
                 boxEl.classList.add('hidden');
@@ -12257,13 +12256,13 @@
           const touchAlt = document.getElementById('touch-drone-alt-row');
           const btnFire = document.getElementById('btn-touch-fire');
           const btnAds = document.getElementById('btn-touch-ads');
+          this._cachedVisibleTarget=null;this.scanTimer=0;
 
           if (active) {
             hudEl.style.display = 'block';
             badge.textContent = 'DRONE FEED // KEŞİF MODU (0/1)';
             badge.className = 'mono text-xs font-extrabold tracking-widest uppercase px-4 py-1 rounded-full bg-slate-950/88 border border-cyan-400/60 text-cyan-300 shadow-lg';
-            document.getElementById('drone-controls-hint').textContent =
-              'WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR';
+            document.getElementById('drone-controls-hint').textContent = foDroneControlText(false,foUsesTouchControls());
             if (touchAlt) touchAlt.classList.remove('hidden');
             if (btnFire) btnFire.textContent = 'HIZLI MOD';
             if (btnAds) btnAds.textContent = 'PATLAT';
@@ -14999,8 +14998,8 @@ return {createExperimentalRig,createAdaptiveRigController};
       // FO_G324_BEGIN result
         const presentation=foG324ResultPresentation(matchState,winnerTeam,foBomb,foRescue,player,MATCH_TARGET_SCORE);
         titleEl.textContent=presentation.title;resTxt.textContent=presentation.result;subEl.textContent=presentation.summary;
-        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document);
-        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb);
+        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
+        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
       // FO_G324_END result
         btn.textContent = 'YENİ MAÇ BAŞLAT';
         document.getElementById('menu-overlay').classList.remove('hidden');
@@ -20194,23 +20193,31 @@ return {createExperimentalRig,createAdaptiveRigController};
         return {label,remaining,color:diff>0?'#a9c4b3':diff<0?'#d1b6a0':'#b9c5ca',
           hint:'Takımının hedefe kalan elemesi: '+remaining+' / '+target};
       }
-      function foG320BombPresentation(bomb,rules,blue,red){
+      function foG320BombPresentation(bomb,rules,blue,red,context=null){
         const alive=blue+'–'+red+' CANLI';
         if(bomb.phase==='ended')return {label:alive+' · TUR BİTTİ',hint:bomb.reason||'Tur bitti',color:'#b9c5ca',planted:false,seconds:null};
         const planted=bomb.phase==='planted',site=bomb.site?.id||'',actionSite=bomb.actionSite||'';
         const limit=planted?rules.defuseSeconds:rules.plantSeconds;
         const pct=Math.max(0,Math.min(100,Math.floor((Number.isFinite(bomb.progress)?bomb.progress:0)/limit*100)));
         const secs=planted?Math.max(0,Math.ceil(bomb.seconds)):null;
-        const action=planted?(bomb.actor?'ÇÖZME %'+pct:'BOMBA '+site):bomb.actor?'KURMA '+actionSite+' %'+pct:'A / B · BÖLGEDE DUR';
+        let action=planted?(bomb.actor?'ÇÖZME %'+pct:'BOMBA '+site):bomb.actor?'KURMA '+actionSite+' %'+pct:'A / B · BÖLGEDE DUR';
+        if(context){
+          const hold=context.touch?'GÖREVİ BASILI TUT':'F BASILI TUT';
+          if(!context.alive)action=planted||bomb.actor?action+' · TAKIMINI İZLE':'TAKIMINI İZLE';
+          else if(!bomb.actor){
+            if(planted)action=context.team==='blue'?'BOMBA '+site+' · BOMBAYI KORU':context.atSite&&!context.drone?'BOMBA '+site+' · '+hold+' · ÇÖZ':'BOMBA '+site+' · BOMBAYI ÇÖZ';
+            else action=context.team==='red'?'A / B · BÖLGELERİ SAVUN':context.atSite&&!context.drone?hold+' · BOMBA KUR':'A / B BÖLGESİNE GİT';
+          }
+        }
         const label=alive+' · '+action;
-        const hint=planted?'Bomba '+site+' · '+secs+' sn kaldı'+(bomb.actor?' · Çözme %'+pct:''):bomb.actor?'Bomba '+actionSite+' kuruluyor: %'+pct:'A veya B bölgesine gir ve dur';
+        const hint=context?action:planted?'Bomba '+site+' · '+secs+' sn kaldı'+(bomb.actor?' · Çözme %'+pct:''):bomb.actor?'Bomba '+actionSite+' kuruluyor: %'+pct:'A veya B bölgesine gir ve dur';
         return {label,hint,planted,seconds:secs,color:planted&&secs<=10?'#e2b3a2':planted?'#d8c39d':'#b9c5ca'};
       }
       const foG320DefaultSpectatorHint='[C] Serbest / Takım · [Sol/Sağ tık] Önceki / Sonraki · WASD / Space / Ctrl';
       function foG320Write(el,key,value){
         if(el&&el[key]!==value)el[key]=value;
       }
-      function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc){
+      function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
         const mode=state.mode,owned=mode==='deathmatch'||mode==='bomb';
@@ -20221,7 +20228,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             // RD-014: the human may belong to either faction.
             let blue=actor.alive&&actor.team==='blue'?1:0,red=actor.alive&&actor.team==='red'?1:0;
             for(const b of teamBots)if(b.alive){if(b.team==='blue')blue++;else if(b.team==='red')red++;}
-            p=foG320BombPresentation(bomb,rules,blue,red);
+            p=foG320BombPresentation(bomb,rules,blue,red,context);
           }
           const show=state.started||mode==='bomb';
           status.classList.toggle('hidden',!show);
@@ -20264,7 +20271,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       // FO_G320_END helper
       // FO_G324_BEGIN helper
       // V321–V324: read-only rescue, spectator and match summary presentation.
-      function foG324RescuePresentation(state,rescue,rules,actor){
+      function foG324RescuePresentation(state,rescue,rules,actor,context=null){
         const captives=rescue.captives||[],total=captives.length||2;
         let saved=0,carrying=0,knownCarried=0,known=0,ownPickup=null;
         for(const p of captives){
@@ -20280,8 +20287,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         else if(ownPickup){
           const pct=Math.max(0,Math.min(100,Math.floor((Number.isFinite(ownPickup.progress)?ownPickup.progress:0)/rules.holdSeconds*100)));
           action='KURTARMA %'+pct;color='#d8c39d';
-        }else if(knownCarried){action='TAKIM TAHLİYEDE';color='#a9c4b3';}
-        else if(known){action='ESİRİN YANINDA DUR';}
+        }else if(actor.team==='red'){action='ESİRLERİ KORU';}
+        else if(context&&context.nearCaptive&&!context.drone){action=(context.touch?'GÖREVİ':'F')+' BASILI TUT · ESİRİ AL';}
+        else if(knownCarried){action='TAKIM TAHLİYEDE';color='#a9c4b3';}
+        else if(known){action='ESİRE YAKLAŞ';}
         else action='ESİRLERİ BUL';
         // No hidden room, coordinates, carrier identity or undiscovered enemy data.
         return {label:'ESİR '+saved+'/'+total+' · '+action,color,
@@ -20303,11 +20312,11 @@ return {createExperimentalRig,createAdaptiveRigController};
           summary:'Asker – Milis eleme: '+score+' · Sen: '+actor.kills+' eleme / '+actor.deaths+' ölüm',
           score,modeName};
       }
-      function foG324SyncModePresentation(state,rescue,rules,actor,spectator,doc,bomb){
+      function foG324SyncModePresentation(state,rescue,rules,actor,spectator,doc,bomb,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
         if(state.mode==='rescue'){
-          const p=foG324RescuePresentation(state,rescue,rules,actor);
+          const p=foG324RescuePresentation(state,rescue,rules,actor,context);
           status.classList.toggle('hidden',false);
           foG320Write(status,'textContent',p.label);foG320Write(status,'title',p.hint);
           foG320Write(status.style,'color',p.color);
@@ -20347,7 +20356,25 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       // FO_G324_END helper
+      function foObjectiveUiContext(){
+        const ctx={team:player.team,alive:player.alive,touch:foUsesTouchControls(),drone:droneSystem.isPlayerControlling(),atSite:false,nearCaptive:false};
+        if(!ctx.alive||ctx.drone||matchState.ended)return ctx;
+        if(matchState.mode==='bomb'){
+          const sites=foBomb.phase==='planted'?(foBomb.site?[foBomb.site]:[]):FO_BOMB_SITES;
+          ctx.atSite=sites.some(site=>foBombInside(player,site));
+        }else if(matchState.mode==='rescue'&&player.team==='blue'){
+          ctx.nearCaptive=foRescue.captives.some(p=>p.discovered&&!p.saved&&!p.carrier&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
+        }
+        return ctx;
+      }
+      function foSyncClassAvailability(state,doc){
+        const available=state.mode==='deathmatch';
+        const shortcut=doc.getElementById('fo-class-shortcut'),touch=doc.getElementById('btn-touch-class');
+        if(shortcut)shortcut.classList.toggle('hidden',!available);
+        if(touch){touch.classList.toggle('hidden',!available);touch.disabled=!available;}
+      }
       function updateHUD() {
+        foSyncClassAvailability(matchState,document);
         foSyncTouchObjective();
         document.getElementById('hp-value').textContent = player.hp;
         const hpBar = document.getElementById('hp-bar');
@@ -20443,10 +20470,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         foF316ApplyHud(player,CLASSES,WEAPONS,droneSystem,document,slots);
       // FO_F316_END hud
       // FO_G320_BEGIN hud
-        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document);
+        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
       // FO_G320_END hud
       // FO_G324_BEGIN hud
-        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb);
+        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
       // FO_G324_END hud
         let zoneText = 'ORTA MEYDAN (MID)';
         if (player.pos.z > 38) zoneText = 'DERBARAN ÜSSÜ (GÜNEY)';
@@ -20838,6 +20865,9 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
       foModeSelect.addEventListener('change',refreshMapMenuCaption);
       document.getElementById('btn-deploy').addEventListener('click', (e) => {
+        if(!mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
+          resumeFromPause();return;
+        }
         if(!mapSwitchPending&&matchState.started&&!matchState.ended){
           foConfirmClassMenu();return;
         }
@@ -21483,10 +21513,10 @@ return {createExperimentalRig,createAdaptiveRigController};
           document.getElementById('match-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       // FO_G320_BEGIN frame
           // Sync after simulation's objective text and timer updates, before drawing.
-          if(matchState.mode==='bomb')foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document);
+          if(matchState.mode==='bomb')foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
       // FO_G320_END frame
       // FO_G324_BEGIN frame
-          if(matchState.mode==='rescue'||(matchState.mode==='bomb'&&matchState.ended))foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb);
+          if(matchState.mode==='rescue'||(matchState.mode==='bomb'&&matchState.ended))foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
       // FO_G324_END frame
           if(hudSyncTimer>=.12){hudSyncTimer%=.12;updateHUD();renderRadar();}
         }
