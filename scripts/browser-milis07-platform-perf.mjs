@@ -99,6 +99,27 @@ window.__foM07={
      memoryStart:mems[0]??null,memoryEnd:mems.at(-1)??null,
      endSlot:player.slot,endWeapon:getCurrentWeapon()?.id,
      endBatch:currentViewmodelMesh.userData.foMilis06Batch??null};
+ },
+ drawCurve(id){
+   window.__foMilis07NoBatch=false;
+   buildViewmodel(id);
+   player.alive=true;player.ads=false;player.reloading=false;
+   player.sprinting=false;player.fireCooldown=0;
+   const samples=[];
+   for(const phase of [1,.75,.5,.25,0]){
+     player.switchAnim=phase;
+     const y=viewmodelGroup.position.y;
+     const x=viewmodelGroup.rotation.x;
+     const active=beginV287RenderPose(vmRefs,player,.016,false);
+     if(!active)throw Error('cannot render draw curve '+id);
+     const dy=viewmodelGroup.position.y-y;
+     const pitch=viewmodelGroup.rotation.x-x;
+     restoreV287RenderPose(vmRefs);
+     if(vmRefs.v287Pose.active||Math.abs(viewmodelGroup.position.y-y)>1e-9)
+       throw Error('draw pose restore failed '+id);
+     samples.push({phase,dy,pitch});
+   }
+   return {id,samples};
  }
 };
 `;
@@ -149,7 +170,22 @@ try{
    assert.equal(deployed.mode,'deathmatch');
    const entry={platform:spec.label,viewport:spec.viewport,
      dpr:deployed.pixelRatio,canvas:deployed.canvas,benchmark:[],switches:[],
-     poseFrames:[],errors};
+     poseFrames:[],drawCurves:[],errors};
+   for(const id of ['akm','uzi','svd','pkm','tt33','rpg7','molotov','hk416']){
+     const curve=await page.evaluate(id=>window.__foM07.drawCurve(id),id);
+     assert.equal(curve.samples.length,5);
+     const drops=curve.samples.map(x=>-x.dy);
+     assert(Math.abs(drops.at(-1))<1e-8,'switch must end at rest '+id);
+     if(id==='hk416'){
+       assert(Math.abs(drops[0])<1e-8,'soldier switch pose unexpectedly changed');
+     }else{
+       assert(drops[0]>.010,'militia incoming weapon is not lowered '+id);
+       for(let k=1;k<drops.length;k++)
+         assert(drops[k]<=drops[k-1]+1e-8,
+           'militia draw animation is not monotonic '+id+' '+drops);
+     }
+     entry.drawCurves.push(curve);
+   }
    for(const id of ['uzi','pkm','svd']){
      const samples=[];
      for(const unbatched of [true,false]){
