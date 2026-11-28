@@ -4,6 +4,7 @@ on:
     branches:
       - art/fo-faction01-team-weapons-molotov
       - art/fo-milis03-weapon-identity
+      - art/fo-milis04-viewmodel-polish
   workflow_dispatch:
 permissions:
   contents: read
