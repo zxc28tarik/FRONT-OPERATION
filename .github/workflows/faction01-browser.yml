@@ -6,6 +6,7 @@ on:
       - art/fo-milis03-weapon-identity
       - art/fo-milis04-viewmodel-polish
       - art/fo-milis05-grip-mechanics
+      - perf/fo-milis06-viewmodel-batching
   workflow_dispatch:
 permissions:
   contents: read
