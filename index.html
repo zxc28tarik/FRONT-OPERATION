@@ -1804,6 +1804,16 @@
           Object.assign(styles.mp7,{crackFreq:3650,crackQ:.78,crackGain:.79,bodyFreq:1850,bodyQ:.72,bodyGain:.94,subStart:180,subEnd:95,subGain:.36,subEarly:.30,subEarlyGain:.18,bodyEarly:.34,bodyEarlyGain:.23,mechFreq:2900,mechGain:.105,reverbSend:.36});
           Object.assign(styles.carlgustaf,{crackFreq:1600,crackQ:.55,crackGain:1.05,bodyFreq:690,bodyQ:.48,bodyGain:2.05,subStart:88,subEnd:43,subGain:.58,subEarly:.20,subEarlyGain:.075,bodyEarly:.36,bodyEarlyGain:.21,mechFreq:980,mechGain:.075,reverbSend:.95});
           // FO_V342_END audio-profiles
+          // FO_MILIS03_BEGIN shot-signatures: separate militia timbres, same audio engine.
+          Object.assign(styles,{
+            akm: {crackFreq:2740,crackQ:.83,crackGain:.73,bodyFreq:790,bodyQ:.66,bodyGain:1.02,subStart:143,subEnd:66,subGain:.68,mechFreq:1840,mechGain:.14,reverbSend:.67},
+            uzi: {crackFreq:3840,crackQ:.95,crackGain:.54,bodyFreq:1690,bodyQ:.89,bodyGain:.72,subStart:197,subEnd:98,subGain:.38,mechFreq:3050,mechGain:.20,reverbSend:.37},
+            svd: {crackFreq:2400,crackQ:.7,crackGain:1.02,bodyFreq:650,bodyQ:.56,bodyGain:1.31,subStart:116,subEnd:43,subGain:.50,mechFreq:1220,mechGain:.07,reverbSend:.93},
+            pkm: {crackFreq:2370,crackQ:.84,crackGain:.61,bodyFreq:685,bodyQ:.69,bodyGain:.95,subStart:125,subEnd:59,subGain:.72,mechFreq:1490,mechGain:.21,reverbSend:.81},
+            tt33:{crackFreq:3260,crackQ:.96,crackGain:.66,bodyFreq:1380,bodyQ:.8,bodyGain:.78,subStart:181,subEnd:73,subGain:.34,mechFreq:2510,mechGain:.14,reverbSend:.43},
+            rpg7:{crackFreq:1280,crackQ:.58,crackGain:.94,bodyFreq:460,bodyQ:.5,bodyGain:1.60,subStart:79,subEnd:42,subGain:.54,mechFreq:790,mechGain:.09,reverbSend:1.07}
+          });
+          // FO_MILIS03_END shot-signatures
           return Object.assign(base, Object.prototype.hasOwnProperty.call(styles, weaponId) ? styles[weaponId] : {});
         }
 
@@ -5416,6 +5426,13 @@
         p320:{draw:.025,tilt:.065,drop:.024,side:.006,hand:.026,turn:.065,heft:.52},
         glock18c:{draw:.027,tilt:.075,drop:.022,side:.008,hand:.029,turn:.072,heft:.55},
         carlgustaf:{draw:.070,tilt:.13,drop:0,side:0,hand:.026,turn:.055,heft:1.25},
+        akm:{draw:.054,tilt:.12,drop:.029,side:.014,hand:.039,turn:.08,heft:1.0},
+        uzi:{draw:.033,tilt:.083,drop:.026,side:.010,hand:.031,turn:.068,heft:.70},
+        svd:{draw:.063,tilt:.12,drop:.033,side:.014,hand:.039,turn:.071,heft:1.10},
+        pkm:{draw:.073,tilt:.155,drop:.040,side:.020,hand:.043,turn:.078,heft:1.26},
+        tt33:{draw:.026,tilt:.07,drop:.022,side:.007,hand:.027,turn:.07,heft:.56},
+        rpg7:{draw:.074,tilt:.138,drop:0,side:0,hand:.030,turn:.052,heft:1.32},
+        molotov:{draw:.031,tilt:.07,drop:0,side:0,hand:0,turn:0,heft:.50},
         knife:{draw:.031,tilt:.08,drop:0,side:0,hand:0,turn:0,heft:.45},
         drone:{draw:.025,tilt:.06,drop:0,side:0,hand:.012,turn:.035,heft:.65},
         m67:{draw:.025,tilt:.065,drop:0,side:0,hand:0,turn:0,heft:.50},
@@ -5616,6 +5633,203 @@
       }
 
       // FO_V336_END viewmodel-helper
+
+      // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
+      // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
+      function foBuildMilisViewmodel(id,root,refs){
+        if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
+        const D=WEAPON_MATS.metalDark,M=WEAPON_MATS.gunmetal,S=WEAPON_MATS.metalSteel,
+              B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
+        const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
+              woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
+              wear=new THREE.MeshStandardMaterial({color:0x58605b,roughness:.7,metalness:.42}),
+              khaki=new THREE.MeshStandardMaterial({color:0x93856b,roughness:.97}),
+              glass=new THREE.MeshStandardMaterial({color:0x537163,roughness:.19,metalness:0,transparent:true,opacity:.64,depthWrite:false}),
+              liquid=new THREE.MeshStandardMaterial({color:0x72512f,roughness:.42,metalness:0,transparent:true,opacity:.85});
+        const part=(geo,mat,x,y,z,parent=root)=>{
+          const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+        };
+        const box=(x,y,z,w,h,d,mat=D)=>part(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+        const rod=(x,y,z,r,length,mat=M,radial=10)=>{
+          const mesh=part(new THREE.CylinderGeometry(r,r,length,radial),mat,x,y,z);
+          mesh.rotation.x=Math.PI/2;return mesh;
+        };
+        const cone=(x,y,z,front,rear,length,mat=O)=>{
+          const mesh=part(new THREE.CylinderGeometry(front,rear,length,12),mat,x,y,z);
+          mesh.rotation.x=Math.PI/2;return mesh;
+        };
+        const sight=(z,y=.083)=>{box(0,y,z,.027,.021,.014,M);box(0,y+.016,z,.007,.016,.008,S);};
+        const sling=(z1,z2,x=-.052)=>{
+          const curve=new THREE.CatmullRomCurve3([
+            new THREE.Vector3(x,-.008,z1),
+            new THREE.Vector3(x-.016,-.105,(z1+z2)/2),
+            new THREE.Vector3(x,-.012,z2)
+          ]);
+          const strap=part(new THREE.TubeGeometry(curve,8,.0035,4,false),khaki,0,0,0);
+          strap.name='FO_MILIS03_sling';return strap;
+        };
+        const hands=(right,left,rightStyle='pistol_grip',leftStyle='foregrip_horizontal')=>{
+          const r=createFirstPersonHandArm('right',rightStyle);r.position.set(...right);root.add(r);
+          if(left){
+            const l=createFirstPersonHandArm('left',leftStyle);l.position.set(...left);
+            l.userData.v267SupportHand=true;root.add(l);
+          }
+        };
+        const stock=(z,width=.055)=>{
+          box(0,-.017,z,width,.078,.15,wood);
+          box(0,-.029,z+.082,width+.014,.09,.015,woodEdge);
+          box(0,.029,z-.02,width+.012,.012,.10,wear);
+        };
+        const longMagazine=(z,len=.105)=>{
+          const mag=box(0,-.103,z,.043,len,.050,M);
+          box(.023,-.095,z,.003,len*.72,.036,wear);
+          refs.magazineMesh=mag;return mag;
+        };
+        if(id==='akm'){
+          // Stamped receiver, wooden lower furniture and recognisable curved magazine.
+          box(0,.004,-.052,.071,.082,.23,D);
+          box(0,.052,-.066,.064,.018,.198,wear);
+          box(.038,.004,-.060,.005,.030,.106,M);box(.042,.007,-.049,.006,.015,.057,S);
+          box(0,-.061,.057,.035,.100,.048,G);
+          const mag=longMagazine(-.068,.118);mag.rotation.x=-.22;
+          box(0,-.158,-.098,.043,.028,.055,M);
+          box(0,.003,-.271,.064,.061,.226,wood);
+          box(0,.039,-.280,.047,.020,.215,woodEdge);
+          for(const z of [-.360,-.286,-.214])box(.034,-.002,z,.005,.045,.008,wear);
+          rod(0,.013,-.460,.010,.255,D);rod(0,.013,-.550,.014,.041,M);
+          box(0,.048,-.432,.032,.030,.027,M);sight(-.528,.056);
+          stock(.185,.049);sight(.047,.061);sling(-.340,.185);
+          refs.muzzlePoint.position.set(0,.013,-.579);
+          refs.ejectPoint.position.set(.045,.035,-.026);
+          root.position.set(.175,-.171,-.295);
+          hands([.008,-.070,.048],[-.014,-.025,-.257]);
+        }else if(id==='uzi'){
+          // Rectangular stamped receiver, grip-fed magazine and folding wire stock.
+          box(0,.006,-.066,.086,.105,.245,D);
+          box(0,.066,-.068,.080,.018,.206,M);
+          box(.045,.028,-.053,.003,.035,.086,S);
+          for(let i=0;i<5;i++)box(.043,.062,-.155+i*.029,.004,.009,.012,wear);
+          rod(0,.013,-.229,.012,.118,M);rod(0,.013,-.270,.015,.024,D);
+          box(0,-.082,.048,.049,.147,.052,G);
+          refs.magazineMesh=box(0,-.153,.049,.036,.112,.034,M);
+          box(.020,-.082,.048,.004,.099,.042,wear);
+          box(0,-.036,-.067,.034,.006,.065,M);
+          // Foldable metal stock with two visibly separated bars.
+          for(const x of [-.028,.028]){
+            box(x,-.019,.204,.008,.009,.227,M);
+            box(x,-.056,.305,.009,.074,.011,M);
+          }
+          box(0,-.061,.314,.071,.018,.012,G);
+          sight(-.165,.084);sight(.064,.084);
+          refs.muzzlePoint.position.set(0,.013,-.297);
+          refs.ejectPoint.position.set(.049,.040,-.060);
+          root.position.set(.155,-.166,-.315);
+          hands([.007,-.093,.051],[-.018,-.031,-.120]);
+        }else if(id==='svd'){
+          // Long wooden precision rifle with small offset scope and slender barrel.
+          box(0,.005,-.053,.066,.079,.253,M);
+          box(.035,.022,-.082,.004,.030,.108,S);
+          box(0,-.090,-.069,.048,.125,.055,M);
+          refs.magazineMesh=box(0,-.135,-.073,.046,.135,.053,D);
+          box(0,.006,-.371,.068,.068,.339,wood);
+          box(0,.043,-.371,.059,.009,.310,woodEdge);
+          for(let i=0;i<4;i++)box(.036,.013,-.490+i*.071,.005,.041,.012,woodEdge);
+          rod(0,.012,-.641,.010,.260,D);rod(0,.012,-.774,.017,.049,M);
+          box(0,.053,-.668,.027,.045,.020,M);sight(.062,.060);
+          stock(.218,.055);
+          // Steel receiver bridge, off-centre scope mount, metal scope rings.
+          box(.020,.065,-.070,.034,.027,.148,wear);
+          rod(.020,.098,-.105,.024,.263,D,14);
+          rod(.020,.098,-.235,.035,.034,M,14);
+          rod(.020,.098,.015,.028,.034,M,14);
+          for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
+          sling(-.46,.22);
+          refs.muzzlePoint.position.set(0,.012,-.808);
+          refs.ejectPoint.position.set(.043,.031,-.034);
+          root.position.set(.180,-.169,-.282);
+          hands([.008,-.084,.032],[-.020,-.025,-.345]);
+        }else if(id==='pkm'){
+          // Heavy box receiver, belt carrier, folding bipod and wooden butt.
+          box(0,.013,-.084,.105,.117,.291,M);
+          box(0,.082,-.115,.087,.026,.205,D);
+          box(.053,.020,-.118,.007,.032,.174,S);
+          box(0,.015,-.384,.087,.079,.297,wear);
+          for(let i=0;i<5;i++)box(.046,.001,-.506+i*.056,.005,.046,.011,M);
+          rod(0,.025,-.621,.016,.244,D,12);
+          rod(0,.025,-.737,.021,.039,M,12);sight(-.661,.087);
+          box(0,-.065,.059,.041,.102,.050,G);
+          const beltBox=box(.092,-.078,-.091,.122,.112,.134,O);
+          beltBox.name='FO_MILIS03_ammo_box';refs.magazineMesh=beltBox;
+          box(.092,-.019,-.092,.126,.010,.142,M);
+          for(let i=0;i<6;i++)box(.029+i*.016,.044,-.122,.007,.014,.021,B);
+          stock(.226,.065);sight(.065,.087);
+          for(const x of [-.03,.03]){
+            const leg=box(x,-.088,-.510,.009,.145,.012,M);leg.rotation.z=x>0?-.23:.23;
+          }
+          sling(-.490,.235,-.067);
+          refs.muzzlePoint.position.set(0,.025,-.763);
+          refs.ejectPoint.position.set(.060,.052,-.064);
+          root.position.set(.19,-.176,-.30);
+          hands([.01,-.083,.060],[-.026,-.031,-.328]);
+        }else if(id==='tt33'){
+          // Narrow Tokarev silhouette, squared steel slide and ribbed wood grip.
+          box(0,.030,-.060,.054,.055,.214,M);
+          box(0,.055,-.064,.056,.031,.206,D);
+          box(.029,.050,-.043,.002,.024,.077,wear);
+          for(let i=0;i<7;i++)box(.030,.065,.007+i*.009,.003,.022,.004,S);
+          rod(0,.033,-.180,.009,.056,D);
+          const grip=box(0,-.068,.051,.043,.153,.060,wood);grip.rotation.x=-.19;
+          for(let i=0;i<5;i++)box(.024,-.105+i*.019,.058,.003,.004,.049,woodEdge);
+          refs.magazineMesh=box(0,-.152,.063,.033,.018,.057,D);
+          box(0,-.020,-.005,.011,.006,.080,D);
+          sight(-.134,.081);sight(.024,.081);
+          refs.slideMesh=box(0,.063,-.060,.042,.010,.198,M);
+          refs.muzzlePoint.position.set(0,.033,-.214);
+          refs.ejectPoint.position.set(.039,.063,-.044);
+          root.position.set(.166,-.176,-.310);
+          hands([.006,-.054,.068],null);
+        }else if(id==='rpg7'){
+          // Distinct rocket silhouette with flared rear, bulbous projectile and wooden grips.
+          rod(0,.014,-.066,.035,.745,O,14);
+          rod(0,.014,.200,.044,.115,M,14);
+          cone(0,.014,.344,.074,.038,.147,D);
+          rod(0,.014,-.310,.047,.060,M,14);
+          cone(0,.014,-.503,.014,.070,.213,O);
+          rod(0,.014,-.407,.045,.053,O,12);
+          cone(0,.014,-.592,.003,.022,.064,wear);
+          for(const z of [-.19,.11]){
+            rod(0,.014,z,.042,.026,wood,12);
+            box(0,-.061,z,.033,.122,.050,woodEdge);
+          }
+          box(-.035,.073,-.048,.022,.070,.053,M);
+          box(-.035,.108,-.048,.011,.015,.052,S);
+          box(-.033,.069,-.335,.018,.041,.034,M);
+          sling(-.275,.220,-.06);
+          refs.muzzlePoint.position.set(0,.014,-.634);
+          refs.ejectPoint.position.set(0,.01,-.08);
+          root.position.set(.190,-.160,-.270);
+          hands([.006,-.075,.114],[-.023,-.085,-.188],'pistol_grip','pistol_grip');
+        }else if(id==='molotov'){
+          // Transparent bottle shell, inner fluid, worn paper label and rag.
+          part(new THREE.CylinderGeometry(.034,.043,.168,12),glass,0,-.013,0);
+          part(new THREE.CylinderGeometry(.030,.036,.075,12),liquid,0,-.061,0);
+          part(new THREE.CylinderGeometry(.036,.037,.064,12),khaki,0,-.052,.002);
+          rod(0,.085,0,.015,.043,glass,10).rotation.x=0;
+          const rag=box(0,.147,0,.023,.116,.022,khaki);rag.rotation.z=.19;
+          const wick=part(new THREE.ConeGeometry(.014,.047,9),
+            new THREE.MeshBasicMaterial({color:0xe6a252}),.010,.201,0);
+          wick.rotation.z=-.22;
+          box(0,-.030,.039,.073,.033,.005,woodEdge);
+          refs.muzzlePoint.position.set(0,.17,0);
+          refs.ejectPoint.position.set(0,0,0);
+          root.position.set(.154,-.167,-.282);
+          hands([.015,-.033,.018],null,'knife_grip');
+        }
+        root.userData.foMilisModelId=id;
+        return true;
+      }
+      // FO_MILIS03_END viewmodel
+
       function buildViewmodel(weaponId) {
         if (currentViewmodelMesh) {
           if(typeof clearV271PlayerFlash==='function')clearV271PlayerFlash();
@@ -5633,15 +5847,13 @@
 
         const root = new THREE.Group();
         const foRequestedWeaponId=weaponId;
-        // The existing tuned models back the AKM/SVD/PKM/TT-33; Uzi and RPG
-        // have their own cheap procedural meshes rather than military substitutes.
-        if(FO_FACTION_WEAPON_BASE[weaponId]&&!['uzi','rpg7','molotov'].includes(weaponId))
-          weaponId=FO_FACTION_WEAPON_BASE[weaponId];
         const foPart=(geo,mat,x,y,z)=>{
           const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);root.add(m);return m;
         };
         const foBox=(w,h,d,mat,x,y,z)=>foPart(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
-        if(weaponId==='uzi'){
+        if(foBuildMilisViewmodel(foRequestedWeaponId,root,vmRefs)){
+          // Faction-exclusive geometry, anchored to the existing render pose.
+        }else if(weaponId==='uzi'){
           const D=WEAPON_MATS.metalDark,G=WEAPON_MATS.gunmetal;
           foBox(.069,.086,.195,D,0,0,-.026);
           foBox(.061,.016,.16,G,0,.052,-.024);
@@ -6401,11 +6613,6 @@
 
         refineV266GloveSurfaces(root);
         applyV259ViewmodelDetail(root);
-        if(['akm','svd','pkm','tt33'].includes(foRequestedWeaponId)){
-          // Low-cost worn stock/handguard accent for irregular small arms.
-          const wood=new THREE.MeshStandardMaterial({color:0x62462f,roughness:.91});
-          foBox(.034,.032,.128,wood,0,-.048,foRequestedWeaponId==='tt33'?.042:.109);
-        }
         // FO_V336_BEGIN viewmodel-call
         foV336WeaponFinish(root,vmRefs,weaponId);
         // FO_V336_END viewmodel-call
@@ -14431,6 +14638,14 @@ return {createExperimentalRig,createAdaptiveRigController};
         minimi:    {tile:3,form:'petals', length:.137,width:.124,planes:3,cap:.078,hot:.87,green:96,blue:18,opacity:.91,life:.052,light:1.40,roll:.25,fade:.86},
         p320:      {tile:4,form:'round',  length:.066,width:.048,planes:2,cap:.033,hot:.83,green:134,blue:36,opacity:.86,life:.034,light:.70,roll:.11,fade:1.35},
         glock18c:  {tile:5,form:'split',  length:.078,width:.056,planes:2,cap:.034,hot:.90,green:113,blue:28,opacity:.87,life:.037,light:.78,roll:.20,fade:1.22},
+        // FO_MILIS03_BEGIN separate silhouettes, shared seven-tile V273 atlas.
+        akm:       {tile:0,form:'taper',length:.159,width:.085,planes:2,cap:.054,hot:.91,green:111,blue:25,opacity:.92,life:.051,light:1.24,roll:.21,fade:1.02},
+        uzi:       {tile:1,form:'compact',length:.077,width:.055,planes:2,cap:.035,hot:.86,green:148,blue:51,opacity:.86,life:.035,light:.79,roll:.15,fade:1.20},
+        svd:       {tile:2,form:'needle',length:.190,width:.059,planes:2,cap:.041,hot:.97,green:155,blue:60,opacity:.92,life:.051,light:1.56,roll:.11,fade:1.14},
+        pkm:       {tile:3,form:'petals',length:.167,width:.125,planes:3,cap:.076,hot:.95,green:99,blue:24,opacity:.90,life:.050,light:1.38,roll:.21,fade:.92},
+        tt33:      {tile:4,form:'round',length:.073,width:.050,planes:2,cap:.034,hot:.87,green:133,blue:38,opacity:.88,life:.034,light:.75,roll:.11,fade:1.31},
+        rpg7:      {tile:6,form:'bloom',length:.176,width:.163,planes:3,cap:.105,hot:.95,green:105,blue:25,opacity:.90,life:.057,light:1.67,roll:.07,fade:.97},
+        // FO_MILIS03_END separate silhouettes
         carlgustaf:{tile:6,form:'bloom',  length:.195,width:.148,planes:3,cap:.095,hot:.96,green:104,blue:22,opacity:.90,life:.060,light:1.75,roll:.08,fade:.95}
       });
       // FO_V339_BEGIN profiles
