@@ -5439,6 +5439,8 @@
         medkit:{draw:.038,tilt:.075,drop:0,side:0,hand:0,turn:0,heft:.75},
         claymore:{draw:.044,tilt:.085,drop:0,side:0,hand:0,turn:0,heft:.85}
       });
+      // MILIS07: a single immutable model-ID lookup, no array allocation per frame.
+      const FO_MILIS07_DRAW_SET=new Set(['akm','uzi','svd','pkm','tt33','rpg7','molotov']);
       const v287Clamp=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
       function v287Ease(x){x=v287Clamp(x);return x*x*(3-2*x);}
       function v287Window(t,a,b,c,d){return v287Ease((t-a)/(b-a))*(1-v287Ease((t-c)/(d-c)));}
@@ -5474,8 +5476,7 @@
           // FO_MILIS07_BEGIN draw transition: a lowered incoming militia gun
           // rises monotonically instead of appearing at rest, dipping, then
           // returning. Pure render pose; actual slot timing is unchanged.
-          const milisDraw=['akm','uzi','svd','pkm','tt33','rpg7','molotov']
-            .includes(pose.id);
+          const milisDraw=FO_MILIS07_DRAW_SET.has(pose.id);
           if(milisDraw){
             const arrival=.86*easeDraw+.14*draw;
             group.position.y-=profile.draw*.94*arrival;
