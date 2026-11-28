@@ -158,7 +158,7 @@ try{
    await page.screenshot({path:path.join(out,image),animations:'disabled'});
    report.weapons.push({...r,image});
  }
- await page.evaluate(()=>{initPlayerLoadout('assault');});
+ await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
  // Molotov only on militia deathmatch; check impact, enemy-only fire, cleanup.
  await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
  report.molotov=await page.evaluate(()=>window.__foFactionQA.molotov());
