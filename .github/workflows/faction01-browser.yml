@@ -9,6 +9,7 @@ on:
       - perf/fo-milis06-viewmodel-batching
       - test/fo-milis07-platform-switch-perf
       - art/fo-milis09-weapon-silhouettes
+      - art/fo-milis10-metal-reload-grip
   workflow_dispatch:
 permissions:
   contents: read
