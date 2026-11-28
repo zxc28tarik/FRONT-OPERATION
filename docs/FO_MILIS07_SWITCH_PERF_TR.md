@@ -39,10 +39,24 @@ Gerçek mobil ekran emülasyonu ekran görüntülerinde Uzi ile özellikle PKM'n
 
 ## Otomatik testlerin durumu
 
-- MİLİS07 yeni oyun kodu ve genel regresyon: [46163281486](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163281486) — başarılı.
-- Faction browser / bomb / esir / ölüm maçı / Molotof: [46163281484](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163281484) — başarılı.
-- MİLİS07 PC/mobil ekran QA: [46163281476](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163281476) — bu doküman oluşturulurken çalışıyor; **kesin sonuç ve sayısal ölçümler bekleniyor**.
-- Oynanabilir HTML export: [46163232625](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163232625) — başarılı; artifact `FRONT_OPERATION_MILIS07_HTML`, dosya `FRONT_OPERATION_MILIS07.html`, SHA256 `adecfecdb6a6ce5fbe788965b93e9218baa759b19c0d1bf959f3eb6439645d57`.
+- MİLİS07 son oyun kodu ve genel regresyon: [46163701351](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163701351) — başarılı.
+- Faction browser / bomba / esir / ölüm maçı / Molotof: [46163767484](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163767484) — başarılı.
+- Masaüstü + mobil ekran emülasyonu, 144 hızlı silah değişimi, 6 ADS merkezi, 8 animasyon eğrisi, 12 kare ve dikey/yatay döndürme: [46163767471](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163767471) — **başarılı**, JavaScript hata sayısı 0.
+- Oynanabilir HTML export: [46163701328](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46163701328) — başarılı; artifact `FRONT_OPERATION_MILIS07_HTML`, dosya `FRONT_OPERATION_MILIS07.html`, SHA256 `47a95c611c334e11594eab384f3bcac89564d7e01aeadc878b266a81bbe054cd`.
+
+### Son Chromium ölçümü: model korunumu ve çizim yükü
+
+| Silah | Masaüstü (1280×800) daha az çizim çağrısı | Mobil ekran emülasyonu (393×852 DPR2) daha az çizim çağrısı | Her iki testte model üçgen sayısı |
+|---|---:|---:|---:|
+| Uzi | 48 | 58 | 1.932 — değişmedi |
+| PKM | 73 | 79 | 2.848 — değişmedi |
+| SVD | 36 | 45 | 1.838 — değişmedi |
+
+Yeni mobil yerleşimde Uzi/PKM/SVD kök modellerinin kameraya izdüşümü görünür merkez-sağ bölgede kaldı (NDC X ≈ 0,53 / 0,54 / 0,61). Altı ayrı nişangâh görselinde ekran merkezi sapması kabul aralığındadır; Uzi/PKM/SVD için mobil ADS Y sapması ≈0,0015 / -0,0018 / 0,0027, X sapması 0'dır. Telefon emülasyonu dikey→yatay→dikey çevrildiğinde kamera yerleşimi otomatik güncellendi ve geri alındı.
+
+Model seçme süreleri masaüstü ve emüle mobilde tipik olarak birkaç milisaniye seviyesindeydi. Bununla birlikte **kare sürelerinden istikrarlı FPS kazancı çıkarmak mümkün değil**: yazılımsal WebGL `gl.finish()` ölçümlerinde, özellikle SVD çiziminde ~0,8 saniyeye yaklaşan tekil/geçici uç değerler görüldü. Bu durum gerçek cihazın FPS'sine mal edilemez; ayrı kontrollü tekrar ve fiziksel GPU testi gerekiyor.
+
+Görsel incelemede önceki mobil düzenlemede Uzi'nin neredeyse tamamen ekran dışında, PKM'nin ise yalnız ön ucunun görünür olduğu; yeni düzende her ikisinin gövdesi ve nişangâhının ekranda daha okunaklı olduğu doğrulandı. Karşılaştırma ekran görüntülerinde iki test çalışmasının oyun dünyası/kamera konumu farklı olabileceğinden yalnız silahın ekran içi konumu karşılaştırılmalıdır.
 
 ## Kabul kapsamı dışı
 
