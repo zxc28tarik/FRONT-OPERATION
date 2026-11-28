@@ -760,7 +760,7 @@
           </div>
         </div>
         <div id="zone-indicator" class="hud-glass rounded-lg px-2.5 py-1 mono text-[10px] font-bold tracking-wider text-slate-300">
-          DERBARAN ÜSSÜ (GÜNEY)
+          ASKER ÜSSÜ (GÜNEY)
         </div>
       </div>
 
@@ -974,7 +974,7 @@
   <div id="respawn-overlay" class="hidden fixed inset-0 z-25 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-4">
     <div class="hud-glass rounded-2xl px-6 py-5 text-center max-w-md border border-rose-500/40">
       <div class="mono text-xs font-bold text-rose-400 tracking-widest uppercase mb-1">ELİMİNE EDİLDİN</div>
-      <div id="killer-info" class="text-base font-extrabold text-white mb-3">Vuran: N.I.U. Askeri</div>
+      <div id="killer-info" class="text-base font-extrabold text-white mb-3">Vuran: —</div>
       <div class="mono text-2xl font-black text-amber-400 mb-2" id="respawn-countdown">3.0</div>
       <div id="fo-death-hint" class="text-xs text-slate-300">Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas</div>
     </div>
@@ -2971,7 +2971,7 @@
       ctx.fillText('MIL-LOG // 40HC', 36, 72);
       ctx.font = 'bold 15px monospace';
       ctx.fillText('MAX GROSS 30,480 KG', 36, 98);
-      ctx.fillText(type === 'container_blue' ? 'SEC-A // DERBARAN' : type === 'container_red' ? 'SEC-B // N.I.U.' : 'ORD-DEPOT // 07', 36, 122);
+      ctx.fillText(type === 'container_blue' ? 'SEC-A // ASKER' : type === 'container_red' ? 'SEC-B // MİLİS' : 'ORD-DEPOT // 07', 36, 122);
     } else if (type === 'wood') {
       // 6 Plank Horizontal Seams & Staggered Vertical Joints
       for (let p = 0; p < 6; p++) {
@@ -4177,6 +4177,25 @@
       // V88: shrink V87 width by 40% and length by 15%; keep vertical scale.
       const FO_TERSANE_X=1.368,FO_TERSANE_Z=.765;
       function foWorldX(v){return foActiveMap==='bomb'?v*FO_TERSANE_X:v;}
+      // RD-026: simple indoor volumes from existing roofed, enterable map spaces.
+      // Coordinates for Tersane are in its original design space.
+      function foListenerIndoor(mode,pos,eyeOffset=0,sx=FO_TERSANE_X,sz=FO_TERSANE_Z){
+        const x=mode==='bomb'?pos.x/sx:pos.x,z=mode==='bomb'?pos.z/sz:pos.z,y=pos.y+eyeOffset;
+        if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||y<0)return false;
+        if(mode==='deathmatch')return x>-39.4&&x<-18.0&&Math.abs(z)<42&&y<7.9;
+        if(mode==='bomb'){
+          return (x>-24.4&&x<-7.6&&z>-41.5&&z<-14.5&&y<5.8)||
+            (Math.abs(x)<9.4&&z>-1.4&&z<13.4&&y<4.4)||
+            (x>-37.5&&x<-28.3&&z>3.5&&z<36.5&&y<5.1)||
+            (x>27.9&&x<37.1&&z>-13&&z<3&&y<4.6);
+        }
+        if(mode==='rescue'){
+          const ax=Math.abs(x);
+          const underRoof=(ax>10&&ax<32.5&&z>-44.5&&z<-27.5)||(ax<=10&&z>-39.5&&z<-32.5);
+          return underRoof&&((y<4.8)||(y>=5.16&&y<8.66));
+        }
+        return false;
+      }
       function foWorldZ(v){return foActiveMap==='bomb'?v*FO_TERSANE_Z:v;}
       const FO_BOMB_SITES = [
         {id:'A',x:-16*FO_TERSANE_X,z:-28*FO_TERSANE_Z,node:36,guards:[31,35,37,41]},
@@ -10317,8 +10336,10 @@
         const eligible=[];
         for(const a of actors)if(a.team===team)for(const site of sites)
           if(foBombCanInteract(a,site))eligible.push({id:a.id,site});
-        // An actively interacting player takes precedence over an AI operator.
-        const chosen=eligible.find(e=>e.id==='player')||
+        // RD-027: do not interrupt a valid teammate's ongoing interaction.
+        // A new actor starts from zero via the unchanged stepFoBomb contract.
+        const chosen=(foBomb.progress>0&&eligible.find(e=>e.id===foBomb.actor&&e.site.id===foBomb.actionSite))||
+          eligible.find(e=>e.id==='player')||
           eligible.find(e=>e.id===foBomb.actor&&e.site.id===foBomb.actionSite)||eligible[0]||null;
         const blue=actors.filter(a=>a.team==='blue'&&a.alive).length,
           red=actors.filter(a=>a.team==='red'&&a.alive).length;
@@ -10842,7 +10863,7 @@
           const candidates=actors.filter(a=>a.alive&&a.team==='blue'&&Math.abs(a.pos.y)<1.5&&
             !state.captives.some(q=>q.carrier===a.id)&&
             Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius&&canPickup(a,p));
-          const a=candidates.find(a=>a.player)||candidates.find(a=>a.id===p.actor)||candidates[0];
+          const a=(p.progress>0&&candidates.find(a=>a.id===p.actor))||candidates.find(a=>a.player)||candidates.find(a=>a.id===p.actor)||candidates[0];
           if(!a){p.actor=null;p.progress=0;continue;}
           if(p.actor!==a.id){p.actor=a.id;p.progress=0;}
           p.progress+=dt;
@@ -12198,8 +12219,7 @@
           camera.rotation.x = d.pitch;
           camera.rotation.z = d.meshObj.visualPivot.rotation.z * 0.35;
 
-          const inWarehouse = d.pos.x < -18.2 && Math.abs(d.pos.z) < 42;
-          sound.setAcousticEnvironment(inWarehouse);
+          sound.setAcousticEnvironment(foListenerIndoor(foActiveMap,d.pos));
 
           const batPct = Math.max(0, Math.min(100, (d.flightTimeRemaining / DRONE_CONFIG.maxFlightTime) * 100));
           document.getElementById('drone-bat-text').textContent = `${Math.max(0, d.flightTimeRemaining).toFixed(1)}s`;
@@ -16058,7 +16078,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       function foMolotovVisuals(){
         if(FO_MOLOTOV_VISUALS)return FO_MOLOTOV_VISUALS;
         FO_MOLOTOV_VISUALS={
-          ground:new THREE.CircleGeometry(2.2,20),
+          ground:new THREE.CircleGeometry(2.7,20),
           flame:new THREE.ConeGeometry(.24,.78,6),
           scorch:new THREE.MeshBasicMaterial({color:0x873a1a,transparent:true,opacity:.25,depthWrite:false,side:THREE.DoubleSide}),
           orange:new THREE.MeshBasicMaterial({color:0xff8b30,transparent:true,opacity:.76,depthWrite:false}),
@@ -16861,8 +16881,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           player.grounded = false;
         }
 
-        const inWarehouse = player.pos.x < -18.2 && Math.abs(player.pos.z) < 42;
-        sound.setAcousticEnvironment(inWarehouse);
+        sound.setAcousticEnvironment(foListenerIndoor(foActiveMap,player.pos,player.crouching?1.12:1.62));
 
         const targetEyeOffset = player.rollTimer > 0 ? 0.95 : (player.crouching ? 1.12 : 1.62);
         const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
@@ -20204,6 +20223,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(context){
           const hold=context.touch?'GÖREVİ BASILI TUT':'F BASILI TUT';
           if(!context.alive)action=planted||bomb.actor?action+' · TAKIMINI İZLE':'TAKIMINI İZLE';
+          else if(bomb.actor&&bomb.actor!=='player'&&context.team===(planted?'red':'blue'))action='TAKIM '+action;
           else if(!bomb.actor){
             if(planted)action=context.team==='blue'?'BOMBA '+site+' · BOMBAYI KORU':context.atSite&&!context.drone?'BOMBA '+site+' · '+hold+' · ÇÖZ':'BOMBA '+site+' · BOMBAYI ÇÖZ';
             else action=context.team==='red'?'A / B · BÖLGELERİ SAVUN':context.atSite&&!context.drone?hold+' · BOMBA KUR':'A / B BÖLGESİNE GİT';
@@ -20288,6 +20308,10 @@ return {createExperimentalRig,createAdaptiveRigController};
           const pct=Math.max(0,Math.min(100,Math.floor((Number.isFinite(ownPickup.progress)?ownPickup.progress:0)/rules.holdSeconds*100)));
           action='KURTARMA %'+pct;color='#d8c39d';
         }else if(actor.team==='red'){action='ESİRLERİ KORU';}
+        else if(context&&context.nearPickupProgress>0){
+          const pct=Math.max(0,Math.min(100,Math.floor(context.nearPickupProgress/rules.holdSeconds*100)));
+          action='TAKIM KURTARIYOR %'+pct;color='#d8c39d';
+        }
         else if(context&&context.nearCaptive&&!context.drone){action=(context.touch?'GÖREVİ':'F')+' BASILI TUT · ESİRİ AL';}
         else if(knownCarried){action='TAKIM TAHLİYEDE';color='#a9c4b3';}
         else if(known){action='ESİRE YAKLAŞ';}
@@ -20363,7 +20387,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           const sites=foBomb.phase==='planted'?(foBomb.site?[foBomb.site]:[]):FO_BOMB_SITES;
           ctx.atSite=sites.some(site=>foBombInside(player,site));
         }else if(matchState.mode==='rescue'&&player.team==='blue'){
-          ctx.nearCaptive=foRescue.captives.some(p=>p.discovered&&!p.saved&&!p.carrier&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
+          const near=foRescue.captives.filter(p=>p.discovered&&!p.saved&&!p.carrier&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
+          ctx.nearCaptive=near.some(p=>!p.actor||p.actor==='player'||!(p.progress>0));
+          ctx.nearPickupProgress=ctx.nearCaptive?0:Math.max(0,...near.filter(p=>p.actor&&p.actor!=='player').map(p=>p.progress||0));
         }
         return ctx;
       }
@@ -20476,14 +20502,14 @@ return {createExperimentalRig,createAdaptiveRigController};
         foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
       // FO_G324_END hud
         let zoneText = 'ORTA MEYDAN (MID)';
-        if (player.pos.z > 38) zoneText = 'DERBARAN ÜSSÜ (GÜNEY)';
-        else if (player.pos.z < -38) zoneText = 'N.I.U. ÜSSÜ (KUZEY)';
+        if (player.pos.z > 38) zoneText = 'ASKER ÜSSÜ (GÜNEY)';
+        else if (player.pos.z < -38) zoneText = 'MİLİS ÜSSÜ (KUZEY)';
         else if (player.pos.x < -18) zoneText = 'BATI HATTI • ENDÜSTRİYEL DEPO';
         else if (player.pos.x > 18) zoneText = 'DOĞU HATTI • AÇIK AVLU';
         else if (player.pos.y > 2.2) zoneText = '2. KAT • KESKİN NİŞANCI BALKONU';
         if(matchState.mode==='bomb'){
           const site=FO_BOMB_SITES.find(p=>foBombInside(player,p));
-          zoneText=site?'BOMBA BÖLGESİ '+site.id:(player.pos.z>foWorldZ(39)?'DERBARAN ÜSSÜ':player.pos.z<-foWorldZ(39)?'N.I.U. ÜSSÜ':'TERSANE');
+          zoneText=site?'BOMBA BÖLGESİ '+site.id:(player.pos.z>foWorldZ(39)?'ASKER ÜSSÜ':player.pos.z<-foWorldZ(39)?'MİLİS ÜSSÜ':'TERSANE');
         }
         if(isFoRescueMode())zoneText=Math.hypot(player.pos.x,player.pos.z-50)<6?'TAHLİYE BÖLGESİ':player.pos.z<-25?'KOĞUŞLAR':'CEZAEVİ';
         document.getElementById('zone-indicator').textContent = zoneText;

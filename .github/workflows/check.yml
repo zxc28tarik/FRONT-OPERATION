@@ -233,3 +233,9 @@ jobs:
         run: node tests/critical_07_10_regression.cjs
       - name: Validate C295 isolated render pose continuity and exact restoration
         run: node tests/soldier_v295_render_pose_regression.cjs
+      - name: Validate REDESIGN cumulative regressions
+        run: |
+          node scripts/check-redesign01.mjs
+          node scripts/check-redesign02.mjs
+          node scripts/check-redesign03.mjs
+          node scripts/check-redesign04.mjs
