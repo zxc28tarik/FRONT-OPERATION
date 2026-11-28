@@ -51,9 +51,18 @@ window.__foM07={
    const refState={mag:!!vmRefs.magazineMesh?.parent,
      muzzle:!!vmRefs.muzzlePoint?.parent,eject:!!vmRefs.ejectPoint?.parent,
      renderPose:!!vmRefs.v287Pose};
+   const model=(()=>{let meshes=0,triangles=0;
+     root.traverse(x=>{
+       if(!x.isMesh)return;
+       meshes++;
+       const g=x.geometry;
+       triangles+=(g.index?.count||g.attributes?.position?.count||0)/3;
+     });
+     return {meshes,triangles};
+   })();
    return {id,unbatched,times,drawCalls,triangleCounts,batch,
-     triangles:triangleCounts[0],calls:drawCalls[0],
-     refState,meshCount:(()=>{let n=0;root.traverse(x=>{if(x.isMesh)n++;});return n;})(),
+     sceneTriangles:triangleCounts[0],calls:drawCalls[0],
+     modelTriangles:model.triangles,refState,meshCount:model.meshes,
      scopeProtected:id==='svd'?!!root.children.find(n=>n.name==='FO_MILIS05_scope_open_tube'):null};
  },
  beginPose(id,phase){
@@ -198,7 +207,11 @@ try{
        samples.push({...result,medianMs:median(result.times)});
      }
      const [base,optimized]=samples;
-     assert.equal(base.triangles,optimized.triangles,'triangle count changed '+id);
+     // Full scene triangles can change slightly because combining geometry
+     // changes mesh-level frustum culling. The actual weapon geometry must be
+     // *exactly* preserved; unlike global render counts this is deterministic.
+     assert.equal(base.modelTriangles,optimized.modelTriangles,
+       'militia weapon geometry triangles changed '+id);
      assert(optimized.calls<base.calls,'draw call regression '+id);
      assert(optimized.batch?.savedDrawCalls>=10,'batching was not applied '+id);
      assert(optimized.batch.refsIntact&&optimized.batch.trianglesPreserved);
