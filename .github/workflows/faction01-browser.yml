@@ -12,6 +12,7 @@ on:
       - art/fo-milis10-metal-reload-grip
       - art/fo-ai-visual01
       - art/fo-ai-visual02
+      - art/fo-ai-visual03
   workflow_dispatch:
 permissions:
   contents: read

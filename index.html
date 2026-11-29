@@ -9648,6 +9648,14 @@
       // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
       // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
       let FO_MILIS02_ASSETS=null;
+      function foVisual03RoundedPoint(x,y,z,r=.14){
+        const core=.5-r,clamp=v=>Math.max(-core,Math.min(core,v));
+        const bx=clamp(x),by=clamp(y),bz=clamp(z);
+        const dx=x-bx,dy=y-by,dz=z-bz,len=Math.hypot(dx,dy,dz);
+        if(len<1e-8)return {x,y,z,nx:0,ny:0,nz:1};
+        const nx=dx/len,ny=dy/len,nz=dz/len;
+        return {x:bx+r*nx,y:by+r*ny,z:bz+r*nz,nx,ny,nz};
+      }
       function foMilis02Assets(){
         if(FO_MILIS02_ASSETS)return FO_MILIS02_ASSETS;
         // FO_MILIS03: shared fine fabric weave replaces lost textile surfaces.
@@ -9683,6 +9691,13 @@
           sphere=new THREE.SphereGeometry(1,10,8),
           beanie=new THREE.SphereGeometry(1,14,9,0,Math.PI*2,0,Math.PI*.56),
           ring=new THREE.CylinderGeometry(1,1,1,12);
+        const softPocket=new THREE.BoxGeometry(1,1,1,2,2,2);
+        const pp=softPocket.getAttribute('position'),pn=softPocket.getAttribute('normal');
+        for(let i=0;i<pp.count;i++){
+          const q=foVisual03RoundedPoint(pp.getX(i),pp.getY(i),pp.getZ(i));
+          pp.setXYZ(i,q.x,q.y,q.z);pn.setXYZ(i,q.nx,q.ny,q.nz);
+        }
+        pp.needsUpdate=pn.needsUpdate=true;softPocket.computeBoundingSphere();
         // Merge static accessory shapes once, not once per bot. One mesh per material
         // and group keeps the shared geometry/draw-call budget bounded.
         const piece=(geo,x,y,z,sx,sy,sz,rz=0)=>({geo,x,y,z,sx,sy,sz,rz});
@@ -9739,8 +9754,8 @@
         // The previous two deep rectangular front panels read as body armour.
         // Keep only a thin shirt placket, cloth pockets and soft lower hem.
         const jacketBody=packed([
-          piece(box,-.106,.264,.141,.113,.094,.009),
-          piece(box,.106,.264,.141,.113,.094,.009),
+          piece(softPocket,-.106,.264,.141,.113,.094,.009),
+          piece(softPocket,.106,.264,.141,.113,.094,.009),
           piece(box,0,.112,.128,.318,.015,.012)
         ]);
         const jacketTrim=packed([
@@ -9786,7 +9801,7 @@
         ]);
         FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,
           faceDark:plain(0x292521),stubble:plain(0x40352d),
-          sleevePatch:plain(0x8d4640),
+          sleevePatch:plain(0x8d4640),civilianFinishes:new Map(),
           weaponWood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
           weaponBody:new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
           weaponDark:new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46})};
@@ -9820,6 +9835,21 @@
         if(part==='stock')return compact?assets.weaponDark:assets.weaponWood;
         if(part==='guard')return classId==='assault'||classId==='sniper'?assets.weaponWood:classId==='heavy'?assets.weaponBody:assets.weaponDark;
         return null;
+      }
+      function foVisual03CivilianFinish(root,clothMap,cache){
+        root.traverse(n=>{
+          const m=n.material;
+          if(!n.isMesh||!m||Array.isArray(m)||m.name!=='V112 camouflage')return;
+          let finish=cache.get(m);
+          if(!finish){
+            finish=m.clone();
+            finish.map=clothMap;
+            finish.name='FO_VISUAL03_plain_inherited';
+            finish.needsUpdate=true;
+            cache.set(m,finish);
+          }
+          n.material=finish;
+        });
       }
       function foApplyMilis02Visual(model,classId,variant){
         const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
@@ -9859,6 +9889,7 @@
           const joint=n.userData?.v154Joint;
           if(joint)n.material=foVisual01GarmentMaterial(n,O,(joint==='hip'||joint==='knee')?'pants':'cloth');
         });
+        foVisual03CivilianFinish(model.root,O.cloth.map,A.civilianFinishes);
         const attach=(parent,name,geometry,material)=>{
           const m=new THREE.Mesh(geometry,material);
           m.name=name;m.castShadow=false;m.receiveShadow=false;

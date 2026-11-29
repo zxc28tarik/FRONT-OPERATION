@@ -247,3 +247,5 @@ jobs:
         run: node scripts/check-ai-visual01.mjs
       - name: AI VISUAL02 face and nested finish
         run: node scripts/check-ai-visual02.mjs
+      - name: AI VISUAL03 fabric geometry and inherited camouflage
+        run: node scripts/check-ai-visual03.mjs
