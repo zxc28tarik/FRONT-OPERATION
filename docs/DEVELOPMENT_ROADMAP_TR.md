@@ -426,3 +426,7 @@ Proje sahibi geri bildirimi: önceki AI geliştirmeleri oynanışı kötüleşti
 
 ### AI VISUAL04 — Baş/vücut oranları ve yüz yüzeyine oturan detaylar (29 Kasım 2026)
 - VISUAL03 tabanından art/fo-ai-visual04 dalı; son oyun blob 7846c7e59b76a719807947057915cc3e4d51144d. Baş, gövde, kalça ve uzuv anatomisi; Milis yüz detayları gerçek üçgen yüzeyine göre üç baş varyantına uyarlanır. 5145 + 1457 sayısal kontroller, 2079 ek yaklaşık yüz örneği ve eski VISUAL02 regresyonu başarılı. Gerçek Three.js/WebGL kabulü açık; ana dal ve oyun kuralları değişmedi. [Ayrıntılı kayıt](FO_AI_VISUAL04_TR.md).
+
+
+### AI VISUAL04 FINAL — 29 Kasım 2026
+A–D kod kapsamı tamamlandı: baş/yüz, gerçek yüzeye oturan ayrıntılar, boyun/gövde/eklem bağlantıları, el/parmak/bilek/ayak/bot geometrisi. Son oyun blob 1aca56cfdc9d8a77347937249a312f15a1d357df, dal art/fo-ai-visual04. 23510 sayısal kontrol, VISUAL01–03 ve 10/10 mock rig regresyonu başarılı. Gerçek Three.js/WebGL ve insan görsel kabulü açık; main değişmedi. [Ayrıntılı rapor](FO_AI_VISUAL04_TR.md).
