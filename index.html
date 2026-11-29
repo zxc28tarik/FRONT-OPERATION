@@ -18389,6 +18389,37 @@ return {createExperimentalRig,createAdaptiveRigController};
           leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43+Math.max(0,-a)*reverseLift+Math.max(0,-b)*sideLift,
           rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43+Math.max(0,a)*reverseLift+Math.max(0,b)*sideLift};
       }
+      // FO_AI_VISUAL05_BEGIN — presentation curves; no gameplay state writes.
+      function foVisual05Gait(phase,speed,forward,side,crouch,role){
+        const g=botVisualGaitV291(phase,speed,forward,side,crouch,role);
+        const clamp=v=>Math.max(0,Math.min(1,v));
+        const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+        const move=smooth(speed/1.1),run=smooth((speed-1.6)/3.5),c=clamp(crouch);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const weight=role==='heavy'?.86:role==='sniper'?.94:1;
+        const oldRun=clamp((speed-2.1)/3);
+        const oldAmp=(.20+.38*oldRun)*Math.min(1,speed/.9);
+        const amplitude=(.12+.46*run)*move;
+        const ratio=oldAmp>1e-5?amplitude/oldAmp:0;
+        g.leftHip*=ratio;g.rightHip*=ratio;g.leftSide*=ratio;g.rightSide*=ratio;
+        // Rounded swing, toe clearance at mid-swing, gradual touchdown.
+        const swingL=smooth(Math.max(0,-a)),swingR=smooth(Math.max(0,a));
+        const lateralL=smooth(Math.max(0,-b)),lateralR=smooth(Math.max(0,b));
+        const lift=(.31+.39*run)*move*weight*(1-.32*c);
+        const sideLift=(.20+.10*run)*move*weight*(1-.30*c);
+        const backLift=.045*move*Math.max(0,-forward);
+        g.leftKnee=c*.43+swingL*(lift*Math.abs(forward)+backLift)+lateralL*sideLift*Math.abs(side);
+        g.rightKnee=c*.43+swingR*(lift*Math.abs(forward)+backLift)+lateralR*sideLift*Math.abs(side);
+        return g;
+      }
+      function foVisual05ContactWeight(weight,speed){
+        const x=Math.max(0,Math.min(1,Number.isFinite(weight)?weight:0));
+        const move=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/1.2));
+        const t=Math.max(0,Math.min(1,(x-.18)/.64));
+        const support=t*t*(3-2*t);
+        return (1-move)*Math.min(.68,x*.62)+move*.68*support;
+      }
+      // FO_AI_VISUAL05_END
       // V292: bounded local pose correction, zero at established stance endpoints.
       function botVisualCrouchV292(crouch,speed,role){
        const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
@@ -20120,7 +20151,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             const resolved=botLocomotionPose((bot.pos.x-beforeMoveX)/Math.max(.001,dt),(bot.pos.z-beforeMoveZ)/Math.max(.001,dt),bot.legYaw,actualSpeed);
             const pose=botVisualDirection(bot.visualDirection,resolved.forward,resolved.side,dt);
             bot.visualDirection=pose;
-            const gait=botVisualGaitV291(bot.visualGaitPhase,visualMotion.speed,pose.forward,pose.side,bot.crouchAmt,bot.classId);
+            const gait=foVisual05Gait(bot.visualGaitPhase,visualMotion.speed,pose.forward,pose.side,bot.crouchAmt,bot.classId);
             const grade=(bot.pos.y-beforeMoveY)/Math.max(.04,actualSpeed*dt);
             const ground=botVisualGroundMotion(bot.visualGaitPhase,actualSpeed,pose.forward,pose.side,bot.crouchAmt,grade,bot.classId);
             // Lower-body and ankle details move; the combat torso/aim direction remains unchanged.
@@ -20173,7 +20204,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             }
             const g=bot.visualGroundSample;
             const contact=(hip,knee,delta,weight)=>{
-              const w=Math.max(.08,Math.min(.68,weight*.62));
+              const w=foVisual05ContactWeight(weight,actualSpeed);
               const p=botVisualLegContact(hip.rotation.x,knee.rotation.x,rootOffset,delta,w);
               hip.rotation.x=p.hip;knee.rotation.x=p.knee;return p.foot;
             };
