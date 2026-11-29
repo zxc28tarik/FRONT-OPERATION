@@ -86,6 +86,8 @@ ${extract('foVisual01WorldFinish')}
 ${extract('foVisual03CivilianFinish')}
 ${extract('foApplyMilis02Visual')}
 ${extract('foVisual04TransitionRows')}
+${extract('foVisual04Extremity')}
+${extract('foVisual04Finger')}
 ${extract('getSoldierSharedAssets')}
 ${extract('createLimbMesh')}
 ${extract('createBotSoldierMesh')}
