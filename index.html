@@ -9704,7 +9704,7 @@
           const a=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0));
           for(const {n,x,z} of secondary){
             n.rotation.x=x+Math.sin(phase)*a*.018;
-            n.rotation.z=z+Math.cos(phase*.5)*a*.014;
+            n.rotation.z=z+Math.cos(phase)*a*.014;
           }
         };
         // V144: reuse existing silhouette and animation hierarchy, with no added draw calls.
@@ -15366,7 +15366,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           // V196: begin the visual fall from the last actual pose, not an upright template.
           bot.visualDeathStart={pitch:bot.mesh.root?.rotation?.x,roll:bot.mesh.root?.rotation?.z,y:bot.mesh.root?.position?.y,
             leftHip:bot.mesh.leftHip?.rotation?.x,rightHip:bot.mesh.rightHip?.rotation?.x,
-            leftKnee:bot.mesh.leftKnee?.rotation?.x,rightKnee:bot.mesh.rightKnee?.rotation?.x,head:bot.mesh.head?.rotation?.z};
+            leftKnee:bot.mesh.leftKnee?.rotation?.x,rightKnee:bot.mesh.rightKnee?.rotation?.x,head:bot.mesh.head?.rotation?.z,
+            leftFoot:bot.mesh.leftKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x,
+            rightFoot:bot.mesh.rightKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x};
           bot.respawnTimer = 3.5;
           bot.deaths++;
           recordBotMetric(bot, 'deaths');
@@ -18893,6 +18895,50 @@ return {createExperimentalRig,createAdaptiveRigController};
           leftKnee:kneeLeft,rightKnee:kneeRight,
           leftFoot:-.12*ease,rightFoot:.13*ease};
       }
+      // FO_AI_VISUAL05_FINAL_BEGIN — visual pose refinement only
+      function foVisual05Stance(role,phase,speed,crouch,turnRate,quiet){
+        const s=botVisualStance(role,phase,speed,crouch,turnRate,quiet);
+        const clamp=x=>Math.max(0,Math.min(1,x));
+        const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+        const c=clamp(crouch||0),move=smooth(speed/.85),turn=Math.max(-1,Math.min(1,turnRate/4));
+        const planted=(1-move)*(1-.65*c);
+        const weight=role==='heavy'?.82:role==='sniper'?.92:1;
+        const step=smooth(Math.abs(turn))*planted*.20*weight;
+        s.turnLeft=step*(turn<0?1:.25);
+        s.turnRight=step*(turn>0?1:.25);
+        s.stanceWidth*=1+.14*c;
+        s.breath*=1-.60*c;
+        return s;
+      }
+      function foVisual05Crouch(crouch,speed,role){
+        const p=botVisualCrouchV292(crouch,speed,role);
+        const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
+        // Flex the hips in opposition to knee flex; preserve full crouch height.
+        const blend=c*c*(3-2*c);
+        const weight=role==='heavy'?.88:role==='sniper'?.94:1;
+        return {flex:p.flex,spread:p.spread+.012*blend*weight,hip:-.085*blend*weight};
+      }
+      function foVisual05Carry(previous,target,dt,quiet){
+        if(!quiet)return 0; // never delay combat-ready pose
+        const a=Math.max(0,Math.min(1,Number.isFinite(previous)?previous:0));
+        const b=Math.max(0,Math.min(1,Number.isFinite(target)?target:0));
+        return a+(b-a)*(1-Math.exp(-Math.max(0,Math.min(.12,dt||0))*(b<a?15:7)));
+      }
+      function foVisual05Fall(progress,side,role,crouch){
+        const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+        const f=botVisualFall(t,side,role,crouch);
+        // Preserve start/end world displacement; flex and settle with separate envelopes.
+        const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        const settle=smooth((t-.15)/.85);
+        const peak=smooth(t/.36)*(1-smooth((t-.46)/.54));
+        const old=Math.sin(t*Math.PI);
+        const scale=old>1e-8?peak/old:0;
+        f.leftKnee*=scale;f.rightKnee*=scale;f.leftHip*=scale;f.rightHip*=scale;f.knee*=scale;
+        f.head=.25*peak;
+        f.leftFoot=-.12*settle;f.rightFoot=.13*settle;
+        return f;
+      }
+      // FO_AI_VISUAL05_FINAL_END
       function updateBots(dt) {
         if (!matchState.started || matchState.ended) return;
 
@@ -18918,8 +18964,8 @@ return {createExperimentalRig,createAdaptiveRigController};
             observeBotCoverLifecycle(bot,nowSec);
             bot.deathAnimTimer -= dt;
             const fallProg = Math.min(1, 1 - bot.deathAnimTimer / 0.65);
-            const fall=botVisualFall(fallProg,bot.deathFallDir,bot.classId,bot.crouchAmt);
-            const start=bot.visualDeathStart,remain=(1-fallProg)**2;
+            const fall=foVisual05Fall(fallProg,bot.deathFallDir,bot.classId,bot.crouchAmt);
+            const start=bot.visualDeathStart,t=Math.max(0,Math.min(1,fallProg)),remain=1-t*t*(3-2*t);
             bot.mesh.root.rotation.x=fall.pitch+(start?.pitch||0)*remain;
             bot.mesh.root.rotation.z=fall.roll+(start?.roll||0)*remain;
             bot.mesh.root.position.y=bot.pos.y-fall.drop+((start?.y??bot.pos.y)-bot.pos.y)*remain;
@@ -18928,7 +18974,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             bot.mesh.leftKnee.rotation.x=fall.leftKnee+(start?.leftKnee||0)*remain;
             bot.mesh.rightKnee.rotation.x=fall.rightKnee+(start?.rightKnee||0)*remain;
             bot.mesh.head.rotation.z=fall.head*bot.deathFallDir+(start?.head||0)*remain;
-            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(fall.leftFoot,fall.rightFoot);
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(fall.leftFoot+(start?.leftFoot||0)*remain,fall.rightFoot+(start?.rightFoot||0)*remain);
             bot.mesh.updateVisualJointFit?.();
             if (bot.deathAnimTimer <= 0) {
               bot.dying = false;
@@ -20101,7 +20147,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           const visualTurnRate=normalizeAngle(bot.legYaw-lastVisualYaw)/Math.max(.001,dt);
           bot.lastVisualLegYaw=bot.legYaw;
           const quietCarry=!bestEnemy&&!foPriorityCombat&&!bot.botReload&&!(bot.muzzleTimer>0)&&bot.state!=='ENGAGE';
-          const visualStance=botVisualStance(bot.classId,nowSec*2.7+bot.animPhase,actualSpeed,bot.crouchAmt,visualTurnRate,quietCarry);
+          const visualStance=foVisual05Stance(bot.classId,nowSec*2.7+bot.animPhase,actualSpeed,bot.crouchAmt,visualTurnRate,quietCarry);
           const visualMotion=botVisualTransition(bot.visualTransition,actualSpeed,dt,bot.coverPhase,bot.crouchAmt,bot.classId);
           bot.visualTransition=visualMotion;
           // Advance contact phase from measured travel before applying IK and
@@ -20119,7 +20165,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           bot.visualFootPlants=plant;
           // V152: lower carry gradually, raise quickly on contact; gameplay aim remains unchanged.
           const carryTarget=quietCarry?visualStance.carry:0;
-          bot.visualCarry=quietCarry?(bot.visualCarry||0)+(carryTarget-(bot.visualCarry||0))*(1-Math.exp(-dt*9)):0;
+          bot.visualCarry=foVisual05Carry(bot.visualCarry,carryTarget,dt,quietCarry);
           const oldBob=Number.isFinite(bot.visualBob)?bot.visualBob:0;
           bot.mesh.upperBody.rotation.y = Math.max(-1.15, Math.min(1.15, relUpperYaw));
           bot.mesh.upperBody.rotation.x = bot.crouchAmt * 0.22 + bot.hitFlinchPitch + plant.lean;
@@ -20144,7 +20190,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           } else {
             bot.stepDistance = 0;
           }
-          const crouchPose=botVisualCrouchV292(bot.crouchAmt,actualSpeed,bot.classId);
+          const crouchPose=foVisual05Crouch(bot.crouchAmt,actualSpeed,bot.classId);
           if (actualSpeed > 0.4) {
             bot.mesh.upperBody.position.y = 0.93;
             bot.animPhase += dt * actualSpeed * 2.35;
@@ -20155,7 +20201,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             const grade=(bot.pos.y-beforeMoveY)/Math.max(.04,actualSpeed*dt);
             const ground=botVisualGroundMotion(bot.visualGaitPhase,actualSpeed,pose.forward,pose.side,bot.crouchAmt,grade,bot.classId);
             // Lower-body and ankle details move; the combat torso/aim direction remains unchanged.
-            gait.leftHip+=ground.leftHip+visualMotion.hipBias-crouchPose.flex*.5;gait.rightHip+=ground.rightHip+visualMotion.hipBias-crouchPose.flex*.5;
+            gait.leftHip+=ground.leftHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;gait.rightHip+=ground.rightHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;
             gait.leftKnee+=ground.leftKnee+visualMotion.kneeBias+crouchPose.flex;gait.rightKnee+=ground.rightKnee+visualMotion.kneeBias+crouchPose.flex;
             gait.leftSide+=ground.weightShift-crouchPose.spread;gait.rightSide+=ground.weightShift+crouchPose.spread;
             // V151: damp ankle orientation across movement/stop boundaries.
@@ -20179,8 +20225,8 @@ return {createExperimentalRig,createAdaptiveRigController};
             bot.mesh.leftHip.rotation.z+=(-visualStance.stanceWidth-crouchPose.spread-bot.mesh.leftHip.rotation.z)*stanceBlend;
             bot.mesh.rightHip.rotation.z+=(visualStance.stanceWidth+crouchPose.spread-bot.mesh.rightHip.rotation.z)*stanceBlend;
             const breath=visualStance.breath;
-            bot.mesh.leftHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5-bot.mesh.leftHip.rotation.x)*(1-Math.exp(-10*dt));
-            bot.mesh.rightHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5-bot.mesh.rightHip.rotation.x)*(1-Math.exp(-10*dt));
+            bot.mesh.leftHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.leftHip.rotation.x)*(1-Math.exp(-10*dt));
+            bot.mesh.rightHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.rightHip.rotation.x)*(1-Math.exp(-10*dt));
             const kneeBlend=1-Math.exp(-dt*13);
             bot.mesh.leftKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnLeft+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.leftKnee.rotation.x)*kneeBlend;
             bot.mesh.rightKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnRight+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.rightKnee.rotation.x)*kneeBlend;
