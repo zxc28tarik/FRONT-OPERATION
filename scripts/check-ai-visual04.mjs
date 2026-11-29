@@ -28,3 +28,25 @@ assert(source.includes("pos.setXYZ(i,...foVisual04Body("));
 assert(head(0,.12,1,0,.0132,.095)[2]>.095);
 assert(body(0,.03,-.06,'shin',.175)[2]<-.06);
 console.log('AI VISUAL04 PASS', {headChecks,bodyChecks});
+
+const fa=source.indexOf('      // FO_VISUAL04_FACE_FIT_BEGIN'),fb=source.indexOf('      // FO_VISUAL04_FACE_FIT_END');
+assert(fa>=0&&fb>fa);
+const {depth,fit}=new Function(source.slice(fa,fb)+'\nreturn {depth:foVisual04FrontDepth,fit:foVisual04FitMark}')();
+const verts=[[-1,-1,.2],[1,-1,.4],[0,1,.6],[-1,-1,-.5],[1,-1,-.5],[0,1,-.5]];
+const d=depth({getAttribute:()=>({getX:i=>verts[i][0],getY:i=>verts[i][1],getZ:i=>verts[i][2]}),index:{count:6,getX:i=>i}});
+let fitChecks=0;
+for(let i=0;i<=40;i++)for(let j=0;j<=40;j++){
+ const x=(i-20)/40,y=(j-20)/40;
+ if(y>1-2*Math.abs(x))continue;
+ const expected=.45+.1*x+.15*y;
+ assert(Math.abs(d(x,y)-expected)<1e-12);
+ const p=fit(d,x,y,.1,0,0,.1);
+ assert(Math.abs(p[2]-expected+.0008)<1e-12);
+ fitChecks++;
+}
+assert.equal(d(4,4),null);fitChecks++;
+const edge=fit(d,1.1,.5,.12,0,0,.1);
+assert.notEqual(d(edge[0],edge[1]),null);
+assert(Math.abs(edge[2]-d(edge[0],edge[1])-.0132)<1e-12);
+fitChecks++;
+console.log('VISUAL04 face surface fit PASS',fitChecks);
