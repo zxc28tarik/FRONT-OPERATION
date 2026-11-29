@@ -9689,6 +9689,43 @@
         const nx=dx/len,ny=dy/len,nz=dz/len;
         return {x:bx+r*nx,y:by+r*ny,z:bz+r*nz,nx,ny,nz};
       }
+      // FO_VISUAL04_FACE_FIT_BEGIN: sample the actual triangulated skull once.
+      function foVisual04FrontDepth(geometry){
+        const p=geometry?.getAttribute?.('position'),index=geometry?.index;
+        if(!p||!index)return null;
+        const tris=[];
+        for(let i=0;i<index.count;i+=3){
+          const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
+          const x=p.getX(a),y=p.getY(a),z=p.getZ(a);
+          const dx=p.getX(b)-x,dy=p.getY(b)-y,dz=p.getZ(b)-z;
+          const ex=p.getX(c)-x,ey=p.getY(c)-y,ez=p.getZ(c)-z;
+          const det=dx*ey-dy*ex;
+          if(Math.abs(det)<1e-12)continue;
+          tris.push({x,y,z,dx,dy,dz,ex,ey,ez,det,
+            minX:Math.min(x,x+dx,x+ex),maxX:Math.max(x,x+dx,x+ex),
+            minY:Math.min(y,y+dy,y+ey),maxY:Math.max(y,y+dy,y+ey)});
+        }
+        return (x,y)=>{
+          let front=-Infinity;
+          for(const t of tris){
+            if(x<t.minX-1e-8||x>t.maxX+1e-8||y<t.minY-1e-8||y>t.maxY+1e-8)continue;
+            const u=((x-t.x)*t.ey-(y-t.y)*t.ex)/t.det;
+            const v=(t.dx*(y-t.y)-t.dy*(x-t.x))/t.det;
+            if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)front=Math.max(front,t.z+u*t.dz+v*t.ez);
+          }
+          return Number.isFinite(front)?front:null;
+        };
+      }
+      function foVisual04FitMark(depth,x,y,z,cx,cy,cz){
+        let d=depth(x,y);
+        // Trim only unsupported edge vertices toward their feature's center.
+        for(let i=0;d===null&&i<8;i++){
+          x=(x+cx)*.5;y=(y+cy)*.5;d=depth(x,y);
+        }
+        if(d===null)return [x,y,z];
+        return [x,y,d+(z-cz)*.70-.0008];
+      }
+      // FO_VISUAL04_FACE_FIT_END
       function foMilis02Assets(){
         if(FO_MILIS02_ASSETS)return FO_MILIS02_ASSETS;
         // FO_MILIS03: shared fine fabric weave replaces lost textile surfaces.
@@ -9734,7 +9771,7 @@
         // Merge static accessory shapes once, not once per bot. One mesh per material
         // and group keeps the shared geometry/draw-call budget bounded.
         const piece=(geo,x,y,z,sx,sy,sz,rz=0)=>({geo,x,y,z,sx,sy,sz,rz});
-        function packed(parts){
+        function packed(parts,depth=null){
           const positions=[],normals=[],uvs=[],indices=[];
           let offset=0;
           const p=new THREE.Vector3(),n=new THREE.Vector3();
@@ -9750,7 +9787,7 @@
             for(let i=0;i<pos.count;i++){
               p.fromBufferAttribute(pos,i).applyMatrix4(m);
               n.fromBufferAttribute(nor,i).applyMatrix3(normalMatrix).normalize();
-              positions.push(p.x,p.y,p.z);
+              positions.push(...(depth?foVisual04FitMark(depth,p.x,p.y,p.z,a.x,a.y,a.z):[p.x,p.y,p.z]));
               normals.push(n.x,n.y,n.z);
               uvs.push(uv?uv.getX(i):0,uv?uv.getY(i):0);
             }
@@ -9764,6 +9801,7 @@
           g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
           g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
           g.setIndex(indices);
+          if(depth)g.computeVertexNormals();
           g.computeBoundingSphere();
           return g;
         }
@@ -9818,6 +9856,12 @@
         ];
         // FO_VISUAL02: facial marks use the existing single packed detail mesh.
         // Different headwear/skin variants keep their sculpted skulls and LOD.
+        const beardParts=[
+          piece(sphere,-.054,-.063,.080,.022,.018,.012),
+          piece(sphere,.054,-.063,.080,.022,.018,.012),
+          piece(sphere,0,-.083,.080,.052,.012,.018),
+          piece(box,0,-.046,.111,.045,.005,.006)
+        ];
         const eyeParts=[
           piece(sphere,-.042,.010,.103,.010,.0065,.006),
           piece(sphere,.042,.010,.103,.010,.0065,.006),
@@ -9826,13 +9870,18 @@
         ];
         const eyes=[packed(eyeParts),packed([...eyeParts,
           piece(box,0,-.046,.110,.035,.0035,.004)])];
-        const beard=packed([
-          piece(sphere,-.054,-.063,.080,.022,.018,.012),
-          piece(sphere,.054,-.063,.080,.022,.018,.012),
-          piece(sphere,0,-.083,.080,.052,.012,.018),
-          piece(box,0,-.046,.111,.045,.005,.006)
-        ]);
-        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,
+        const beard=packed(beardParts);
+        const faceFitCache=new Map();
+        const fitFace=(geometry,v)=>{
+          if(faceFitCache.has(geometry))return faceFitCache.get(geometry);
+          const depth=foVisual04FrontDepth(geometry);
+          if(!depth)return null;
+          const marks=v===1?[...eyeParts,piece(box,0,-.046,.110,.035,.0035,.004)]:eyeParts;
+          const result={eyes:packed(marks,depth),beard:v===1?null:packed(beardParts,depth)};
+          faceFitCache.set(geometry,result);
+          return result;
+        };
+        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,faceFitCache,fitFace,
           faceDark:plain(0x292521),stubble:plain(0x40352d),
           sleevePatch:plain(0x8d4640),civilianFinishes:new Map(),
           weaponWood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
@@ -9932,8 +9981,10 @@
         const seams=attach(model.upperBody,'fo_milis02_seams',A.jacketTrim,O.trim);
         const details=attach(model.upperBody,'fo_milis02_details',A.jacketDetail,O.detail);
         const cap=attach(model.head,'fo_milis02_headwear',A.headwear[v],O.headwear);
-        const brows=attach(model.head,'fo_milis02_eyes',A.eyes[v===1?1:0],A.faceDark);
-        const whiskers=(v===1)?null:attach(model.head,'fo_milis02_stubble',A.beard,A.stubble);
+        const skull=model.head.children.find(n=>n.name==='v106_face');
+        const fit=skull&&A.fitFace?.(skull.geometry,v);
+        const brows=attach(model.head,'fo_milis02_eyes',fit?.eyes||A.eyes[v===1?1:0],A.faceDark);
+        const whiskers=(v===1)?null:attach(model.head,'fo_milis02_stubble',fit?.beard||A.beard,A.stubble);
         // Existing LOD manager may re-show helmet/armour groups. Keep them hidden;
         // disappear tiny facial and seam details before they become pixel noise.
         const originalLod=model.setVisualDetailDistance;
