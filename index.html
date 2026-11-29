@@ -7262,6 +7262,20 @@
         return [x*(1+w*p[0]),y,z*(1+w*p[1])];
       }
       // FO_AI_VISUAL04_END
+      // FO_VISUAL04_TRANSITIONS_BEGIN
+      function foVisual04TransitionRows(kind,rows){
+        // Preserve row count and topology. Extend only the internal overlaps.
+        const profiles={
+          neck:[[0,-.056],[.070,-.056],[.069,-.034],[.060,-.010],[.053,.026],[.049,.062],[0,.062]],
+          abdomen:[[0,-.108],[.130,-.108],[.143,-.083],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]],
+          chest:[[0,-.184],[.145,-.184],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.169,.149],[.120,.174],[.085,.18],[0,.18]],
+          hip:[[0,-.082],[.046,-.078],[.071,-.049],[.080,-.012],[.080,.027],[.065,.061],[.034,.078],[0,.080]],
+          shoulder:[[0,-.082],[.040,-.079],[.062,-.052],[.075,-.012],[.078,.029],[.063,.060],[.034,.078],[0,.080]]
+        };
+        const p=profiles[kind];
+        return p&&p.length===rows.length?p:rows;
+      }
+      // FO_VISUAL04_TRANSITIONS_END
       function getSoldierSharedAssets() {
         if (SOLDIER_SHARED) return SOLDIER_SHARED;
 
@@ -7803,9 +7817,9 @@
             [geos.shin,profile([[0,-.175],[.043,-.175],[.046,-.151],[.050,-.103],[.059,-.038],[.068,.032],[.069,.080],[.061,.125],[.049,.157],[.045,.175],[0,.175]],.94,1.03)],
             [geos.upperArm,profile([[0,-.12],[.043,-.12],[.049,-.097],[.055,-.066],[.062,-.021],[.068,.034],[.073,.077],[.066,.104],[.048,.12],[0,.12]],1,.96)],
             [geos.forearm,profile([[0,-.115],[.033,-.115],[.038,-.095],[.044,-.065],[.050,-.025],[.056,.025],[.058,.064],[.052,.095],[.041,.115],[0,.115]],1,.94)],
-            [geos.abdomen,profile([[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]],1,.73)],
-            [geos.chest,profile([[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]],1,.63)],
-            [geos.neck,profile([[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]])]
+            [geos.abdomen,profile(foVisual04TransitionRows('abdomen',[[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]]),1,.73)],
+            [geos.chest,profile(foVisual04TransitionRows('chest',[[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]]),1,.63)],
+            [geos.neck,profile(foVisual04TransitionRows('neck',[[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]]))]
           ]);
           const textileTexture=(coarse)=>{
             const size=128,bytes=new Uint8Array(size*size*4);
@@ -7844,6 +7858,12 @@
           for(const child of node.children||[])upgradeSurface(child);
         };
         upgradeSurface(model.root);
+        // Neck is an exposed skin surface, not a uniform thickness variant.
+        const fittedNeck=model.upperBody.children.find(n=>n.geometry===V101.anatomy.get(approved.neck));
+        if(fittedNeck&&oldSkull){
+          fittedNeck.material=F.skin[variantId];
+          if(fittedNeck.userData)fittedNeck.userData.foVisual04Neck=true;
+        }
         // V112: tileable low-contrast camouflage, mapped onto fabric only.
         if(!G.v112){
           const size=128,data=new Uint8Array(size*size*4);
@@ -7883,7 +7903,7 @@
         const bodyProfile={assault:[1,1],medic:[.95,.97],engineer:[1.02,1.01],sniper:[.93,.95],heavy:[1.10,1.08]}[classId]||[1,1];
         for(const pivot of [model.upperBody,model.leftHip,model.rightHip,model.leftKnee,model.rightKnee]){
           for(const n of pivot.children){
-            if(n.name==='v100_anatomy'){
+            if(n.name==='v100_anatomy'&&n!==fittedNeck){
               n.scale.x*=bodyProfile[0];n.scale.z*=bodyProfile[1];
             }
           }
@@ -8793,7 +8813,7 @@
             const key=kind+':'+detail;let g=G.v154.get(key);
             if(g)return g;
             // V236–239: smoother transition collars and high-detail directional folds.
-            const rows=profiles[kind];
+            const rows=foVisual04TransitionRows(kind,profiles[kind]);
             const dense=detail?rows.flatMap((p,i)=>i===rows.length-1?[p]:[p,[(p[0]+rows[i+1][0])*.5,(p[1]+rows[i+1][1])*.5]]):rows;
             const points=dense.map(([r,y])=>new THREE.Vector2(r,y));
             g=new THREE.LatheGeometry(points,detail?24:10);
