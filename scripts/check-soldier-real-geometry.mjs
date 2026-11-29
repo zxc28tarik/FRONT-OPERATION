@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 const html=fs.readFileSync('index.html','utf8');
 const start=html.indexOf('      let SOLDIER_SHARED = null;'),end=html.indexOf('      // =========================================================================\n      // 8. COLLISION',start);
-const api=new Function('THREE',html.slice(start,end)+'\nreturn {base:createBotSoldierMesh,enhanced:createEnhancedBotSoldierMesh};')(THREE);
+const api=new Function('THREE',html.slice(start,end)+'\nreturn {base:createBotSoldierMesh,enhanced:createEnhancedBotSoldierMesh,faceDepth:foVisual04FrontDepth};')(THREE);
 assert.equal(THREE.REVISION,'128');
 const countVisible=root=>{let n=0;const walk=(o,visible)=>{const on=visible&&o.visible;if(on&&o.isMesh)n++;for(const c of o.children)walk(c,on);};walk(root,true);return n;};
 let models=0,nearTotal=0,farTotal=0;
@@ -48,6 +48,25 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
      assert.equal(x.root.userData.foMilisHeadwear,i,'headwear variant');
      assert(x.head.children.some(n=>n.name==='fo_milis02_headwear'&&n.visible),'visible civilian headwear');
      assert(x.head.children.some(n=>n.name==='v106_face'&&n.visible),'anatomical face exposed');
+     const fittedSkull=x.head.children.find(n=>n.name==='v106_face');
+     const depth=api.faceDepth(fittedSkull.geometry);
+     assert(depth,'real triangulated face depth');
+     const marks=x.head.children.filter(n=>['fo_milis02_eyes','fo_milis02_stubble'].includes(n.name));
+     assert.equal(marks.length,i===1?1:2);
+     const sameVariant=api.enhanced(team,cls,i);
+     for(const mark of marks){
+       assert.equal(mark.geometry,sameVariant.head.children.find(n=>n.name===mark.name).geometry,'fitted geometry reused on respawn');
+       const pos=mark.geometry.getAttribute('position');
+       assert(pos.count>0);
+       for(let j=0;j<pos.count;j++){
+         const front=depth(pos.getX(j),pos.getY(j));
+         assert.notEqual(front,null,'feature vertex over actual face');
+         assert(Math.abs(pos.getZ(j)-front)<=.015,'bounded face relief');
+       }
+       x.setVisualDetailDistance(50);assert(!mark.visible,'facial mark hidden at far distance');
+       x.setVisualDetailDistance(18);assert(mark.visible,'facial mark restored at near distance');
+     }
+
      assert(x.upperBody.children.some(n=>n.name==='fo_milis02_jacket'),'jacket attached');
      assert(x.upperBody.children.filter(n=>n.name.startsWith('fo_milis02_')).every(n=>!n.castShadow),
        'militia details add no shadow draws');
