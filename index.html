@@ -7229,6 +7229,39 @@
       }
       // FO_VISUAL01_END wood surface.
 
+      // FO_AI_VISUAL04_BEGIN: render-only anatomy, same mesh and rig budgets.
+      function foVisual04Head(x,y,z,px,py,pz){
+        const g=(a,b,c,d)=>Math.exp(-Math.pow((a-b)/c,2)-Math.pow((y-d)/.23,2));
+        const front=Math.max(0,z);
+        const jaw=Math.exp(-Math.pow((y+.57)/.32,2));
+        const temple=Math.exp(-Math.pow((y-.40)/.32,2));
+        const bridge=g(x,0,.20,.37),tip=g(x,0,.24,.12);
+        const socket=g(Math.abs(x),.43,.22,.19);
+        const cheek=g(Math.abs(x),.55,.27,-.09);
+        const lip=g(x,0,.33,-.43),chin=g(x,0,.32,-.73);
+        const forehead=g(x,0,.68,.65);
+        const width=1+.040*jaw-.025*temple;
+        const relief=front*(.0028*bridge+.0034*tip-.0030*socket+.0025*cheek+.0022*lip+.0020*chin+.0022*forehead);
+        return [px*width,py,pz+relief];
+      }
+      function foVisual04Body(x,y,z,kind,h){
+        if(!(h>0))return [x,y,z];
+        const t=Math.max(-1,Math.min(1,y/h));
+        const w=(1-t*t)**2;
+        const a=Math.atan2(z,x),front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a));
+        const peak=(c,r)=>Math.exp(-Math.pow((t-c)/r,2));
+        const p={
+          chest:[.035*peak(.38,.58)-.025*peak(-.58,.42),.040*peak(.20,.62)*front+.025*peak(.35,.6)*back],
+          abdomen:[-.035*peak(.05,.70),.025*peak(-.20,.55)*front],
+          pelvis:[.025*peak(-.24,.62),.020*peak(-.24,.70)*back],
+          thigh:[.032*peak(.12,.70),.040*peak(.12,.65)*front+.026*back],
+          shin:[.026*peak(.35,.42),.065*peak(.32,.45)*back],
+          upperArm:[.035*peak(.30,.58),.045*peak(.23,.55)*front+.025*back],
+          forearm:[.025*peak(.30,.48),.035*peak(.30,.52)*front+.020*back]
+        }[kind]||[0,0];
+        return [x*(1+w*p[0]),y,z*(1+w*p[1])];
+      }
+      // FO_AI_VISUAL04_END
       function getSoldierSharedAssets() {
         if (SOLDIER_SHARED) return SOLDIER_SHARED;
 
@@ -7609,7 +7642,7 @@
                 const chin=Math.exp(-(x*x*14+(y+.74)**2*24))*front;
                 const muzzle=Math.exp(-(x*x*10+(y+.35)**2*18))*front;
                 const cranium=Math.max(0,y),lower=Math.max(0,-y);
-                p.setXYZ(i,x*(.094+.010*cranium-.010*lower+.006*jaw-.006*temple),y*.110,z*.095+nose*.021+cheek*.011+brow*.006-orbit*.012+chin*.011+muzzle*.005);
+                p.setXYZ(i,...foVisual04Head(x,y,z,x*(.094+.010*cranium-.010*lower+.006*jaw-.006*temple),y*.110,z*.095+nose*.021+cheek*.011+brow*.006-orbit*.012+chin*.011+muzzle*.005));
               }
               else{
                 const chin=Math.exp(-(x*x*12+(y+.62)**2*12))*front;
@@ -8064,7 +8097,7 @@
             for(let i=0;i<p.count;i++){
               const x=p.getX(i),y=p.getY(i),z=p.getZ(i),t=Math.max(-1,Math.min(1,y/.07));
               const hips=1+.055*Math.exp(-((t+.30)**2)/.40)-.065*Math.max(0,t);
-              p.setXYZ(i,x*hips,y,z*(1+.065*Math.max(0,-t)-.045*Math.max(0,t)));
+              p.setXYZ(i,...foVisual04Body(x*hips,y,z*(1+.065*Math.max(0,-t)-.045*Math.max(0,t)),'pelvis',.07));
             }
             p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();G.v245Pelvis=g;
           }
@@ -8909,7 +8942,7 @@
             const radial=Math.max(-.0075,Math.min(.0075,wrinkle+tailoredCut+.0010*rearSeam));
             if(r>.008){
               const ratio=(r+radial)/r;
-              pos.setXYZ(i,x*ratio,y,z*ratio);
+              pos.setXYZ(i,...foVisual04Body(x*ratio,y,z*ratio,kind,halfHeight));
             }
             // Stitches, panel breaks and stressed cuff wear baked into vertices:
             // no new decals, no high-frequency shader or per-frame updates.
