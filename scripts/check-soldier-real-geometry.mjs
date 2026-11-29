@@ -11,6 +11,12 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  const m=api.enhanced(team,cls,0),alt=api.enhanced(team,cls,1),alt2=api.enhanced(team,cls,2);
  const hands=m.upperBody.children.filter(n=>/^v107_(support|trigger)_hand$/.test(n.name));
  assert.equal(hands.length,2);assert.equal(typeof m.updateVisualGrip,'function');
+ for(const hand of hands){
+   const p=hand.geometry.getAttribute('position');
+   assert(p.count>0&&p.array.every(Number.isFinite),'finite sculpted palm');
+   assert.equal(hand.geometry,alt.upperBody.children.find(n=>n.name===hand.name).geometry,'shared palm geometry across face variants');
+ }
+
  const muzzle=m.muzzleFlash.position.clone();
  for(const pitch of [-1.1,-.8,-.4,0,.4,.8,1.1]){
    m.weaponPivot.rotation.x=pitch;m.updateVisualGrip(pitch);
@@ -117,6 +123,21 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  m.root.traverse(n=>{if(!n.isMesh)return;const p=n.geometry.getAttribute('position'),normal=n.geometry.getAttribute('normal');assert(p.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));});
  const ankles=[m.leftKnee,m.rightKnee].map(n=>n.children.find(c=>c.name==='v132_ankle'));
  assert(ankles.every(a=>a&&a.children.length===4),'articulated boots and overlays');
+ for(const ankle of ankles){
+   const meshes=ankle.children.filter(n=>n.isMesh);
+   assert.equal(meshes.length,3,'existing toe, collar and sole only');
+   for(const mesh of meshes){
+     const p=mesh.geometry.getAttribute('position'),normal=mesh.geometry.getAttribute('normal');
+     assert(p.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));
+     assert(mesh.geometry.boundingSphere&&mesh.geometry.boundingSphere.radius>0);
+   }
+   const sole=meshes.find(n=>n.geometry.parameters?.depth===.235);
+   assert(sole,'existing sole geometry');
+   sole.geometry.computeBoundingBox();
+   assert(Math.abs(sole.geometry.boundingBox.min.y+.0225)<1e-6);
+   assert(Math.abs(sole.geometry.boundingBox.max.y-.0225)<1e-6);
+ }
+
  assert(ankles.every(a=>a.children.some(n=>n.name==='v136_foot_overlay')));
  m.setVisualFootPose(.15,-.2);assert.equal(ankles[0].rotation.x,.15);assert.equal(ankles[1].rotation.x,-.2);
  m.resetVisualCombatPose();assert(ankles.every(a=>a.rotation.x===0));
