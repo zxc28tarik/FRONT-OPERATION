@@ -85,6 +85,7 @@ ${extract('foVisual01RecolorGarments')}
 ${extract('foVisual01WorldFinish')}
 ${extract('foVisual03CivilianFinish')}
 ${extract('foApplyMilis02Visual')}
+${extract('foVisual04TransitionRows')}
 ${extract('getSoldierSharedAssets')}
 ${extract('createLimbMesh')}
 ${extract('createBotSoldierMesh')}
