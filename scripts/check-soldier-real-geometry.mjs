@@ -40,6 +40,26 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  const head=m.head.children.find(n=>n.name==='v106_face'),other=alt.head.children.find(n=>n.name==='v106_face');
  assert(head.geometry!==other.geometry&&head.material!==other.material);assert(head.geometry===api.enhanced(team,cls,0).head.children.find(n=>n.name==='v106_face').geometry);
  assert.equal(alt.root.userData.visualVariant,1);assert.equal(alt2.root.userData.visualVariant,2);
+ for(const x of [m,alt,alt2]){
+   const neck=x.upperBody.children.find(n=>n.userData.foVisual04Neck);
+   const face=x.head.children.find(n=>n.name==='v106_face');
+   assert(neck&&face,'retained neck and face meshes');
+   assert.equal(neck.material,face.material,'same skin finish on neck and face');
+   assert.deepEqual(neck.scale.toArray(),[1,1,1],'uniform role thickness does not distort neck');
+   assert.equal(neck.position.y,.49);
+   assert.equal(x.head.position.y,.61);
+   neck.geometry.computeBoundingBox();
+   const box=neck.geometry.boundingBox;
+   assert(box.min.y<-.055&&box.max.y>.061,'neck internal overlap extensions');
+   const abdomen=x.upperBody.children.find(n=>n.userData.v247TextileKind==='abdomen');
+   assert(abdomen&&abdomen.geometry.boundingBox.min.y<-.107,'lower waist extends inside belt/pelvis');
+   const high=abdomen.geometry;
+   x.setVisualDetailDistance(50);
+   assert(abdomen.geometry!==high&&abdomen.geometry.boundingBox.min.y<-.107,'same overlap in far LOD');
+   x.setVisualDetailDistance(18);
+   assert.equal(abdomen.geometry,high);
+ }
+
  if(team==='red'){
    assert.equal(m.root.userData.foMilisOutfit,0,'outfit 0 charcoal');
    assert.equal(alt.root.userData.foMilisOutfit,1,'outfit 1 earth');
