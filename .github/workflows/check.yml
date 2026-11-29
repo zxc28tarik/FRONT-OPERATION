@@ -249,3 +249,5 @@ jobs:
         run: node scripts/check-ai-visual02.mjs
       - name: AI VISUAL03 fabric geometry and inherited camouflage
         run: node scripts/check-ai-visual03.mjs
+      - name: AI VISUAL04 facial and anatomical shape contracts
+        run: node scripts/check-ai-visual04.mjs
