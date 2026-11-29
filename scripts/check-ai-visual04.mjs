@@ -50,3 +50,37 @@ assert.notEqual(d(edge[0],edge[1]),null);
 assert(Math.abs(edge[2]-d(edge[0],edge[1])-.0132)<1e-12);
 fitChecks++;
 console.log('VISUAL04 face surface fit PASS',fitChecks);
+
+const ta=source.indexOf('      // FO_VISUAL04_TRANSITIONS_BEGIN'),tb=source.indexOf('      // FO_VISUAL04_TRANSITIONS_END');
+assert(ta>=0&&tb>ta);
+const rows=new Function(source.slice(ta,tb)+'\nreturn foVisual04TransitionRows')();
+let transitionChecks=0;
+const baselines={
+ neck:[[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]],
+ abdomen:[[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]],
+ chest:[[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]],
+ hip:[[0,-.082],[.046,-.078],[.068,-.049],[.077,-.012],[.076,.027],[.061,.061],[.034,.078],[0,.080]],
+ shoulder:[[0,-.082],[.040,-.079],[.059,-.052],[.070,-.012],[.074,.029],[.059,.060],[.034,.078],[0,.080]]
+};
+for(const [kind,base] of Object.entries(baselines)){
+ const p=rows(kind,base);assert.equal(p.length,base.length);
+ assert.equal(p[0][0],0);assert.equal(p.at(-1)[0],0);
+ for(let i=0;i<p.length;i++){
+   assert(p[i].every(Number.isFinite)&&p[i][0]>=0);
+   assert(i===0||p[i][1]>=p[i-1][1]);
+   assert(Math.abs(p[i][0]-base[i][0])<=.0081&&Math.abs(p[i][1]-base[i][1])<=.0181);
+   transitionChecks++;
+ }
+}
+const other=[[0,-1],[1,0],[0,1]];
+assert.equal(rows('knee',other),other);assert.equal(rows('elbow',other),other);
+assert.equal(rows('neck',other),other);transitionChecks+=3;
+const n=rows('neck',baselines.neck),ab=rows('abdomen',baselines.abdomen),ch=rows('chest',baselines.chest);
+assert(.49+n[0][1]<.28+ch.at(-1)[1]);
+assert(.49+n.at(-1)[1]>.61-.110);
+transitionChecks+=2;
+for(const bob of [-.018,-.012,-.006,0,.006,.012,.018]){
+ assert(.93+.08+bob+ab[0][1]<.86+.07,'nominal pelvis overlap at visual bob');
+ transitionChecks++;
+}
+console.log('VISUAL04 transition profiles PASS',transitionChecks);
