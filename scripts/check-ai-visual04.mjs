@@ -84,3 +84,26 @@ for(const bob of [-.018,-.012,-.006,0,.006,.012,.018]){
  transitionChecks++;
 }
 console.log('VISUAL04 transition profiles PASS',transitionChecks);
+
+const ea=source.indexOf('      // FO_VISUAL04_EXTREMITIES_BEGIN'),eb=source.indexOf('      // FO_VISUAL04_EXTREMITIES_END');
+assert(ea>=0&&eb>ea);
+const {point,finger}=new Function(source.slice(ea,eb)+'\nreturn {point:foVisual04Extremity,finger:foVisual04Finger}')();
+let extremityChecks=0;
+for(const [kind,hx,hy,hz] of [['palm',.0325,.029,.039],['ankle',.052,.0475,.0725],['sole',.057,.0225,.1175],['toe',1,1,1]])
+for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)for(let k=-8;k<=8;k++){
+ const x=hx*i/8,y=hy*j/8,z=hz*k/8;
+ if(kind==='toe'&&x*x+y*y+z*z>1.000001)continue;
+ const p=point(kind,x,y,z),q=point(kind,-x,y,z);
+ assert(p.every(Number.isFinite));
+ assert(Math.abs(p[0]+q[0])<1e-12&&Math.abs(p[1]-q[1])<1e-12);
+ assert(Math.abs(p[0])<=hx*1.036&&Math.abs(p[1])<=hy+(kind==='palm'?.0041:1e-9)&&Math.abs(p[2])<=hz+1e-9);
+ if(kind==='sole')assert.equal(p[1],y);
+ if(kind!=='ankle')assert.equal(p[2],z);
+ extremityChecks++;
+}
+for(let i=0;i<4;i++){
+ const f=finger(i);
+ assert(Object.values(f).every(Number.isFinite)&&f.length>=.8&&f.length<=1.05);
+ assert(i===0||f.x>finger(i-1).x);extremityChecks++;
+}
+console.log('VISUAL04 extremity shapes PASS',extremityChecks);
