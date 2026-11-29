@@ -430,3 +430,7 @@ Proje sahibi geri bildirimi: önceki AI geliştirmeleri oynanışı kötüleşti
 
 ### AI VISUAL04 FINAL — 29 Kasım 2026
 A–D kod kapsamı tamamlandı: baş/yüz, gerçek yüzeye oturan ayrıntılar, boyun/gövde/eklem bağlantıları, el/parmak/bilek/ayak/bot geometrisi. Son oyun blob 1aca56cfdc9d8a77347937249a312f15a1d357df, dal art/fo-ai-visual04. 23510 sayısal kontrol, VISUAL01–03 ve 10/10 mock rig regresyonu başarılı. Gerçek Three.js/WebGL ve insan görsel kabulü açık; main değişmedi. [Ayrıntılı rapor](FO_AI_VISUAL04_TR.md).
+
+
+### AI VISUAL05 FINAL — 29 Kasım 2026
+A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, çömelme/dönüş, sakin silah taşıma, ölüm ve aksesuar animasyonu. 81184 sayısal kontrol; VISUAL01–04 regresyonları başarılı. HTML 32219918289a4e92df08e18c7db0f955f939d32b, dal art/fo-ai-visual05. Gerçek model ve Chromium görsel kabulü açık; main değiştirilmedi. [Rapor](FO_AI_VISUAL05_TR.md).
