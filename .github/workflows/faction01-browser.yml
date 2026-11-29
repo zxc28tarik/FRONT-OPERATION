@@ -14,6 +14,7 @@ on:
       - art/fo-ai-visual02
       - art/fo-ai-visual03
       - art/fo-ai-visual04
+      - art/fo-ai-visual05
   workflow_dispatch:
 permissions:
   contents: read
