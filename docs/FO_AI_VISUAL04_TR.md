@@ -1,0 +1,10 @@
+# AI VISUAL04 — Yüz, baş ve vücut oranları
+
+Taban: VISUAL03 ca641520d7d59f64e4b1b44d7fdf43a78948f0cc. Üretim commit b84ec3745b88d04669f987245ef93278236f3dd0; HTML efad7cc46462e4d7d4dcf4793ae9bee9c164c0b2.
+
+- Ortak baş geometrisi: çene genişliği, şakak geçişi, burun köprüsü ve ucu, göz çukuru, elmacık kemiği, dudak, alın ve çene ucu için sınırlı, sürekli şekil düzeltmeleri. Üç mevcut yüz varyantı ile yakın/uzak geometri korunur. Yeni yüz mesh'i yok.
+- Gövde: göğüs, karın, kalça, üst bacak, baldır, üst kol ve önkolun mevcut yüzeylerine bölgesel hacim dağılımı. V247'nin yüksek/düşük detay üretimi aynı fonksiyonu kullanır. Eklem uçlarında değişiklik sıfıra iner; boy, pivotlar, animasyon iskeleti, fizik, hitbox, silah, AI ve oyun kuralları değişmez.
+- Sayısal doğrulama: 1617 baş + 3528 gövde örneği, 5145 toplam. Sonlu koordinatlar, yüz simetrisi, Y ve uç konumları, sınırlı yer değiştirme; 1 dolu inline script parse. Üç çağrı değişikliği ve yardımcı blok tersine alındığında VISUAL03 tam kaynakla aynı. Yeni mesh/vertex eklenmedi; gerçek FPS, görsel beğeni ve gerçek Three.js/WebGL sonucu henüz doğrulanmadı.
+- Önceki VISUAL03 gerçek model kabulü bu tur doğrulanamadı. Eski regresyonlar değiştirilmedi. Yeni test scripts/check-ai-visual04.mjs, genel CI ve mevcut gerçek Three.js/WebGL akışı aday dalında çalışacak şekilde bağlandı.
+
+AI THINKING CORE: kapsam yüz/baş/vücut, alternatif yeni model yerine mevcut ortak geometri, korunacak animasyon ve LOD, uçlarda süreklilik; ilk sözdizimi denemesinde üstel ifadenin unary minus önceliği düzeltildi, ardından sayısal/parse ve tersine dönüş testi geçti. İkinci geçişte yeni parça veya malzeme eklememe, mevcut derinlik ve kostüm ayrımını koruma, gerçek görsel kabulü açık tutma seçildi. Katsayılar geliştirici adayıdır; oyuncu onayı değildir. Main değiştirilmedi.
