@@ -251,3 +251,6 @@ jobs:
         run: node scripts/check-ai-visual03.mjs
       - name: AI VISUAL04 facial and anatomical shape contracts
         run: node scripts/check-ai-visual04.mjs
+
+      - name: AI VISUAL05 movement presentation curves
+        run: node scripts/check-ai-visual05.mjs
