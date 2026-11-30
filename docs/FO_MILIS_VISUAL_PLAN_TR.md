@@ -26,3 +26,18 @@ Milislerin kurgusal oyun modellerinde el, kol, bilek ve kumaş görsel bütünl�
 - Güncel main tabanından ilerle; başka daldan eski dosyayı bütün olarak kopyalama. Main ilerlemesini ve çakışmaları birleştirmeden önce denetle. Doğrulanmamış kodu main'e aktarma. Eski dalları silme.
 - Yalnız kozmetik görünüm; gerçek dünyaya aktarılabilir silah kullanım ayrıntıları ve işlevsel tasarım yok. Görsel kusurların tamamı ölçülmeden tamamlandı denmez.
 - RECOVERY'nin sekiz tarihsel testi, iki eski denge kararı ve C5 prototipi ayrı açık işler olarak korunur.
+
+## Kullanıcı ek talimatı — büyük geliştirme paketleri (30 Kasım 2026)
+Küçük renk, katsayı, doku rötuşları veya yalnız belge/test güncellemeleri tek başına görsel ilerleme olarak sunulmaz. MG sırası korunur, çalışma paketleri büyütülür:
+- Paket A (MG01–02): referans denetimi ve ortak stilize el/kol geometrisinin kapsamlı görsel yenilenmesi; silüet, kumaş formu, bilek geçişi ve yüzey kalitesi birlikte ele alınır.
+- Paket B (MG03–04): hücum, sıhhiye, mühendis ekran ve karakter görsellerinin ayrı ayrı kapsamlı değerlendirme ve kozmetik model yenilemesi.
+- Paket C (MG05–07): kalan beş ekipman ekran modelinin kozmetik karakter sunumu; sınıf görsel tutarlılığı, el/kol silüeti ve malzeme dili. İşlevsel ekipman ve kullanım detayları kapsam dışı.
+- Paket D (MG08–10): mevcut animasyonlarda görsel süreklilik, toplu kabul ve ana dal/HTML teslimi.
+Her paket gerçek kod değişikliğini (denetim/kabul safhaları hariç) ve gözle fark edilebilir önce/sonra kanıtını hedefler. Sadece küçük bir parametre değişikliğiyle paket kapanmaz. Gerileme, görsel kanıt eksikliği veya test başarısızlığı açıkça kaydedilir. Önceki kısıtlar aynen geçerli.
+
+## MG01 — İlk kaynak görüntüsü incelemesi
+Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Faction gerçek Chromium 46449160246 artifact 15391972788; izole karakter WebGL 46449160312 artifact 15394345457. Mevcut yedi normal ekran görüntüsü, altı yakın ekran görüntüsü ve beş sınıfın üçer varyantı (önden/çapraz) incelendi.
+- Normal görünümde AKM, PKM, SVD ve Uzi ekran kolu basit silindirik bir hacim olarak kalıyor. TT-33 el silüeti blok görünümünde; RPG-7 ve Molotof görsellerinde yakın plan kol/bilek ayrıntısı sınırlı.
+- Yakın görünümde AKM, PKM ve Uzi kol uçlarında belirgin yuvarlak düz yüzeyler var; TT-33'te köşeli yüzeyler baskın. SVD ve RPG-7 yakın karelerinde eller/kol kısmen gizlendiğinden ayrıntı yeterince değerlendirilemiyor.
+- Üçüncü şahıs beş sınıfta ortak hacimli ve segmentli kol görünümü var; görüntü mesafesi el ayrıntılarını tek başına doğrulamaya yeterli değil. Üç kostüm varyantı korunmalı.
+- Öncelik: ortak el/kol model dilinin kapsamlı yenilenmesi, ardından sınıf bazında ayrı kozmetik iyileştirme. Görüntüler izleyici/izole sahne; aktif oyuncu ve hareket gözlemi eksik. MG01 ön inceleme tamam, yakın karakter kareleri ve hareket denetimi açık. MG02 henüz başlamadı; oyun kodu bu kayıtta değişmedi.
