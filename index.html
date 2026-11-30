@@ -5859,8 +5859,13 @@
           khaki.color.setHex(0x827962);
         }
         const shell=(x,y,z,w,h,d,mat=steel)=>{
-          const bevel=Math.min(.006,w*.10,h*.12,d*.045);
-          return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
+          // FO_MILIS28: soften only stylized decorative wood surfaces.
+          // Existing envelope, positions and animation references stay identical.
+          const decorativeWood=mat===wood||mat===woodEdge;
+          const bevel=decorativeWood
+            ? Math.min(.008,w*.13,h*.15,d*.055)
+            : Math.min(.006,w*.10,h*.12,d*.045);
+          return part(createV256ChamferedBox(w,h,d,bevel,decorativeWood?'pad':'angular'),mat,x,y,z);
         };
         const screw=(x,y,z)=>{
           const stud=part(new THREE.CylinderGeometry(.0042,.0042,.003,8),edge,x,y,z);
