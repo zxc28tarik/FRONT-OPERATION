@@ -43,6 +43,7 @@ class Object3D {
     this.scale = new Vector3(1, 1, 1);
     this.children = [];
     this.parent = null;
+    this.userData = {};
   }
   add(...children) {
     for (const child of children) {
