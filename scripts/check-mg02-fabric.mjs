@@ -42,6 +42,9 @@ for(const kind of ['upperArm','forearm']){
  assert.deepEqual(base.getAttribute('position').array,original,'source unmodified');
  assert(p.array.every(Number.isFinite)&&g.getAttribute('normal').array.every(Number.isFinite));
  assert(p.array.some((v,i)=>v!==original[i]),'visible surface change');
+ const color=g.getAttribute('color');
+ assert(color.array.every(v=>Number.isFinite(v)&&v>=.649&&v<=1.081),'bounded cloth pigment');
+ assert(color.array.some(v=>v<.85),'broad garment tonal contrast');
  for(let i=0;i<p.count;i++){
    assert.equal(p.getY(i),original[3*i+1]);
    if(Math.abs(Math.abs(p.getY(i))-.12)<1e-6){

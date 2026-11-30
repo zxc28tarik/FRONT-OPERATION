@@ -76,3 +76,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Aday 55bee141: gerçek Three.js geometri 46464772312, genel CI 46464772156, izole WebGL 46464772145 ve faction Chromium 46464772173 PASS. Karakter görüntü artifact 15398998917.
 - RECOVERY08 referansı 15394345457 ile aynı isimli 15 sabit kare karşılaştırıldı. Ön görünümde değişen piksel 10548–11489, çapraz 9412–11722, arka 1163–1614; ortalama mutlak RGB farkı sırasıyla 0.12519–0.14886, 0.10954–0.13894, 0.01941–0.02518 (0–255 ölçeği). Fark ölçümü kalite puanı değildir. Çapraz karelerde kumaş biçimi değişikliği görünse de genel karakter ölçeğinde sınırlı kalıyor.
 - Karar: teknik kabul var; belirgin görsel sıçrama ve hareket kabulü açık. Yalnız kozmetik karakter yüzeyi kapsamı. Paket A henüz kapatılmadı, main oyun kodu değiştirilmedi. Bu commit sadece kanıt kaydıdır.
+
+## MG02 — Daha okunur stilize kumaş panelleri ve yakın görsel kanıt
+- Önceki başarılı geometri tabanı korundu. Kumaş yüzeyinde daha geniş biçimlendirilmiş hacim, panel ton farkı ve iki dekoratif kenar bandı; dokuda dikiş ve dokuma kontrastı. Bunlar yalnız sivil kıyafet görünümü, el/ekipman konumu veya animasyon değişikliği değildir. Aynı mesh ve üçgen bütçesi, kaynak topolojisi, LOD ve kostüm kimliği korunur.
+- Mevcut gerçek Three.js testine renk aralığı ve görünür tonal çeşitlilik kontrolü eklendi; izole WebGL'de beş sınıfa yakın kumaş görünümü eklendi. Önceki 20 görüntü ve test kuralları korunur. Üç kaynak değişikliği geri alındığında önceki HTML birebir.
+- Bu adayın teknik ve görsel kabulü henüz alınmadı. Önce/sonra yakın görüntülerin insan değerlendirmesi ve animasyon gözlemi açık. Main değişmedi. Paket A açık; kullanıcının istediği büyük görsel fark henüz iddia edilmiyor.

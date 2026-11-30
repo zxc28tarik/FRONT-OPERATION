@@ -5916,8 +5916,11 @@
           const seam=Math.pow(Math.max(0,Math.cos(u)),32);
           const thread=(x+y)%4===0?-5:0;
           const grain=((Math.imul(x+11,73856093)^Math.imul(y+17,19349663))>>>0)%7-3;
-          const value=Math.round(Math.max(180,Math.min(255,239+
-            (kind==='cuff'?8:16)*fold-12*seam+thread+grain)));
+          const weave=kind==='cuff'?8:16;
+          const stitch=(x%4===0?4:0)*seam;
+          const panel=kind==='cuff'?0:8*Math.cos(u*2);
+          const value=Math.round(Math.max(170,Math.min(255,239+
+            weave*fold-17*seam+panel+stitch+thread+grain)));
           const i=(y*size+x)*4;
           data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
         }
@@ -5954,11 +5957,17 @@
           const fold=.50*Math.sin(4*Math.PI*t+.7*Math.sin(a))+
             .30*Math.cos(3*a+3*t)+.20*Math.sin(7*Math.PI*t-2*a);
           const seam=Math.pow(Math.max(0,Math.cos(a-1.2)),20);
-          const volume=(kind==='upperArm'?.11:.085)*w;
-          const delta=r*volume*(.65+fold-.32*seam);
+          const volume=(kind==='upperArm'?.17:.135)*w;
+          const delta=r*volume*(.55+.82*fold-.32*seam);
           const ratio=r>1e-8?1+delta/r:1;
           q.setXYZ(i,x*ratio,y,z*ratio);
-          const shade=Math.max(.76,Math.min(1.03,1+w*(.08*fold-.14*seam-.04)));
+          // Broad cloth panels and woven seam contrast read at character scale.
+          // Surface-only pigment, not a new accessory or change to local pose.
+          const panel=.5+.5*Math.cos(2*a+.35);
+          const band=Math.exp(-Math.pow((t-.18)/.12,2))+
+            Math.exp(-Math.pow((t-.82)/.12,2));
+          const shade=Math.max(.65,Math.min(1.08,1+
+            w*(.13*fold-.19*seam-.09*panel)-.15*band));
           for(let k=0;k<3;k++)colors[3*i+k]=(previous?previous.array[i*previous.itemSize+k]:1)*shade;
         }
         g.setAttribute('color',new THREE.BufferAttribute(colors,3));
