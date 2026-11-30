@@ -1,0 +1,28 @@
+# FRONT OPERATION — MİLİS-GÖRSEL (MG01–MG10)
+30 Kasım 2026. Durum: plan kaydı; uygulama başlamadı.
+Taban: main acda04e7118d4740cfac6d81f5d15a70e96b1afa; üretim HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2.
+
+## Amaç
+Milislerin kurgusal oyun modellerinde el, kol, bilek ve kumaş görsel bütünlüğünü, stilize anatomiyi ve kozmetik animasyon sürekliliğini iyileştirmek. Ön inceleme sabit WebGL karelerine dayanır, hareket kusurları henüz doğrulanmamıştır. İşlevsel ekipman tasarımı ve gerçek dünyada silah kullanımı kapsam dışı. Oyun mekaniği, fizik, hasar, atış, nişan, süreler, bot kararları, hitbox, harita, kontrol ve mavi takımın mevcut görselleri değişmez.
+
+## Sıralı plan
+| ID | İş | Kabul kanıtı | Durum |
+|---|---|---|---|
+| MG01 | Yedi ekran modeli ve beş üçüncü şahıs sınıfını eş koşullu kamera/ışık ile kaydet; görünür boşluk, köşeli el, kırık silüet ve bilek kusurlarını sınıflandır. | Önceki kareler ve kusur listesi. | Sırada |
+| MG02 | Ortak stilize el, parmak, kol, bilek, kumaş ve yüzey görünümünü iyileştir. | Yakın görsel karşılaştırma, mevcut model regresyonu. | Bekliyor |
+| MG03 | Hücum / AKM ekran modelinin kozmetik bütünlüğü; iki kamera perspektifi. | Önce/sonra görsel. | Bekliyor |
+| MG04 | Sıhhiye ve mühendis / Uzi; her sınıf ayrı görsel değerlendirme. | İki sınıfın ayrı kareleri. | Bekliyor |
+| MG05 | Keskin nişancı / SVD; stilize kol, el ve kumaş ayrıntıları. | Önce/sonra görsel. | Bekliyor |
+| MG06 | Ağır piyade / PKM; kol ve ekipman ekran silüeti, görsel oran ve yüzey uyumu. | Önce/sonra görsel. | Bekliyor |
+| MG07 | RPG-7, TT-33 ve Molotof ekran modelleri; el, bilek, kol ve kumaş görünümü ayrı ayrı. | Üç ayrı görsel karşılaştırma. | Bekliyor |
+| MG08 | Mevcut kurgusal animasyon karelerinde kozmetik süreklilik, görünür sıçrama ve model çakışması denetimi. | Hareket görüntüleri; mevcut durum süreleri ve mekanikler korunur. | Bekliyor |
+| MG09 | Bütünleşik regresyon: iki takım, beş sınıf, yedi ekran modeli, üç harita, masaüstü/dokunmatik; çizim maliyeti ölçümü. | JS, model, Chromium, REDESIGN kanıtı. Fiziksel cihaz FPS ayrı. | Bekliyor |
+| MG10 | Kullanıcı görsel kabulü, kayıp/gerileme incelemesi, doğrulanmış adayın main'e aktarımı ve güncel HTML. | Test sonuçları, kaynak özeti, açık kusurlar. | Bekliyor |
+
+## Zorunlu protokol
+- Her oturumda plan ve yol haritası okunur; sıradaki açık aşama uygulanır. Kullanıcı yeni talimat vermedikçe sıra değişmez.
+- İlk geçiş: mevcut görüntü, problem, kapsam; ikinci geçiş: alternatif, geri dönüş, yeni/eski kazanımların uyumu ve doğrulama. Görsel kalite iddiası ekran kanıtına dayanır.
+- Her aşamada taban, değişen dosyalar, önce/sonra, test bağlantısı, açık kusurlar ve sıradaki adım kaydedilir. Kod, teknik kabul ve kullanıcı görsel kabulü ayrıdır.
+- Güncel main tabanından ilerle; başka daldan eski dosyayı bütün olarak kopyalama. Main ilerlemesini ve çakışmaları birleştirmeden önce denetle. Doğrulanmamış kodu main'e aktarma. Eski dalları silme.
+- Yalnız kozmetik görünüm; gerçek dünyaya aktarılabilir silah kullanım ayrıntıları ve işlevsel tasarım yok. Görsel kusurların tamamı ölçülmeden tamamlandı denmez.
+- RECOVERY'nin sekiz tarihsel testi, iki eski denge kararı ve C5 prototipi ayrı açık işler olarak korunur.

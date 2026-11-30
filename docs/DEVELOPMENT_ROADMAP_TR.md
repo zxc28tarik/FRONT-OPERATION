@@ -434,3 +434,7 @@ A–D kod kapsamı tamamlandı: baş/yüz, gerçek yüzeye oturan ayrıntılar, 
 
 ### AI VISUAL05 FINAL — 29 Kasım 2026
 A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, çömelme/dönüş, sakin silah taşıma, ölüm ve aksesuar animasyonu. 81184 sayısal kontrol; VISUAL01–04 regresyonları başarılı. HTML 32219918289a4e92df08e18c7db0f955f939d32b, dal art/fo-ai-visual05. Gerçek model ve Chromium görsel kabulü açık; main değiştirilmedi. [Rapor](FO_AI_VISUAL05_TR.md).
+
+
+### MİLİS-GÖRSEL MG01–MG10 — 30 Kasım 2026
+- Kullanıcı sıralı görsel geliştirme planı ve kayıt istedi. [Zorunlu plan](FO_MILIS_VISUAL_PLAN_TR.md). Güncel birleşik main taban, sıradaki MG01. Henüz oyun kodu değiştirilmedi; RECOVERY açık maddeleri ve diğer planlar korunur.
