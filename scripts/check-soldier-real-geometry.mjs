@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 const html=fs.readFileSync('index.html','utf8');
 const start=html.indexOf('      let SOLDIER_SHARED = null;'),end=html.indexOf('      // =========================================================================\n      // 8. COLLISION',start);
-const api=new Function('THREE',html.slice(start,end)+'\nreturn {base:createBotSoldierMesh,enhanced:createEnhancedBotSoldierMesh};')(THREE);
+const materialStart=html.indexOf('      // FO_MILIS10_BEGIN: shared deterministic');
+const materialEnd=html.indexOf('      // FO_MILIS03_BEGIN viewmodel',materialStart);
+assert.ok(materialStart>=0&&materialEnd>materialStart&&start>materialEnd,'shared art dependencies before soldier model');
+const api=new Function('THREE',html.slice(materialStart,materialEnd)+'\n'+html.slice(start,end)+'\nreturn {base:createBotSoldierMesh,enhanced:createEnhancedBotSoldierMesh,faceDepth:foVisual04FrontDepth};')(THREE);
 assert.equal(THREE.REVISION,'128');
 const countVisible=root=>{let n=0;const walk=(o,visible)=>{const on=visible&&o.visible;if(on&&o.isMesh)n++;for(const c of o.children)walk(c,on);};walk(root,true);return n;};
 let models=0,nearTotal=0,farTotal=0;
@@ -11,6 +14,12 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  const m=api.enhanced(team,cls,0),alt=api.enhanced(team,cls,1),alt2=api.enhanced(team,cls,2);
  const hands=m.upperBody.children.filter(n=>/^v107_(support|trigger)_hand$/.test(n.name));
  assert.equal(hands.length,2);assert.equal(typeof m.updateVisualGrip,'function');
+ for(const hand of hands){
+   const p=hand.geometry.getAttribute('position');
+   assert(p.count>0&&p.array.every(Number.isFinite),'finite sculpted palm');
+   assert.equal(hand.geometry,alt.upperBody.children.find(n=>n.name===hand.name).geometry,'shared palm geometry across face variants');
+ }
+
  const muzzle=m.muzzleFlash.position.clone();
  for(const pitch of [-1.1,-.8,-.4,0,.4,.8,1.1]){
    m.weaponPivot.rotation.x=pitch;m.updateVisualGrip(pitch);
@@ -40,6 +49,26 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  const head=m.head.children.find(n=>n.name==='v106_face'),other=alt.head.children.find(n=>n.name==='v106_face');
  assert(head.geometry!==other.geometry&&head.material!==other.material);assert(head.geometry===api.enhanced(team,cls,0).head.children.find(n=>n.name==='v106_face').geometry);
  assert.equal(alt.root.userData.visualVariant,1);assert.equal(alt2.root.userData.visualVariant,2);
+ for(const x of [m,alt,alt2]){
+   const neck=x.upperBody.children.find(n=>n.userData.foVisual04Neck);
+   const face=x.head.children.find(n=>n.name==='v106_face');
+   assert(neck&&face,'retained neck and face meshes');
+   assert.equal(neck.material,face.material,'same skin finish on neck and face');
+   assert.deepEqual(neck.scale.toArray(),[1,1,1],'uniform role thickness does not distort neck');
+   assert.equal(neck.position.y,.49);
+   assert.equal(x.head.position.y,.61);
+   neck.geometry.computeBoundingBox();
+   const box=neck.geometry.boundingBox;
+   assert(box.min.y<-.055&&box.max.y>.061,'neck internal overlap extensions');
+   const abdomen=x.upperBody.children.find(n=>n.userData.v247TextileKind==='abdomen');
+   assert(abdomen&&abdomen.geometry.boundingBox.min.y<-.107,'lower waist extends inside belt/pelvis');
+   const high=abdomen.geometry;
+   x.setVisualDetailDistance(50);
+   assert(abdomen.geometry!==high&&abdomen.geometry.boundingBox.min.y<-.107,'same overlap in far LOD');
+   x.setVisualDetailDistance(18);
+   assert.equal(abdomen.geometry,high);
+ }
+
  if(team==='red'){
    assert.equal(m.root.userData.foMilisOutfit,0,'outfit 0 charcoal');
    assert.equal(alt.root.userData.foMilisOutfit,1,'outfit 1 earth');
@@ -48,6 +77,25 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
      assert.equal(x.root.userData.foMilisHeadwear,i,'headwear variant');
      assert(x.head.children.some(n=>n.name==='fo_milis02_headwear'&&n.visible),'visible civilian headwear');
      assert(x.head.children.some(n=>n.name==='v106_face'&&n.visible),'anatomical face exposed');
+     const fittedSkull=x.head.children.find(n=>n.name==='v106_face');
+     const depth=api.faceDepth(fittedSkull.geometry);
+     assert(depth,'real triangulated face depth');
+     const marks=x.head.children.filter(n=>['fo_milis02_eyes','fo_milis02_stubble'].includes(n.name));
+     assert.equal(marks.length,i===1?1:2);
+     const sameVariant=api.enhanced(team,cls,i);
+     for(const mark of marks){
+       assert.equal(mark.geometry,sameVariant.head.children.find(n=>n.name===mark.name).geometry,'fitted geometry reused on respawn');
+       const pos=mark.geometry.getAttribute('position');
+       assert(pos.count>0);
+       for(let j=0;j<pos.count;j++){
+         const front=depth(pos.getX(j),pos.getY(j));
+         assert.notEqual(front,null,'feature vertex over actual face');
+         assert(Math.abs(pos.getZ(j)-front)<=.015,'bounded face relief');
+       }
+       x.setVisualDetailDistance(50);assert(!mark.visible,'facial mark hidden at far distance');
+       x.setVisualDetailDistance(18);assert(mark.visible,'facial mark restored at near distance');
+     }
+
      assert(x.upperBody.children.some(n=>n.name==='fo_milis02_jacket'),'jacket attached');
      assert(x.upperBody.children.filter(n=>n.name.startsWith('fo_milis02_')).every(n=>!n.castShadow),
        'militia details add no shadow draws');
@@ -78,6 +126,21 @@ for(const team of ['blue','red'])for(const cls of ['assault','medic','engineer',
  m.root.traverse(n=>{if(!n.isMesh)return;const p=n.geometry.getAttribute('position'),normal=n.geometry.getAttribute('normal');assert(p.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));});
  const ankles=[m.leftKnee,m.rightKnee].map(n=>n.children.find(c=>c.name==='v132_ankle'));
  assert(ankles.every(a=>a&&a.children.length===4),'articulated boots and overlays');
+ for(const ankle of ankles){
+   const meshes=ankle.children.filter(n=>n.isMesh);
+   assert.equal(meshes.length,3,'existing toe, collar and sole only');
+   for(const mesh of meshes){
+     const p=mesh.geometry.getAttribute('position'),normal=mesh.geometry.getAttribute('normal');
+     assert(p.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));
+     assert(mesh.geometry.boundingSphere&&mesh.geometry.boundingSphere.radius>0);
+   }
+   const sole=meshes.find(n=>n.geometry.parameters?.depth===.235);
+   assert(sole,'existing sole geometry');
+   sole.geometry.computeBoundingBox();
+   assert(Math.abs(sole.geometry.boundingBox.min.y+.0225)<1e-6);
+   assert(Math.abs(sole.geometry.boundingBox.max.y-.0225)<1e-6);
+ }
+
  assert(ankles.every(a=>a.children.some(n=>n.name==='v136_foot_overlay')));
  m.setVisualFootPose(.15,-.2);assert.equal(ankles[0].rotation.x,.15);assert.equal(ankles[1].rotation.x,-.2);
  m.resetVisualCombatPose();assert(ankles.every(a=>a.rotation.x===0));

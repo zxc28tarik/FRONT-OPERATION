@@ -12,6 +12,12 @@ assert(src.includes('FO_FACTION01_BEGIN arsenal')&&src.includes('FO_FACTION02_BE
 const hook=String.raw`
 window.__foFactionQA={
  ready:()=>!!FO_MAPS.deathmatch&&!!document.getElementById('fo-faction-red'),
+ visualCaptureInfo(){
+   const size=renderer.getSize(new THREE.Vector2());
+   return {cameraPosition:camera.position.toArray(),cameraQuaternion:camera.quaternion.toArray(),
+     projection:camera.projectionMatrix.toArray(),width:size.x,height:size.y,
+     pixelRatio:renderer.getPixelRatio()};
+ },
  milisWeapon(id){
    if(player.team!=='red')throw Error('militia preview requires red player');
    buildViewmodel(id);
@@ -75,6 +81,24 @@ window.__foFactionQA={
    });
    if(id!=='molotov'&&metalMeshCount<2)
      throw Error('MILIS10 metal finish not applied to weapon '+id);
+   // MILIS22: record actual decorative surface usage, not merely metadata.
+   const surfaceCounts={wood:0,cloth:0,matte:0};
+   const textureNames={'FO_MILIS11_wood_shared':'wood','FO_MILIS20_cloth':'cloth','FO_MILIS20_matte':'matte'};
+   root.traverse(n=>{
+     if(!n.isMesh)return;
+     for(const m of (Array.isArray(n.material)?n.material:[n.material])){
+       const role=textureNames[m?.map?.name];
+       if(role)surfaceCounts[role]++;
+       if(m?.isMeshStandardMaterial&&(!Number.isFinite(m.roughness)||!Number.isFinite(m.metalness)))
+         throw Error('non-finite visual material '+id);
+     }
+   });
+   if(!root.userData.foMilis20SurfaceArt||!surfaceCounts.cloth||!surfaceCounts.matte)
+     throw Error('missing decorative textile or matte finish '+id);
+   if(id!=='molotov'&&root.userData.foMilis11SurfacePalette!==id)
+     throw Error('incorrect decorative palette '+id);
+   if(foMilis20SurfaceTexture('cloth')===foMilis20SurfaceTexture('matte'))
+     throw Error('decorative texture cache aliases distinct surfaces');
    let milis10Motion=null;
    if(id!=='molotov'){
      const pose=vmRefs.v287Pose;
@@ -131,7 +155,7 @@ window.__foFactionQA={
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
    return {id,meshes,triangles,hands:actualHands.length,batching,
-     metalMeshCount,milis10Motion,
+     metalMeshCount,milis10Motion,surfaceCounts,
      cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
@@ -321,6 +345,40 @@ try{
  await page.screenshot({path:path.join(out,'faction-molotov.png'),animations:'disabled'});
  report.reset=await page.evaluate(()=>window.__foFactionQA.reset());
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
+ // FO_MILIS33: independent seeded scene snapshots, without changing the normal acceptance run.
+ const visual=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
+ try {
+   visual.on('pageerror',e=>report.errors.push(String(e)));
+   await visual.route('https://cdn.tailwindcss.com/**',r=>r.fulfill({contentType:'text/javascript',body:''}));
+   await visual.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
+   const seed=3302026;
+   await visual.addInitScript(s=>{
+     window.requestAnimationFrame=()=>1;
+     let state=s>>>0;
+     Math.random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+   },seed);
+   // FO_MILIS34: repeat the same capture procedure and report exact-byte repeatability separately.
+   report.visualComparison={seed,viewport:{width:1280,height:800},deviceScaleFactor:1,frames:[],repeatability:[]};
+   for(const pass of [1,2])for(const mode of ['deathmatch','bomb','rescue']){
+     await visual.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'load',timeout:80000});
+     await visual.waitForFunction(()=>window.__foFactionQA?.ready(),null,{timeout:20000});
+     await visual.evaluate(m=>window.__foFactionQA.start('red',m),mode);
+     const capture=await visual.evaluate(()=>window.__foFactionQA.visualCaptureInfo());
+     assert(capture.cameraPosition.every(Number.isFinite));
+     assert(capture.cameraQuaternion.every(Number.isFinite));
+     const image=(pass===1?'milis33-scene-':'milis34-repeat-')+mode+'.png';
+     const png=await visual.screenshot({path:path.join(out,image),animations:'disabled'});
+     if(pass===1){
+       report.visualComparison.frames.push({mode,image,...capture});
+     }else{
+       const first=report.visualComparison.frames.find(frame=>frame.mode===mode);
+       const keys=Object.keys(capture);
+       const metadataEqual=keys.every(key=>JSON.stringify(first[key])===JSON.stringify(capture[key]));
+       const pngBytesEqual=png.equals(fs.readFileSync(path.join(out,first.image)));
+       report.visualComparison.repeatability.push({mode,firstImage:first.image,repeatImage:image,metadataEqual,pngBytesEqual});
+     }
+   }
+ } finally {await visual.close();}
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
  console.log('PASS MILIS10 Chromium/WebGL: metal finishes, reload poses and exact restore; 7 militia weapons, 6 ADS sights, 3 modes, Molotov');

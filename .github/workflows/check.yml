@@ -243,3 +243,14 @@ jobs:
           node scripts/check-redesign06.mjs
           node scripts/check-redesign07.mjs
           node scripts/check-redesign08.mjs
+      - name: AI CORE VISUAL01 source and resource lifetime
+        run: node scripts/check-ai-visual01.mjs
+      - name: AI VISUAL02 face and nested finish
+        run: node scripts/check-ai-visual02.mjs
+      - name: AI VISUAL03 fabric geometry and inherited camouflage
+        run: node scripts/check-ai-visual03.mjs
+      - name: AI VISUAL04 facial and anatomical shape contracts
+        run: node scripts/check-ai-visual04.mjs
+
+      - name: AI VISUAL05 movement presentation curves
+        run: node scripts/check-ai-visual05.mjs

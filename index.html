@@ -5645,6 +5645,9 @@
       function disposeViewmodel(group) {
         if (!group) return;
         const sharedSet = new Set([...Object.values(WEAPON_MATS),...V259_DETAIL_MATERIALS.values()]);
+        // FO_MILIS16: cached art materials are not owned by an individual model.
+        for(const finishes of foMilis11MetalCache.values())
+          for(const material of finishes)sharedSet.add(material);
         // V268: release each unique per-viewmodel resource only once.
         const disposedGeometries=new Set(),disposedMaterials=new Set();
         group.traverse((obj) => {
@@ -5804,14 +5807,88 @@
         return tex;
       }
       // FO_MILIS10_END shared finish.
+      // FO_MILIS11: shared stylized grain and individual art palettes.
+      const FO_MILIS11_PALETTES=Object.freeze({
+        akm:[0x30383b,0x465054,0x848981,0x865338,0x553323],
+        uzi:[0x33383b,0x4a5154,0x929891,0x665544,0x40362b],
+        svd:[0x353b38,0x515b54,0x999c8c,0x976b40,0x5d402b],
+        pkm:[0x303b37,0x46554c,0x828c81,0x75573a,0x453523],
+        tt33:[0x30343a,0x505961,0x9ba3a5,0x70503c,0x463126],
+        rpg7:[0x363c32,0x5b624d,0x888b78,0x906344,0x523928]
+      });
+      let foMilis11WoodMap=null;
+      function foMilis11WoodTexture(){
+        if(foMilis11WoodMap)return foMilis11WoodMap;
+        const n=64,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
+          // FO_MILIS25: broad stylized grain with a quieter fine pattern.
+          const warp=.65*Math.sin(v)+.35*Math.sin(2*v+u);
+          const broad=Math.sin(4*u+warp);
+          const fine=Math.sin(13*u+warp*1.8);
+          const h=(Math.imul(x+17,73856093)^Math.imul(y+43,19349663))>>>0;
+          const shade=Math.max(190,Math.min(255,236+broad*13+fine*5+(h%5)-2));
+          const k=(y*n+x)*4;
+          data[k]=shade;data[k+1]=shade;data[k+2]=shade;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS11_wood_shared';
+        foMilis11WoodMap=tex;return tex;
+      }
+      const foMilis11MetalCache=new Map();
+      function foMilis11MetalFinishes(id){
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return [WEAPON_MATS.metalDark,WEAPON_MATS.gunmetal,WEAPON_MATS.metalSteel];
+        if(foMilis11MetalCache.has(id))return foMilis11MetalCache.get(id);
+        const grain=foMilis10RoughnessTexture();
+        // FO_MILIS21: keep stylized surfaces readable under the existing scene lights.
+        const mats=[
+          new THREE.MeshStandardMaterial({color:p[0],roughness:.76,metalness:.34,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[1],roughness:.63,metalness:.42,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[2],roughness:.47,metalness:.54,roughnessMap:grain})
+        ];
+        foMilis11MetalCache.set(id,mats);return mats;
+      }
+      // FO_MILIS20: subtle stylized textile and matte surface patterns.
+      const foMilis20TextureCache=new Map();
+      function foMilis20SurfaceTexture(kind){
+        if(foMilis20TextureCache.has(kind))return foMilis20TextureCache.get(kind);
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const h=(Math.imul(x+23,73856093)^Math.imul(y+51,19349663))>>>0;
+          const pattern=kind==='cloth'
+            ? ((x+y)%4===0?-13:0)+(x%4===0||y%4===0?-6:0)
+            : (h%11)-5;
+          const v=Math.max(190,Math.min(255,244+pattern+(h%7)-3));
+          const k=(y*n+x)*4;
+          data[k]=v;data[k+1]=v;data[k+2]=v;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS20_'+kind;
+        foMilis20TextureCache.set(kind,tex);return tex;
+      }
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
-        const D=WEAPON_MATS.metalDark,M=WEAPON_MATS.gunmetal,S=WEAPON_MATS.metalSteel,
-              B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
-        const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
-              woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
+        const [D,M,S]=foMilis11MetalFinishes(id);
+        const B=WEAPON_MATS.brass,O=WEAPON_MATS.olivePaint;
+        const G=new THREE.MeshStandardMaterial({
+          color:0x353638,roughness:.91,metalness:.01,map:foMilis20SurfaceTexture('matte')
+        });
+        const palette=FO_MILIS11_PALETTES[id];
+        // FO_MILIS12: unify decorative finishes without changing geometry or sight behavior.
+        const woodSurface=foVisual01WoodSurface();
+        const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:woodSurface}),
+              woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94,map:woodSurface}),
               wear=new THREE.MeshStandardMaterial({color:0x65706b,roughness:.67,metalness:.56}),
               khaki=new THREE.MeshStandardMaterial({color:0x93856b,roughness:.97}),
               glass=new THREE.MeshStandardMaterial({color:0x537163,roughness:.19,metalness:0,transparent:true,opacity:.64,depthWrite:false}),
@@ -5824,15 +5901,37 @@
         const steel=new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
               edge=new THREE.MeshStandardMaterial({color:0x727b76,roughness:.56,metalness:.65}),
               patina=new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46}),
-              milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
-              milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
-              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0});
+              // FO_MILIS30: one authoritative character-fabric palette; distinguish cloth and leather.
+              milisSleeve=new THREE.MeshStandardMaterial({color:0x555047,roughness:.96,metalness:0}),
+              milisCuff=new THREE.MeshStandardMaterial({color:0x39352f,roughness:.98,metalness:0}),
+              milisGlove=new THREE.MeshStandardMaterial({color:0x383632,roughness:.81,metalness:0}),
+              milisGlovePad=new THREE.MeshStandardMaterial({color:0x4a4640,roughness:.93,metalness:0});
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
+        const textile=foMilis20SurfaceTexture('cloth');
+        for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
+        milisGlove.map=milisGlovePad.map=foMilis20SurfaceTexture('matte');
+        if(palette){
+          wood.color.setHex(palette[3]);wood.roughness=.72;
+          woodEdge.color.setHex(palette[4]);woodEdge.roughness=.84;
+          // FO_RECOVERY01: preserve the VISUAL01 main surface; MILIS grain remains on trim.
+          wood.map=woodSurface;woodEdge.map=foMilis11WoodTexture();
+          steel.color.setHex(palette[1]);steel.roughness=.63;steel.metalness=.42;
+          edge.color.setHex(palette[2]);edge.roughness=.47;edge.metalness=.54;
+          patina.color.setHex(palette[0]);patina.roughness=.76;patina.metalness=.34;
+          wear.color.copy(edge.color).lerp(patina.color,.42);wear.roughness=.67;wear.metalness=.33;
+          woodEdge.color.lerp(wood.color,.18);
+          khaki.color.setHex(0x827962);
+        }
         const shell=(x,y,z,w,h,d,mat=steel)=>{
-          const bevel=Math.min(.006,w*.10,h*.12,d*.045);
-          return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
+          // FO_MILIS28: soften only stylized decorative wood surfaces.
+          // Existing envelope, positions and animation references stay identical.
+          const decorativeWood=mat===wood||mat===woodEdge;
+          const bevel=decorativeWood
+            ? Math.min(.008,w*.13,h*.15,d*.055)
+            : Math.min(.006,w*.10,h*.12,d*.045);
+          return part(createV256ChamferedBox(w,h,d,bevel,decorativeWood?'pad':'angular'),mat,x,y,z);
         };
         const screw=(x,y,z)=>{
           const stud=part(new THREE.CylinderGeometry(.0042,.0042,.003,8),edge,x,y,z);
@@ -5866,8 +5965,13 @@
         // Tiny metal parts share existing opaque materials so MILIS06 can
         // merge them. Do not move firing/ADS anchors or alter WEAPONS stats.
         const darkenedWood=new THREE.MeshStandardMaterial({
-          color:0x483127,roughness:.91,metalness:0
+          color:0x483127,roughness:.91,metalness:0,map:woodSurface
         });
+        // FO_MILIS13: decorative wood inserts belong to the same surface family.
+        if(palette){
+          darkenedWood.color.copy(woodEdge.color).lerp(wood.color,.30);
+          darkenedWood.map=foMilis11WoodTexture();
+        }
         const frontRivet=(x,y,z,mat=edge)=>{
           const rivet=part(new THREE.CylinderGeometry(.0046,.0046,.0028,8),
             mat,x,y,z);
@@ -5891,8 +5995,8 @@
               if(!n.isMesh)return;
               if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
               else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
-              else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
-                n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.gloveLeather)n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.glovePad)n.material=milisGlovePad;
             });
             // FO_MILIS05: cuff band, cloth seam and soft glove knuckle panel.
             // These are children of the animated hand, not static weapon parts.
@@ -5900,10 +6004,10 @@
             band.position.set((side==='right'?1:-1)*.014,-.018,.055);
             band.rotation.x=Math.PI/2-.12;
             band.name='FO_MILIS05_cuff_band';h.add(band);
-            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisSleeve);
+            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisCuff);
             seam.position.set((side==='right'?1:-1)*.05,-.036,.113);
             seam.rotation.x=-.12;h.add(seam);
-            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisCuff);
+            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisGlovePad);
             knuckle.position.set(0,.015,-.004);
             knuckle.name='FO_MILIS05_glove_knuckle';h.add(knuckle);
             h.userData.foMilis05Hand=true;
@@ -6064,10 +6168,10 @@
           // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
           // Transparent front lens allows the target scene to remain visible in ADS.
           const scopeShell=new THREE.MeshStandardMaterial({
-            color:0x2f3738,roughness:.62,metalness:.39,side:THREE.DoubleSide
+            color:palette[0],roughness:.68,metalness:.39,roughnessMap:metalGrain,side:THREE.DoubleSide
           });
           const scopeGlass=new THREE.MeshBasicMaterial({
-            color:0x275855,transparent:true,opacity:.39,
+            color:0x356061,transparent:true,opacity:.39,
             depthWrite:false,side:THREE.DoubleSide
           });
           const scopeTube=part(new THREE.CylinderGeometry(.024,.024,.263,16,1,true),
@@ -6075,18 +6179,25 @@
           scopeTube.rotation.x=Math.PI/2;
           scopeTube.name='FO_MILIS05_scope_open_tube';
           const scopeObjective=part(new THREE.CylinderGeometry(.035,.035,.034,16,1,true),
-            M,.020,.098,-.235);
+            scopeShell,.020,.098,-.235);
           scopeObjective.rotation.x=Math.PI/2;
           const scopeEyepiece=part(new THREE.CylinderGeometry(.028,.028,.034,16,1,true),
-            M,.020,.098,.015);
+            scopeShell,.020,.098,.015);
           scopeEyepiece.rotation.x=Math.PI/2;
           const rearRing=part(new THREE.TorusGeometry(.025,.0035,7,18),
             wear,.020,.098,.033);
           rearRing.name='FO_MILIS05_scope_ocular';
+          const frontTrim=part(new THREE.TorusGeometry(.032,.003,6,16),wear,.020,.098,-.252);
+          frontTrim.name='FO_MILIS13_scope_front_trim';
           const frontLens=part(new THREE.CircleGeometry(.023,18),
             scopeGlass,.020,.098,-.252);
           frontLens.name='FO_MILIS05_scope_front_glass';
-          for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
+          // FO_MILIS13: decorative rings are shells, not opaque filled disks.
+          for(const z of [-.16,-.040]){
+            const trim=part(new THREE.TorusGeometry(.025,.0035,6,16),
+              wear,.020,.098,z);
+            trim.name='FO_MILIS13_scope_trim';
+          }
           // Side-mounted optic base and light adjustment turrets.
           rail([.038,.074,.016],[.050,.041,.045],.005,M);
           shell(.049,.042,-.069,.016,.016,.152,patina);
@@ -6291,6 +6402,11 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
+        root.userData.foMilis20SurfaceArt=true;
+        root.userData.foMilis25TextureArt=true;
+        root.userData.foMilis27HandFinish=true;
+        if(palette)root.userData.foMilis21StylizedFinish=true;
+        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
       }
       // FO_MILIS03_END viewmodel
@@ -7208,7 +7324,102 @@
       // 7. 3D BOT SOLDIER CHARACTER MODELS 1B (SHARED GEOMETRY & MATERIALS)
       // =========================================================================
       let SOLDIER_SHARED = null;
+      // FO_VISUAL01: one small, deterministic artwork texture shared by both perspectives.
+      let foVisual01WoodCache=null;
+      function foVisual01WoodSurface(){
+        if(foVisual01WoodCache)return foVisual01WoodCache;
+        const w=64,h=32,data=new Uint8Array(w*h*4);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const u=x/w*Math.PI*2,v=y/h*Math.PI*2;
+          const contour=Math.sin(3*v+.34*Math.sin(u)+.21*Math.sin(2*u-v));
+          const grain=Math.sin(11*v+.55*Math.sin(u+v));
+          const value=Math.round(235+9*contour+5*grain+3*Math.cos(2*u+v));
+          const i=(y*w+x)*4;data[i]=value;data[i+1]=Math.max(0,value-3);data[i+2]=Math.max(0,value-5);data[i+3]=255;
+        }
+        const texture=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps=true;texture.needsUpdate=true;texture.name='FO_VISUAL01_wood_surface_shared';
+        foVisual01WoodCache=texture;return texture;
+      }
+      // FO_VISUAL01_END wood surface.
 
+      // FO_AI_VISUAL04_BEGIN: render-only anatomy, same mesh and rig budgets.
+      function foVisual04Head(x,y,z,px,py,pz){
+        const g=(a,b,c,d)=>Math.exp(-Math.pow((a-b)/c,2)-Math.pow((y-d)/.23,2));
+        const front=Math.max(0,z);
+        const jaw=Math.exp(-Math.pow((y+.57)/.32,2));
+        const temple=Math.exp(-Math.pow((y-.40)/.32,2));
+        const bridge=g(x,0,.20,.37),tip=g(x,0,.24,.12);
+        const socket=g(Math.abs(x),.43,.22,.19);
+        const cheek=g(Math.abs(x),.55,.27,-.09);
+        const lip=g(x,0,.33,-.43),chin=g(x,0,.32,-.73);
+        const forehead=g(x,0,.68,.65);
+        const width=1+.040*jaw-.025*temple;
+        const relief=front*(.0028*bridge+.0034*tip-.0030*socket+.0025*cheek+.0022*lip+.0020*chin+.0022*forehead);
+        return [px*width,py,pz+relief];
+      }
+      function foVisual04Body(x,y,z,kind,h){
+        if(!(h>0))return [x,y,z];
+        const t=Math.max(-1,Math.min(1,y/h));
+        const w=(1-t*t)**2;
+        const a=Math.atan2(z,x),front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a));
+        const peak=(c,r)=>Math.exp(-Math.pow((t-c)/r,2));
+        const p={
+          chest:[.035*peak(.38,.58)-.025*peak(-.58,.42),.040*peak(.20,.62)*front+.025*peak(.35,.6)*back],
+          abdomen:[-.035*peak(.05,.70),.025*peak(-.20,.55)*front],
+          pelvis:[.025*peak(-.24,.62),.020*peak(-.24,.70)*back],
+          thigh:[.032*peak(.12,.70),.040*peak(.12,.65)*front+.026*back],
+          shin:[.026*peak(.35,.42),.065*peak(.32,.45)*back],
+          upperArm:[.035*peak(.30,.58),.045*peak(.23,.55)*front+.025*back],
+          forearm:[.025*peak(.30,.48),.035*peak(.30,.52)*front+.020*back]
+        }[kind]||[0,0];
+        return [x*(1+w*p[0]),y,z*(1+w*p[1])];
+      }
+      // FO_AI_VISUAL04_END
+      // FO_VISUAL04_TRANSITIONS_BEGIN
+      function foVisual04TransitionRows(kind,rows){
+        // Preserve row count and topology. Extend only the internal overlaps.
+        const profiles={
+          neck:[[0,-.056],[.070,-.056],[.069,-.034],[.060,-.010],[.053,.026],[.049,.062],[0,.062]],
+          abdomen:[[0,-.108],[.130,-.108],[.143,-.083],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]],
+          chest:[[0,-.184],[.145,-.184],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.169,.149],[.120,.174],[.085,.18],[0,.18]],
+          hip:[[0,-.082],[.046,-.078],[.071,-.049],[.080,-.012],[.080,.027],[.065,.061],[.034,.078],[0,.080]],
+          shoulder:[[0,-.082],[.040,-.079],[.062,-.052],[.075,-.012],[.078,.029],[.063,.060],[.034,.078],[0,.080]]
+        };
+        const p=profiles[kind];
+        return p&&p.length===rows.length?p:rows;
+      }
+      // FO_VISUAL04_TRANSITIONS_END
+      // FO_VISUAL04_EXTREMITIES_BEGIN
+      function foVisual04Extremity(kind,x,y,z){
+        const clamp=v=>Math.max(-1,Math.min(1,v));
+        if(kind==='palm'){
+          const t=clamp(z/.039),wrist=Math.max(0,-t),tip=Math.max(0,t);
+          const center=Math.max(0,1-(x/.0325)**2);
+          return [x*(1-.12*wrist-.035*tip),y-.004*tip+.0018*center*Math.max(0,y/.029)*(1-wrist),z];
+        }
+        if(kind==='ankle'){
+          const t=clamp(y/.0475),front=Math.max(0,clamp(z/.0725));
+          return [x*(1-.055*Math.max(0,-t)+.035*Math.max(0,t)),y,z*(1-.065*Math.max(0,t)*front)];
+        }
+        if(kind==='sole'){
+          const t=clamp(z/.1175),heel=Math.max(0,-t),tip=Math.max(0,t);
+          const arch=Math.exp(-Math.pow((t+.24)/.36,2));
+          return [x*(1-.10*heel-.07*arch+.025*tip),y,z];
+        }
+        if(kind==='toe'){
+          const front=Math.max(0,z),side=Math.min(1,Math.abs(x));
+          return [x*(1-.08*front),y<0?Math.max(-.76,y*.80):y*(1-.28*front-.045*side),z];
+        }
+        return [x,y,z];
+      }
+      function foVisual04Finger(j){
+        const lengths=[.93,1.04,1,.82],splay=[-.002,-.0005,.0005,.002];
+        return {x:(j-1.5)*.014+splay[j],length:lengths[j],
+          knuckleY:[.020,.023,.022,.018][j],curl:[-.49,-.43,-.47,-.56][j]};
+      }
+      // FO_VISUAL04_EXTREMITIES_END
       function getSoldierSharedAssets() {
         if (SOLDIER_SHARED) return SOLDIER_SHARED;
 
@@ -7493,18 +7704,23 @@
           if(team==='red'){
             if(!G.foMilisWorld){
               G.foMilisWorld={
-                wood:new THREE.MeshStandardMaterial({color:0x644633,roughness:.92}),
-                timber:new THREE.MeshStandardMaterial({color:0x38291f,roughness:.95}),
+                wood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
+                timber:new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94,map:foVisual01WoodSurface()}),
                 oldMetal:new THREE.MeshStandardMaterial({color:0x343a3d,roughness:.64,metalness:.44}),
                 olive:new THREE.MeshStandardMaterial({color:0x565d43,roughness:.84,metalness:.1})
               };
             }
             const Q=G.foMilisWorld;
+            // FO_MILIS23: mark the existing decorative textile for palette parity.
+            sling.userData=sling.userData||{};
+            sling.userData.foMilis15TrimFinish='textile';
             rail.visible=false;
             handguard.material=(isCompact?Q.oldMetal:Q.wood);
             const trim=(geo,mat,x,y,z,sx,sy,sz)=>{
               // Nested under the existing handguard: preserve original pivot child count.
               const p=createLimbMesh(geo,mat,false);
+              // FO_MILIS15: retain decorative material identity through legacy art passes.
+              p.userData.foMilis15TrimFinish=mat===Q.wood?'wood':mat===Q.timber?'woodEdge':mat===Q.olive?'paint':'dark';
               const parent=handguard;
               p.position.set((x-parent.position.x)/(parent.scale.x||1),
                 (y-parent.position.y)/(parent.scale.y||1),
@@ -7589,7 +7805,7 @@
                 const chin=Math.exp(-(x*x*14+(y+.74)**2*24))*front;
                 const muzzle=Math.exp(-(x*x*10+(y+.35)**2*18))*front;
                 const cranium=Math.max(0,y),lower=Math.max(0,-y);
-                p.setXYZ(i,x*(.094+.010*cranium-.010*lower+.006*jaw-.006*temple),y*.110,z*.095+nose*.021+cheek*.011+brow*.006-orbit*.012+chin*.011+muzzle*.005);
+                p.setXYZ(i,...foVisual04Head(x,y,z,x*(.094+.010*cranium-.010*lower+.006*jaw-.006*temple),y*.110,z*.095+nose*.021+cheek*.011+brow*.006-orbit*.012+chin*.011+muzzle*.005));
               }
               else{
                 const chin=Math.exp(-(x*x*12+(y+.62)**2*12))*front;
@@ -7750,9 +7966,9 @@
             [geos.shin,profile([[0,-.175],[.043,-.175],[.046,-.151],[.050,-.103],[.059,-.038],[.068,.032],[.069,.080],[.061,.125],[.049,.157],[.045,.175],[0,.175]],.94,1.03)],
             [geos.upperArm,profile([[0,-.12],[.043,-.12],[.049,-.097],[.055,-.066],[.062,-.021],[.068,.034],[.073,.077],[.066,.104],[.048,.12],[0,.12]],1,.96)],
             [geos.forearm,profile([[0,-.115],[.033,-.115],[.038,-.095],[.044,-.065],[.050,-.025],[.056,.025],[.058,.064],[.052,.095],[.041,.115],[0,.115]],1,.94)],
-            [geos.abdomen,profile([[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]],1,.73)],
-            [geos.chest,profile([[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]],1,.63)],
-            [geos.neck,profile([[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]])]
+            [geos.abdomen,profile(foVisual04TransitionRows('abdomen',[[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]]),1,.73)],
+            [geos.chest,profile(foVisual04TransitionRows('chest',[[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]]),1,.63)],
+            [geos.neck,profile(foVisual04TransitionRows('neck',[[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]]))]
           ]);
           const textileTexture=(coarse)=>{
             const size=128,bytes=new Uint8Array(size*size*4);
@@ -7791,6 +8007,12 @@
           for(const child of node.children||[])upgradeSurface(child);
         };
         upgradeSurface(model.root);
+        // Neck is an exposed skin surface, not a uniform thickness variant.
+        const fittedNeck=model.upperBody.children.find(n=>n.geometry===V101.anatomy.get(approved.neck));
+        if(fittedNeck&&oldSkull){
+          fittedNeck.material=F.skin[variantId];
+          if(fittedNeck.userData)fittedNeck.userData.foVisual04Neck=true;
+        }
         // V112: tileable low-contrast camouflage, mapped onto fabric only.
         if(!G.v112){
           const size=128,data=new Uint8Array(size*size*4);
@@ -7830,7 +8052,7 @@
         const bodyProfile={assault:[1,1],medic:[.95,.97],engineer:[1.02,1.01],sniper:[.93,.95],heavy:[1.10,1.08]}[classId]||[1,1];
         for(const pivot of [model.upperBody,model.leftHip,model.rightHip,model.leftKnee,model.rightKnee]){
           for(const n of pivot.children){
-            if(n.name==='v100_anatomy'){
+            if(n.name==='v100_anatomy'&&n!==fittedNeck){
               n.scale.x*=bodyProfile[0];n.scale.z*=bodyProfile[1];
             }
           }
@@ -8017,7 +8239,16 @@
             [approved.heavyPack,.30,.35,.16,.038],[approved.heavyShoulder,.145,.15,.19,.026],
             [approved.kneePad,.088,.095,.055,.017],[approved.bootAnkle,.104,.095,.145,.018],
             [approved.bootSole,.114,.045,.235,.017],[approved.handGlove,.065,.058,.078,.020]
-          ])if(base)shapes.set(base,rounded(w,h,d,r));
+          ])if(base){
+            const shape=rounded(w,h,d,r);
+            const kind=base===approved.bootAnkle?'ankle':base===approved.bootSole?'sole':null;
+            if(kind&&typeof shape.getAttribute==='function'){
+              const p=shape.getAttribute('position');
+              for(let i=0;i<p.count;i++)p.setXYZ(i,...foVisual04Extremity(kind,p.getX(i),p.getY(i),p.getZ(i)));
+              p.needsUpdate=true;shape.computeVertexNormals();shape.computeBoundingBox();shape.computeBoundingSphere();
+            }
+            shapes.set(base,shape);
+          }
           const glove=new THREE.MeshStandardMaterial({color:0x303438,roughness:.89,metalness:0});
           const palm=new THREE.MeshStandardMaterial({color:0x24282b,roughness:.96,metalness:0});
           const knuckle=new THREE.MeshStandardMaterial({color:0x41474a,roughness:.82,metalness:0});
@@ -8044,7 +8275,7 @@
             for(let i=0;i<p.count;i++){
               const x=p.getX(i),y=p.getY(i),z=p.getZ(i),t=Math.max(-1,Math.min(1,y/.07));
               const hips=1+.055*Math.exp(-((t+.30)**2)/.40)-.065*Math.max(0,t);
-              p.setXYZ(i,x*hips,y,z*(1+.065*Math.max(0,-t)-.045*Math.max(0,t)));
+              p.setXYZ(i,...foVisual04Body(x*hips,y,z*(1+.065*Math.max(0,-t)-.045*Math.max(0,t)),'pelvis',.07));
             }
             p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();G.v245Pelvis=g;
           }
@@ -8097,12 +8328,11 @@
           hand.name=left?'v107_support_hand':'v107_trigger_hand';hand.material=H.glove;
           const glove=detail(hand,'glove');
           for(let j=0;j<4;j++){
-            const x=(j-1.5)*.014;
-            const finger=[.91,1.04,1.00,.84][j];
-            ell(glove,H.knuckle,x,.021,.018,.008,.008,.012*finger);
-            ell(glove,H.palm,x,-.012,.033,.0078,.019*finger,.0105,-.46);
+            const f=foVisual04Finger(j);
+            ell(glove,H.knuckle,f.x,f.knuckleY,.018,.008,.0075,.012*f.length);
+            ell(glove,H.palm,f.x,-.012,.033,.0078,.019*f.length,.0105,f.curl);
           }
-          ell(glove,H.palm,left?.025:-.025,-.006,.010,.011,.023,.011,0,0,left?-.50:.50);
+          ell(glove,H.palm,left?.025:-.025,-.006,.010,.0105,.023,.012,0,0,left?-.57:.57);
           const rest={x:left?-.031:.028,y:left?-.018:-.034,z:left?(classId==='sniper'?.26:classId==='heavy'?.20:classId==='medic'||classId==='engineer'?.115:.17):.048};
           arms.push({left,hand,fore,elbow,shoulder,upperArm,band,rest,glove,restElbow:{x:elbow.position.x,y:elbow.position.y,z:elbow.position.z}});
         }
@@ -8200,7 +8430,7 @@
             }
           }
           for(const arm of arms){
-            arm.hand.geometry=mold('glove',arm.hand.geometry,(x,y,z)=>[x*(1-.085*Math.max(0,-z/.039)),y-.004*Math.max(0,z/.039),z]);
+            arm.hand.geometry=mold('glove',arm.hand.geometry,(x,y,z)=>foVisual04Extremity('palm',x,y,z));
             arm.hand.userData.v176Equipment='glove';
           }
           // V171/V173: align existing side webbing and shoulder straps with the carrier width.
@@ -8716,7 +8946,7 @@
             const bootToe=G.v120.boot.clone(),p=bootToe.getAttribute('position');
             for(let i=0;i<p.count;i++){
               const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-              p.setXYZ(i,x*(1-.13*Math.max(0,z)),y<0?Math.max(-.76,y*.80):y*(1-.24*Math.max(0,z)),z);
+              p.setXYZ(i,...foVisual04Extremity('toe',x,y,z));
             }
             p.needsUpdate=true;bootToe.computeVertexNormals();bootToe.computeBoundingBox();bootToe.computeBoundingSphere();
             G.v158=bootToe;
@@ -8740,7 +8970,7 @@
             const key=kind+':'+detail;let g=G.v154.get(key);
             if(g)return g;
             // V236–239: smoother transition collars and high-detail directional folds.
-            const rows=profiles[kind];
+            const rows=foVisual04TransitionRows(kind,profiles[kind]);
             const dense=detail?rows.flatMap((p,i)=>i===rows.length-1?[p]:[p,[(p[0]+rows[i+1][0])*.5,(p[1]+rows[i+1][1])*.5]]):rows;
             const points=dense.map(([r,y])=>new THREE.Vector2(r,y));
             g=new THREE.LatheGeometry(points,detail?24:10);
@@ -8889,7 +9119,7 @@
             const radial=Math.max(-.0075,Math.min(.0075,wrinkle+tailoredCut+.0010*rearSeam));
             if(r>.008){
               const ratio=(r+radial)/r;
-              pos.setXYZ(i,x*ratio,y,z*ratio);
+              pos.setXYZ(i,...foVisual04Body(x*ratio,y,z*ratio,kind,halfHeight));
             }
             // Stitches, panel breaks and stressed cuff wear baked into vertices:
             // no new decals, no high-frequency shader or per-frame updates.
@@ -9594,7 +9824,7 @@
           const a=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0));
           for(const {n,x,z} of secondary){
             n.rotation.x=x+Math.sin(phase)*a*.018;
-            n.rotation.z=z+Math.cos(phase*.5)*a*.014;
+            n.rotation.z=z+Math.cos(phase)*a*.014;
           }
         };
         // V144: reuse existing silhouette and animation hierarchy, with no added draw calls.
@@ -9628,6 +9858,51 @@
       // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
       // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
       let FO_MILIS02_ASSETS=null;
+      function foVisual03RoundedPoint(x,y,z,r=.14){
+        const core=.5-r,clamp=v=>Math.max(-core,Math.min(core,v));
+        const bx=clamp(x),by=clamp(y),bz=clamp(z);
+        const dx=x-bx,dy=y-by,dz=z-bz,len=Math.hypot(dx,dy,dz);
+        if(len<1e-8)return {x,y,z,nx:0,ny:0,nz:1};
+        const nx=dx/len,ny=dy/len,nz=dz/len;
+        return {x:bx+r*nx,y:by+r*ny,z:bz+r*nz,nx,ny,nz};
+      }
+      // FO_VISUAL04_FACE_FIT_BEGIN: sample the actual triangulated skull once.
+      function foVisual04FrontDepth(geometry){
+        const p=geometry?.getAttribute?.('position'),index=geometry?.index;
+        if(!p||!index)return null;
+        const tris=[];
+        for(let i=0;i<index.count;i+=3){
+          const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
+          const x=p.getX(a),y=p.getY(a),z=p.getZ(a);
+          const dx=p.getX(b)-x,dy=p.getY(b)-y,dz=p.getZ(b)-z;
+          const ex=p.getX(c)-x,ey=p.getY(c)-y,ez=p.getZ(c)-z;
+          const det=dx*ey-dy*ex;
+          if(Math.abs(det)<1e-12)continue;
+          tris.push({x,y,z,dx,dy,dz,ex,ey,ez,det,
+            minX:Math.min(x,x+dx,x+ex),maxX:Math.max(x,x+dx,x+ex),
+            minY:Math.min(y,y+dy,y+ey),maxY:Math.max(y,y+dy,y+ey)});
+        }
+        return (x,y)=>{
+          let front=-Infinity;
+          for(const t of tris){
+            if(x<t.minX-1e-8||x>t.maxX+1e-8||y<t.minY-1e-8||y>t.maxY+1e-8)continue;
+            const u=((x-t.x)*t.ey-(y-t.y)*t.ex)/t.det;
+            const v=(t.dx*(y-t.y)-t.dy*(x-t.x))/t.det;
+            if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)front=Math.max(front,t.z+u*t.dz+v*t.ez);
+          }
+          return Number.isFinite(front)?front:null;
+        };
+      }
+      function foVisual04FitMark(depth,x,y,z,cx,cy,cz){
+        let d=depth(x,y);
+        // Trim only unsupported edge vertices toward their feature's center.
+        for(let i=0;d===null&&i<8;i++){
+          x=(x+cx)*.5;y=(y+cy)*.5;d=depth(x,y);
+        }
+        if(d===null)return [x,y,z];
+        return [x,y,d+(z-cz)*.70-.0008];
+      }
+      // FO_VISUAL04_FACE_FIT_END
       function foMilis02Assets(){
         if(FO_MILIS02_ASSETS)return FO_MILIS02_ASSETS;
         // FO_MILIS03: shared fine fabric weave replaces lost textile surfaces.
@@ -9663,10 +9938,17 @@
           sphere=new THREE.SphereGeometry(1,10,8),
           beanie=new THREE.SphereGeometry(1,14,9,0,Math.PI*2,0,Math.PI*.56),
           ring=new THREE.CylinderGeometry(1,1,1,12);
+        const softPocket=new THREE.BoxGeometry(1,1,1,2,2,2);
+        const pp=softPocket.getAttribute('position'),pn=softPocket.getAttribute('normal');
+        for(let i=0;i<pp.count;i++){
+          const q=foVisual03RoundedPoint(pp.getX(i),pp.getY(i),pp.getZ(i));
+          pp.setXYZ(i,q.x,q.y,q.z);pn.setXYZ(i,q.nx,q.ny,q.nz);
+        }
+        pp.needsUpdate=pn.needsUpdate=true;softPocket.computeBoundingSphere();
         // Merge static accessory shapes once, not once per bot. One mesh per material
         // and group keeps the shared geometry/draw-call budget bounded.
         const piece=(geo,x,y,z,sx,sy,sz,rz=0)=>({geo,x,y,z,sx,sy,sz,rz});
-        function packed(parts){
+        function packed(parts,depth=null){
           const positions=[],normals=[],uvs=[],indices=[];
           let offset=0;
           const p=new THREE.Vector3(),n=new THREE.Vector3();
@@ -9682,7 +9964,7 @@
             for(let i=0;i<pos.count;i++){
               p.fromBufferAttribute(pos,i).applyMatrix4(m);
               n.fromBufferAttribute(nor,i).applyMatrix3(normalMatrix).normalize();
-              positions.push(p.x,p.y,p.z);
+              positions.push(...(depth?foVisual04FitMark(depth,p.x,p.y,p.z,a.x,a.y,a.z):[p.x,p.y,p.z]));
               normals.push(n.x,n.y,n.z);
               uvs.push(uv?uv.getX(i):0,uv?uv.getY(i):0);
             }
@@ -9696,6 +9978,7 @@
           g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
           g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
           g.setIndex(indices);
+          if(depth)g.computeVertexNormals();
           g.computeBoundingSphere();
           return g;
         }
@@ -9709,16 +9992,18 @@
         ];
         // Keep the approved torso vertex-based seam/contact shading on civilian cloth.
         for(const outfit of outfits){
-          const m=outfit.cloth.clone();
-          m.vertexColors=true;m.needsUpdate=true;
-          m.name='FO_MILIS03_FABRIC';outfit.clothContact=m;
+          for(const garment of ['cloth','pants']){
+            const m=outfit[garment].clone();
+            m.vertexColors=true;m.needsUpdate=true;
+            m.name='FO_MILIS03_FABRIC';outfit[garment+'Contact']=m;
+          }
         }
         // FO_MILIS04: let the approved sculpted torso be the actual shirt.
         // The previous two deep rectangular front panels read as body armour.
         // Keep only a thin shirt placket, cloth pockets and soft lower hem.
         const jacketBody=packed([
-          piece(box,-.106,.264,.141,.113,.094,.009),
-          piece(box,.106,.264,.141,.113,.094,.009),
+          piece(softPocket,-.106,.264,.141,.113,.094,.009),
+          piece(softPocket,.106,.264,.141,.113,.094,.009),
           piece(box,0,.112,.128,.318,.015,.012)
         ]);
         const jacketTrim=packed([
@@ -9746,22 +10031,107 @@
             piece(box,.108,.022,-.020,.023,.058,.030,.17)]),
           packed([piece(beanie,0,.091,-.026,.113,.042,.110)])
         ];
-        const eyes=packed([
-          piece(sphere,-.042,.010,.103,.010,.008,.006),
-          piece(sphere,.042,.010,.103,.010,.008,.006),
-          piece(box,-.044,.044,.102,.034,.006,.006,-.10),
-          piece(box,.044,.044,.102,.034,.006,.006,.10)
-        ]);
-        const beard=packed([
+        // FO_VISUAL02: facial marks use the existing single packed detail mesh.
+        // Different headwear/skin variants keep their sculpted skulls and LOD.
+        const beardParts=[
           piece(sphere,-.054,-.063,.080,.022,.018,.012),
           piece(sphere,.054,-.063,.080,.022,.018,.012),
           piece(sphere,0,-.083,.080,.052,.012,.018),
           piece(box,0,-.046,.111,.045,.005,.006)
-        ]);
-        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,
+        ];
+        const eyeParts=[
+          piece(sphere,-.042,.010,.103,.010,.0065,.006),
+          piece(sphere,.042,.010,.103,.010,.0065,.006),
+          piece(box,-.044,.041,.102,.033,.0045,.005,-.08),
+          piece(box,.044,.041,.102,.033,.0045,.005,.08)
+        ];
+        const eyes=[packed(eyeParts),packed([...eyeParts,
+          piece(box,0,-.046,.110,.035,.0035,.004)])];
+        const beard=packed(beardParts);
+        const faceFitCache=new Map();
+        const fitFace=(geometry,v)=>{
+          if(faceFitCache.has(geometry))return faceFitCache.get(geometry);
+          const depth=foVisual04FrontDepth(geometry);
+          if(!depth)return null;
+          const marks=v===1?[...eyeParts,piece(box,0,-.046,.110,.035,.0035,.004)]:eyeParts;
+          const result={eyes:packed(marks,depth),beard:v===1?null:packed(beardParts,depth)};
+          faceFitCache.set(geometry,result);
+          return result;
+        };
+        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,faceFitCache,fitFace,
           faceDark:plain(0x292521),stubble:plain(0x40352d),
-          sleevePatch:plain(0x8d4640),weaponWood:plain(0x62472d)};
+          sleevePatch:plain(0x8d4640),civilianFinishes:new Map(),
+          weaponWood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
+          weaponBody:new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
+          weaponDark:new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46})};
         return FO_MILIS02_ASSETS;
+      }
+      // FO_MILIS14: final decorative palette pass after inherited soldier art.
+      const foMilis14WorldFinishCache=new Map();
+      function foMilis14WorldFinish(id){
+        if(foMilis14WorldFinishCache.has(id))return foMilis14WorldFinishCache.get(id);
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return null;
+        const [dark,body,steel]=foMilis11MetalFinishes(id);
+        const wood=new THREE.MeshStandardMaterial({
+          color:p[3],roughness:.72,metalness:.01,map:foVisual01WoodSurface()
+        });
+        const woodEdge=new THREE.MeshStandardMaterial({
+          color:p[4],roughness:.84,metalness:.01,map:foMilis11WoodTexture()
+        });
+        const paint=new THREE.MeshStandardMaterial({
+          color:0x626a50,roughness:.78,metalness:.1
+        });
+        const textile=new THREE.MeshStandardMaterial({
+          color:0x827962,roughness:.97,map:foMilis20SurfaceTexture('cloth')
+        });
+        const finish={dark,body,steel,wood,woodEdge,paint,textile};
+        foMilis14WorldFinishCache.set(id,finish);
+        return finish;
+      }
+      function foVisual01GarmentMaterial(mesh,outfit,kind){
+        const colors=mesh.geometry?.getAttribute?.('color');
+        return colors&&mesh.material?.vertexColors===true?outfit[kind+'Contact']:outfit[kind];
+      }
+      function foVisual01RecolorGarments(root,model,outfit,kind,colors){
+        const similar=(a,b)=>Math.abs((a>>16&255)-(b>>16&255))<25&&
+          Math.abs((a>>8&255)-(b>>8&255))<25&&Math.abs((a&255)-(b&255))<25;
+        function visit(n){
+          // Do not traverse a weapon, head, or role-kit subtree as fabric.
+          if(n===model.weaponPivot||n===model.head||n.userData?.v149Pack)return;
+          if(n.isMesh&&n.material&&!Array.isArray(n.material)){
+            const source=n.material,hex=source.color?.getHex?.(),name=source.name||'',ud=n.userData||{};
+            const isCloth=ud.v247Tailored||ud.v164Textile?.startsWith('uniform-')||name==='V112 camouflage'||
+              (!ud.v249Finish&&hex!==undefined&&colors.some(c=>similar(hex,c)));
+            if(isCloth)n.material=foVisual01GarmentMaterial(n,outfit,kind);
+          }
+          for(const child of n.children||[])visit(child);
+        }
+        visit(root);
+      }
+      function foVisual01WorldFinish(node,classId,assets){
+        if(!node.isMesh)return null;
+        const part=node.userData?.v263Part;
+        const compact=classId==='medic'||classId==='engineer';
+        if(part==='body')return assets.weaponBody;
+        if(part==='stock')return compact?assets.weaponDark:assets.weaponWood;
+        if(part==='guard')return classId==='assault'||classId==='sniper'?assets.weaponWood:classId==='heavy'?assets.weaponBody:assets.weaponDark;
+        return null;
+      }
+      function foVisual03CivilianFinish(root,clothMap,cache){
+        root.traverse(n=>{
+          const m=n.material;
+          if(!n.isMesh||!m||Array.isArray(m)||m.name!=='V112 camouflage')return;
+          let finish=cache.get(m);
+          if(!finish){
+            finish=m.clone();
+            finish.map=clothMap;
+            finish.name='FO_VISUAL03_plain_inherited';
+            finish.needsUpdate=true;
+            cache.set(m,finish);
+          }
+          n.material=finish;
+        });
       }
       function foApplyMilis02Visual(model,classId,variant){
         const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
@@ -9791,28 +10161,17 @@
         }
         // Repaint only inherited garment fabric, not weapons, skin or class kits.
         const uniform=[0x563536,0x634547,0x3d292d],trousers=[0x3e2c2e];
-        const similar=(a,b)=>Math.abs((a>>16&255)-(b>>16&255))<25&&
-          Math.abs((a>>8&255)-(b>>8&255))<25&&Math.abs((a&255)-(b&255))<25;
-        const recolor=(root,colors,material)=>{
-          root.traverse(n=>{
-            if(!n.isMesh||!n.material||Array.isArray(n.material)||
-              n===model.weaponPivot||n.userData?.v149Pack)return;
-            const source=n.material,hex=source.color?.getHex?.(),name=source.name||'';
-            const isCloth=n.userData?.v247Tailored||name==='V112 camouflage'||
-              (hex!==undefined&&colors.some(c=>similar(hex,c)));
-            if(isCloth)n.material=n.userData?.v163Contact&&material===O.cloth?O.clothContact:material;
-          });
-        };
-        recolor(model.upperBody,uniform,O.cloth);
+        foVisual01RecolorGarments(model.upperBody,model,O,'cloth',uniform);
         for(const hip of [model.leftHip,model.rightHip])
-          recolor(hip,[...uniform,...trousers],O.pants);
+          foVisual01RecolorGarments(hip,model,O,'pants',[...uniform,...trousers]);
         // The maroon military pelvic shell was still showing as a thick belt.
         const waist=model.root.children.find(n=>n.userData?.v245Pelvis);
         if(waist)waist.material=O.pants;
         model.root.traverse(n=>{
           const joint=n.userData?.v154Joint;
-          if(joint)n.material=(joint==='hip'||joint==='knee')?O.pants:O.cloth;
+          if(joint)n.material=foVisual01GarmentMaterial(n,O,(joint==='hip'||joint==='knee')?'pants':'cloth');
         });
+        foVisual03CivilianFinish(model.root,O.cloth.map,A.civilianFinishes);
         const attach=(parent,name,geometry,material)=>{
           const m=new THREE.Mesh(geometry,material);
           m.name=name;m.castShadow=false;m.receiveShadow=false;
@@ -9822,8 +10181,10 @@
         const seams=attach(model.upperBody,'fo_milis02_seams',A.jacketTrim,O.trim);
         const details=attach(model.upperBody,'fo_milis02_details',A.jacketDetail,O.detail);
         const cap=attach(model.head,'fo_milis02_headwear',A.headwear[v],O.headwear);
-        const brows=attach(model.head,'fo_milis02_eyes',A.eyes,A.faceDark);
-        const whiskers=(v===1)?null:attach(model.head,'fo_milis02_stubble',A.beard,A.stubble);
+        const skull=model.head.children.find(n=>n.name==='v106_face');
+        const fit=skull&&A.fitFace?.(skull.geometry,v);
+        const brows=attach(model.head,'fo_milis02_eyes',fit?.eyes||A.eyes[v===1?1:0],A.faceDark);
+        const whiskers=(v===1)?null:attach(model.head,'fo_milis02_stubble',fit?.beard||A.beard,A.stubble);
         // Existing LOD manager may re-show helmet/armour groups. Keep them hidden;
         // disappear tiny facial and seam details before they become pixel noise.
         const originalLod=model.setVisualDetailDistance;
@@ -9832,7 +10193,8 @@
           for(const n of hidden)n.visible=false;
           if(Number.isFinite(d)){
             details.visible=d<24;seams.visible=d<44;
-            brows.visible=d<26;if(whiskers)whiskers.visible=d<26;
+            const closeFace=model.visualDetailLevel===0&&d<26;
+            brows.visible=closeFace;if(whiskers)whiskers.visible=closeFace;
           }
         };
         model.root.userData=model.root.userData||{};
@@ -9849,13 +10211,44 @@
             stock.scale.z*=.56;
             stock.position.z+=.032;
           }else if(['assault','sniper','heavy'].includes(classId)){
-            stock.material=A.weaponWood;
             if(classId==='assault')receiver.scale.y*=1.05;
           }
+        }
+        for(const n of gun){
+          if(n===model.muzzleFlash)continue;
+          const finish=foVisual01WorldFinish(n,classId,A);if(finish)n.material=finish;
         }
         model.root.userData.foMilisWeapon={
           assault:'akm',medic:'uzi',engineer:'uzi',sniper:'svd',heavy:'pkm'
         }[classId]||'akm';
+        // Apply after legacy colour overrides. Only tagged decorative meshes,
+        // never uniforms, transparent effects, transforms or animation state.
+        const finish=foMilis14WorldFinish(model.root.userData.foMilisWeapon);
+        if(finish&&model.weaponPivot){
+          const wooden=classId==='assault'||classId==='sniper'||classId==='heavy';
+          const roles={body:finish.body,steel:finish.steel,optic:finish.dark,
+            dark:finish.dark,stock:wooden?finish.wood:finish.dark,
+            guard:classId==='assault'||classId==='sniper'?finish.wood:classId==='heavy'?finish.body:finish.dark,magazine:finish.dark,painted:finish.paint};
+          for(const n of model.weaponPivot.children){
+            const role=n.userData?.v263Part;
+            if(n.isMesh&&n!==model.muzzleFlash&&!Array.isArray(n.material)&&
+              n.material&&!n.material.transparent&&Object.prototype.hasOwnProperty.call(roles,role)){
+              n.material=roles[role];
+              n.userData.foMilis14Finish=true;
+            }
+          }
+          // Only explicitly tagged nested art; leave all other descendant surfaces alone.
+          model.weaponPivot.traverse(n=>{
+            const role=n.userData?.foMilis15TrimFinish;
+            if(n.isMesh&&n.material&&!Array.isArray(n.material)&&!n.material.transparent&&
+              Object.prototype.hasOwnProperty.call(finish,role)){
+              n.material=finish[role];
+              n.userData.foMilis15Finish=true;
+            }
+          });
+          model.root.userData.foMilis14WorldPalette=model.root.userData.foMilisWeapon;
+          model.root.userData.foMilis15NestedFinish=true;
+        }
         return model;
       }
       // FO_MILIS02_END
@@ -14132,6 +14525,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(proto===Object.prototype||proto===null)for(const item of Object.values(value))visit(item);
         };
         visit(SOLDIER_SHARED);visit(SOLDIER_V11_DETAIL_GEOMETRIES);visit(V273_MUZZLE_ASSETS);
+        // FO_MILIS16: preserve session-wide art caches even between empty scenes.
+        visit(foMilis11MetalCache);visit(foMilis14WorldFinishCache);
+        visit(FO_MILIS02_ASSETS); // persistent militia outfit and weapon art caches
         foV344SoldierResources(liveScene,shared);
         for(const root of roots)foV344SoldierResources(root,retired);
         let released=0;
@@ -15143,7 +15539,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           // V196: begin the visual fall from the last actual pose, not an upright template.
           bot.visualDeathStart={pitch:bot.mesh.root?.rotation?.x,roll:bot.mesh.root?.rotation?.z,y:bot.mesh.root?.position?.y,
             leftHip:bot.mesh.leftHip?.rotation?.x,rightHip:bot.mesh.rightHip?.rotation?.x,
-            leftKnee:bot.mesh.leftKnee?.rotation?.x,rightKnee:bot.mesh.rightKnee?.rotation?.x,head:bot.mesh.head?.rotation?.z};
+            leftKnee:bot.mesh.leftKnee?.rotation?.x,rightKnee:bot.mesh.rightKnee?.rotation?.x,head:bot.mesh.head?.rotation?.z,
+            leftFoot:bot.mesh.leftKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x,
+            rightFoot:bot.mesh.rightKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x};
           bot.respawnTimer = 3.5;
           bot.deaths++;
           recordBotMetric(bot, 'deaths');
@@ -18166,6 +18564,37 @@ return {createExperimentalRig,createAdaptiveRigController};
           leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43+Math.max(0,-a)*reverseLift+Math.max(0,-b)*sideLift,
           rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43+Math.max(0,a)*reverseLift+Math.max(0,b)*sideLift};
       }
+      // FO_AI_VISUAL05_BEGIN — presentation curves; no gameplay state writes.
+      function foVisual05Gait(phase,speed,forward,side,crouch,role){
+        const g=botVisualGaitV291(phase,speed,forward,side,crouch,role);
+        const clamp=v=>Math.max(0,Math.min(1,v));
+        const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+        const move=smooth(speed/1.1),run=smooth((speed-1.6)/3.5),c=clamp(crouch);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const weight=role==='heavy'?.86:role==='sniper'?.94:1;
+        const oldRun=clamp((speed-2.1)/3);
+        const oldAmp=(.20+.38*oldRun)*Math.min(1,speed/.9);
+        const amplitude=(.12+.46*run)*move;
+        const ratio=oldAmp>1e-5?amplitude/oldAmp:0;
+        g.leftHip*=ratio;g.rightHip*=ratio;g.leftSide*=ratio;g.rightSide*=ratio;
+        // Rounded swing, toe clearance at mid-swing, gradual touchdown.
+        const swingL=smooth(Math.max(0,-a)),swingR=smooth(Math.max(0,a));
+        const lateralL=smooth(Math.max(0,-b)),lateralR=smooth(Math.max(0,b));
+        const lift=(.31+.39*run)*move*weight*(1-.32*c);
+        const sideLift=(.20+.10*run)*move*weight*(1-.30*c);
+        const backLift=.045*move*Math.max(0,-forward);
+        g.leftKnee=c*.43+swingL*(lift*Math.abs(forward)+backLift)+lateralL*sideLift*Math.abs(side);
+        g.rightKnee=c*.43+swingR*(lift*Math.abs(forward)+backLift)+lateralR*sideLift*Math.abs(side);
+        return g;
+      }
+      function foVisual05ContactWeight(weight,speed){
+        const x=Math.max(0,Math.min(1,Number.isFinite(weight)?weight:0));
+        const move=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/1.2));
+        const t=Math.max(0,Math.min(1,(x-.18)/.64));
+        const support=t*t*(3-2*t);
+        return (1-move)*Math.min(.68,x*.62)+move*.68*support;
+      }
+      // FO_AI_VISUAL05_END
       // V292: bounded local pose correction, zero at established stance endpoints.
       function botVisualCrouchV292(crouch,speed,role){
        const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
@@ -18639,6 +19068,50 @@ return {createExperimentalRig,createAdaptiveRigController};
           leftKnee:kneeLeft,rightKnee:kneeRight,
           leftFoot:-.12*ease,rightFoot:.13*ease};
       }
+      // FO_AI_VISUAL05_FINAL_BEGIN — visual pose refinement only
+      function foVisual05Stance(role,phase,speed,crouch,turnRate,quiet){
+        const s=botVisualStance(role,phase,speed,crouch,turnRate,quiet);
+        const clamp=x=>Math.max(0,Math.min(1,x));
+        const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+        const c=clamp(crouch||0),move=smooth(speed/.85),turn=Math.max(-1,Math.min(1,turnRate/4));
+        const planted=(1-move)*(1-.65*c);
+        const weight=role==='heavy'?.82:role==='sniper'?.92:1;
+        const step=smooth(Math.abs(turn))*planted*.20*weight;
+        s.turnLeft=step*(turn<0?1:.25);
+        s.turnRight=step*(turn>0?1:.25);
+        s.stanceWidth*=1+.14*c;
+        s.breath*=1-.60*c;
+        return s;
+      }
+      function foVisual05Crouch(crouch,speed,role){
+        const p=botVisualCrouchV292(crouch,speed,role);
+        const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
+        // Flex the hips in opposition to knee flex; preserve full crouch height.
+        const blend=c*c*(3-2*c);
+        const weight=role==='heavy'?.88:role==='sniper'?.94:1;
+        return {flex:p.flex,spread:p.spread+.012*blend*weight,hip:-.085*blend*weight};
+      }
+      function foVisual05Carry(previous,target,dt,quiet){
+        if(!quiet)return 0; // never delay combat-ready pose
+        const a=Math.max(0,Math.min(1,Number.isFinite(previous)?previous:0));
+        const b=Math.max(0,Math.min(1,Number.isFinite(target)?target:0));
+        return a+(b-a)*(1-Math.exp(-Math.max(0,Math.min(.12,dt||0))*(b<a?15:7)));
+      }
+      function foVisual05Fall(progress,side,role,crouch){
+        const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+        const f=botVisualFall(t,side,role,crouch);
+        // Preserve start/end world displacement; flex and settle with separate envelopes.
+        const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        const settle=smooth((t-.15)/.85);
+        const peak=smooth(t/.36)*(1-smooth((t-.46)/.54));
+        const old=Math.sin(t*Math.PI);
+        const scale=old>1e-8?peak/old:0;
+        f.leftKnee*=scale;f.rightKnee*=scale;f.leftHip*=scale;f.rightHip*=scale;f.knee*=scale;
+        f.head=.25*peak;
+        f.leftFoot=-.12*settle;f.rightFoot=.13*settle;
+        return f;
+      }
+      // FO_AI_VISUAL05_FINAL_END
       function updateBots(dt) {
         if (!matchState.started || matchState.ended) return;
 
@@ -18664,8 +19137,8 @@ return {createExperimentalRig,createAdaptiveRigController};
             observeBotCoverLifecycle(bot,nowSec);
             bot.deathAnimTimer -= dt;
             const fallProg = Math.min(1, 1 - bot.deathAnimTimer / 0.65);
-            const fall=botVisualFall(fallProg,bot.deathFallDir,bot.classId,bot.crouchAmt);
-            const start=bot.visualDeathStart,remain=(1-fallProg)**2;
+            const fall=foVisual05Fall(fallProg,bot.deathFallDir,bot.classId,bot.crouchAmt);
+            const start=bot.visualDeathStart,t=Math.max(0,Math.min(1,fallProg)),remain=1-t*t*(3-2*t);
             bot.mesh.root.rotation.x=fall.pitch+(start?.pitch||0)*remain;
             bot.mesh.root.rotation.z=fall.roll+(start?.roll||0)*remain;
             bot.mesh.root.position.y=bot.pos.y-fall.drop+((start?.y??bot.pos.y)-bot.pos.y)*remain;
@@ -18674,7 +19147,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             bot.mesh.leftKnee.rotation.x=fall.leftKnee+(start?.leftKnee||0)*remain;
             bot.mesh.rightKnee.rotation.x=fall.rightKnee+(start?.rightKnee||0)*remain;
             bot.mesh.head.rotation.z=fall.head*bot.deathFallDir+(start?.head||0)*remain;
-            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(fall.leftFoot,fall.rightFoot);
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(fall.leftFoot+(start?.leftFoot||0)*remain,fall.rightFoot+(start?.rightFoot||0)*remain);
             bot.mesh.updateVisualJointFit?.();
             if (bot.deathAnimTimer <= 0) {
               bot.dying = false;
@@ -19847,7 +20320,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           const visualTurnRate=normalizeAngle(bot.legYaw-lastVisualYaw)/Math.max(.001,dt);
           bot.lastVisualLegYaw=bot.legYaw;
           const quietCarry=!bestEnemy&&!foPriorityCombat&&!bot.botReload&&!(bot.muzzleTimer>0)&&bot.state!=='ENGAGE';
-          const visualStance=botVisualStance(bot.classId,nowSec*2.7+bot.animPhase,actualSpeed,bot.crouchAmt,visualTurnRate,quietCarry);
+          const visualStance=foVisual05Stance(bot.classId,nowSec*2.7+bot.animPhase,actualSpeed,bot.crouchAmt,visualTurnRate,quietCarry);
           const visualMotion=botVisualTransition(bot.visualTransition,actualSpeed,dt,bot.coverPhase,bot.crouchAmt,bot.classId);
           bot.visualTransition=visualMotion;
           // Advance contact phase from measured travel before applying IK and
@@ -19865,7 +20338,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           bot.visualFootPlants=plant;
           // V152: lower carry gradually, raise quickly on contact; gameplay aim remains unchanged.
           const carryTarget=quietCarry?visualStance.carry:0;
-          bot.visualCarry=quietCarry?(bot.visualCarry||0)+(carryTarget-(bot.visualCarry||0))*(1-Math.exp(-dt*9)):0;
+          bot.visualCarry=foVisual05Carry(bot.visualCarry,carryTarget,dt,quietCarry);
           const oldBob=Number.isFinite(bot.visualBob)?bot.visualBob:0;
           bot.mesh.upperBody.rotation.y = Math.max(-1.15, Math.min(1.15, relUpperYaw));
           bot.mesh.upperBody.rotation.x = bot.crouchAmt * 0.22 + bot.hitFlinchPitch + plant.lean;
@@ -19890,18 +20363,18 @@ return {createExperimentalRig,createAdaptiveRigController};
           } else {
             bot.stepDistance = 0;
           }
-          const crouchPose=botVisualCrouchV292(bot.crouchAmt,actualSpeed,bot.classId);
+          const crouchPose=foVisual05Crouch(bot.crouchAmt,actualSpeed,bot.classId);
           if (actualSpeed > 0.4) {
             bot.mesh.upperBody.position.y = 0.93;
             bot.animPhase += dt * actualSpeed * 2.35;
             const resolved=botLocomotionPose((bot.pos.x-beforeMoveX)/Math.max(.001,dt),(bot.pos.z-beforeMoveZ)/Math.max(.001,dt),bot.legYaw,actualSpeed);
             const pose=botVisualDirection(bot.visualDirection,resolved.forward,resolved.side,dt);
             bot.visualDirection=pose;
-            const gait=botVisualGaitV291(bot.visualGaitPhase,visualMotion.speed,pose.forward,pose.side,bot.crouchAmt,bot.classId);
+            const gait=foVisual05Gait(bot.visualGaitPhase,visualMotion.speed,pose.forward,pose.side,bot.crouchAmt,bot.classId);
             const grade=(bot.pos.y-beforeMoveY)/Math.max(.04,actualSpeed*dt);
             const ground=botVisualGroundMotion(bot.visualGaitPhase,actualSpeed,pose.forward,pose.side,bot.crouchAmt,grade,bot.classId);
             // Lower-body and ankle details move; the combat torso/aim direction remains unchanged.
-            gait.leftHip+=ground.leftHip+visualMotion.hipBias-crouchPose.flex*.5;gait.rightHip+=ground.rightHip+visualMotion.hipBias-crouchPose.flex*.5;
+            gait.leftHip+=ground.leftHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;gait.rightHip+=ground.rightHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;
             gait.leftKnee+=ground.leftKnee+visualMotion.kneeBias+crouchPose.flex;gait.rightKnee+=ground.rightKnee+visualMotion.kneeBias+crouchPose.flex;
             gait.leftSide+=ground.weightShift-crouchPose.spread;gait.rightSide+=ground.weightShift+crouchPose.spread;
             // V151: damp ankle orientation across movement/stop boundaries.
@@ -19925,8 +20398,8 @@ return {createExperimentalRig,createAdaptiveRigController};
             bot.mesh.leftHip.rotation.z+=(-visualStance.stanceWidth-crouchPose.spread-bot.mesh.leftHip.rotation.z)*stanceBlend;
             bot.mesh.rightHip.rotation.z+=(visualStance.stanceWidth+crouchPose.spread-bot.mesh.rightHip.rotation.z)*stanceBlend;
             const breath=visualStance.breath;
-            bot.mesh.leftHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5-bot.mesh.leftHip.rotation.x)*(1-Math.exp(-10*dt));
-            bot.mesh.rightHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5-bot.mesh.rightHip.rotation.x)*(1-Math.exp(-10*dt));
+            bot.mesh.leftHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.leftHip.rotation.x)*(1-Math.exp(-10*dt));
+            bot.mesh.rightHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.rightHip.rotation.x)*(1-Math.exp(-10*dt));
             const kneeBlend=1-Math.exp(-dt*13);
             bot.mesh.leftKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnLeft+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.leftKnee.rotation.x)*kneeBlend;
             bot.mesh.rightKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnRight+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.rightKnee.rotation.x)*kneeBlend;
@@ -19950,7 +20423,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             }
             const g=bot.visualGroundSample;
             const contact=(hip,knee,delta,weight)=>{
-              const w=Math.max(.08,Math.min(.68,weight*.62));
+              const w=foVisual05ContactWeight(weight,actualSpeed);
               const p=botVisualLegContact(hip.rotation.x,knee.rotation.x,rootOffset,delta,w);
               hip.rotation.x=p.hip;knee.rotation.x=p.knee;return p.foot;
             };
