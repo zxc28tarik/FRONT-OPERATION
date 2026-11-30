@@ -1,0 +1,26 @@
+{
+  "8ab8c6fc39ca7b84c0364dfed733ad7d1d977c54": {
+    "status": "equivalent",
+    "reason": "V75 test and workflow blob match; general test invocation present."
+  },
+  "64b891018ee3463c45f4f395f9e70a5b53b044d8": {
+    "status": "equivalent",
+    "reason": "V246 three patches matched later main commits."
+  },
+  "76594e1c9496103fb096ccf1772dfa8c67e8d8da": {
+    "status": "equivalent",
+    "reason": "V247 three matching patches, fourth included in later expanded guard."
+  },
+  "dc7031a89be07f29daa0d23860551c4c183d11b6": {
+    "status": "archived-not-integrated",
+    "reason": "C5 prototype archived; runtime equivalence not proven."
+  },
+  "6c96e7edfa42be0196061767280ba00e3485a58b": {
+    "status": "partially-reconciled",
+    "reason": "Cosmetic and QA work integrated; two balance commits held separate; not full branch merge."
+  },
+  "f7dd6ddb691db740ba72a80dcb3b338f2297657e": {
+    "status": "superseded-export",
+    "reason": "VISUAL05 content integrated; old fixed-version exporter replaced by main export."
+  }
+}

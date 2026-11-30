@@ -1,7 +1,13 @@
 name: REDESIGN final browser matrix
 on:
   push:
-    branches: ['fix/fo-redesign08-final', 'integration/fo-recovery-20261130']
+    branches: ['main', 'fix/fo-redesign08-final', 'integration/fo-recovery-20261130']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'scripts/browser-redesign-final.mjs'
+      - '.github/workflows/redesign-final-browser.yml'
   workflow_dispatch:
 jobs:
   matrix:

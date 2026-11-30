@@ -33,3 +33,9 @@
 - C5 izole prototip: VISUAL05 güncel geçiş katmanı ile aynı görsel kapsamda, ancak tam davranış eşdeğerliği kanıtlanmadı. Eski taslağı üstüne eklemek yerine orijinal rapor ve prototip test metni docs/archive/ altında byte-for-byte saklandı. Çalıştırılan test paketine dahil edilmedi. İnsan hareket kabulü ayrı.
 - Eski VISUAL05 export dalı sabit eski HTML hash'ine bağlı. Güncel main export akışı otomatik push tetikleyicisi, commit kimliği ve SHA256 ile genişletildi; eski artifact'ler değiştirilmedi.
 - Eski iki denge değişikliği uygulanmadı; ayrı ürün kararı. Sekiz tarihsel testin gerçek modern davranış kabulü ayrıca ele alınmalı. Kaynak dallar silinmedi. Bu commit üretim index.html veya bot/oyun mekaniklerini değiştirmez.
+
+## RECOVERY05–06 — Kapanış ve tekrarını önleme
+- Ana dal 7836119f684e2667bd0c6ad4cf36c7c6072ef59a genel CI 46447416366 ve HTML export 46447416406 PASS; HTML artifact 15392292148. Üretim HTML değişmedi.
+- RECOVERY06: üç güncel tarayıcı/model kabul workflow'u main push kapsamına genişletildi; faction ve REDESIGN için main hedefli PR kod değişiklikleri de tetiklenir. Mevcut testler, assertion ve eşikler değişmedi.
+- Yeni salt okunur dal envanteri, tüm remote branch head'lerini main ile ahead/behind olarak sınıflandırır. Önceki inceleme kararları yalnız birebir commit kimliğiyle eşleşirse geçerli; yeni veya değişen head yeniden incelenir. Başarılı envanter testi, bütün dalların kabul edildiği anlamına gelmez.
+- Sekiz tarihsel kabul testi hâlâ eski kaynak eşitliğinde durmaktadır; güncel işlevsel kabul kapsamı ayrı tutulur, hiçbir eski test PASS olarak yeniden etiketlenmedi. İki eski denge değişikliği ve C5 görsel eşdeğerliği açık. Üretim index.html değişmedi. Yeni CI sonuçları beklenir.

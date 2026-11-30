@@ -2,6 +2,7 @@ name: FO FACTION01 team choice and Molotov real Chromium acceptance
 on:
   push:
     branches:
+      - main
       - art/fo-faction01-team-weapons-molotov
       - art/fo-milis03-weapon-identity
       - art/fo-milis04-viewmodel-polish
@@ -16,6 +17,13 @@ on:
       - art/fo-ai-visual04
       - art/fo-ai-visual05
       - integration/fo-recovery-20261130
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'scripts/browser-faction01.mjs'
+      - 'scripts/check-soldier-real-geometry.mjs'
+      - '.github/workflows/faction01-browser.yml'
   workflow_dispatch:
 permissions:
   contents: read
