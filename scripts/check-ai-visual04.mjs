@@ -12,7 +12,8 @@ for(let i=0;i<=32;i++)for(let j=0;j<=48;j++){
  assert(Math.abs(p[0]+q[0])<1e-12&&Math.abs(p[2]-q[2])<1e-12);
  assert.equal(p[1],y*.11);
  assert(Math.abs(p[2]-z*.095)<=.010);
- if(z<=0)assert.equal(p[2],z*.095);
+ // Geometry coordinates treat signed zero as the same point; retain exact numerical equality.
+ if(z<=0)assert(p[2]===z*.095);
  headChecks++;
 }
 for(const kind of ['chest','abdomen','pelvis','thigh','shin','upperArm','forearm'])for(let i=-10;i<=10;i++)for(let j=0;j<24;j++){
