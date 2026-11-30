@@ -5787,12 +5787,37 @@
         ];
         foMilis11MetalCache.set(id,mats);return mats;
       }
+      // FO_MILIS20: subtle stylized textile and matte surface patterns.
+      const foMilis20TextureCache=new Map();
+      function foMilis20SurfaceTexture(kind){
+        if(foMilis20TextureCache.has(kind))return foMilis20TextureCache.get(kind);
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const h=(Math.imul(x+23,73856093)^Math.imul(y+51,19349663))>>>0;
+          const pattern=kind==='cloth'
+            ? ((x+y)%4===0?-19:0)+(x%4===0||y%4===0?-9:0)
+            : (h%17)-8;
+          const v=Math.max(190,Math.min(255,244+pattern+(h%7)-3));
+          const k=(y*n+x)*4;
+          data[k]=v;data[k+1]=v;data[k+2]=v;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS20_'+kind;
+        foMilis20TextureCache.set(kind,tex);return tex;
+      }
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
         const [D,M,S]=foMilis11MetalFinishes(id);
-        const B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
+        const B=WEAPON_MATS.brass,O=WEAPON_MATS.olivePaint;
+        const G=new THREE.MeshStandardMaterial({
+          color:0x353638,roughness:.91,metalness:.01,map:foMilis20SurfaceTexture('matte')
+        });
         const palette=FO_MILIS11_PALETTES[id];
         // FO_MILIS12: unify decorative finishes without changing geometry or sight behavior.
         const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
@@ -5815,6 +5840,9 @@
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
+        const textile=foMilis20SurfaceTexture('cloth');
+        for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
+        milisGlove.map=foMilis20SurfaceTexture('matte');
         if(palette){
           wood.color.setHex(palette[3]);wood.roughness=.78;
           woodEdge.color.setHex(palette[4]);woodEdge.roughness=.88;
@@ -6299,6 +6327,7 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
+        root.userData.foMilis20SurfaceArt=true;
         if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
       }
