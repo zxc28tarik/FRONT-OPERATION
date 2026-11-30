@@ -5791,6 +5791,7 @@
         const [D,M,S]=foMilis11MetalFinishes(id);
         const B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
         const palette=FO_MILIS11_PALETTES[id];
+        // FO_MILIS12: unify decorative finishes without changing geometry or sight behavior.
         const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
               woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
               wear=new THREE.MeshStandardMaterial({color:0x65706b,roughness:.67,metalness:.56}),
@@ -5818,7 +5819,9 @@
           steel.color.setHex(palette[1]);steel.roughness=.57;steel.metalness=.52;
           edge.color.setHex(palette[2]);edge.roughness=.46;edge.metalness=.61;
           patina.color.setHex(palette[0]);patina.roughness=.78;patina.metalness=.37;
-          wear.color.setHex(palette[2]);wear.roughness=.63;wear.metalness=.40;
+          wear.color.copy(edge.color).lerp(patina.color,.33);wear.roughness=.63;wear.metalness=.40;
+          woodEdge.color.lerp(wood.color,.18);
+          khaki.color.setHex(0x827962);
         }
         const shell=(x,y,z,w,h,d,mat=steel)=>{
           const bevel=Math.min(.006,w*.10,h*.12,d*.045);
@@ -6054,10 +6057,10 @@
           // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
           // Transparent front lens allows the target scene to remain visible in ADS.
           const scopeShell=new THREE.MeshStandardMaterial({
-            color:0x2f3738,roughness:.62,metalness:.39,side:THREE.DoubleSide
+            color:palette[0],roughness:.68,metalness:.39,roughnessMap:metalGrain,side:THREE.DoubleSide
           });
           const scopeGlass=new THREE.MeshBasicMaterial({
-            color:0x275855,transparent:true,opacity:.39,
+            color:0x356061,transparent:true,opacity:.39,
             depthWrite:false,side:THREE.DoubleSide
           });
           const scopeTube=part(new THREE.CylinderGeometry(.024,.024,.263,16,1,true),
@@ -6281,7 +6284,7 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
-        if(palette)root.userData.foMilis11SurfacePalette=id;
+        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;}
         return true;
       }
       // FO_MILIS03_END viewmodel
