@@ -9769,6 +9769,20 @@
           sleevePatch:plain(0x8d4640),weaponWood:plain(0x62472d)};
         return FO_MILIS02_ASSETS;
       }
+      // FO_MILIS14: final decorative palette pass after inherited soldier art.
+      const foMilis14WorldFinishCache=new Map();
+      function foMilis14WorldFinish(id){
+        if(foMilis14WorldFinishCache.has(id))return foMilis14WorldFinishCache.get(id);
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return null;
+        const [dark,body,steel]=foMilis11MetalFinishes(id);
+        const wood=new THREE.MeshStandardMaterial({
+          color:p[3],roughness:.83,metalness:.01,map:foMilis11WoodTexture()
+        });
+        const finish={dark,body,steel,wood};
+        foMilis14WorldFinishCache.set(id,finish);
+        return finish;
+      }
       function foApplyMilis02Visual(model,classId,variant){
         const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
         const A=foMilis02Assets(),O=A.outfits[style],hidden=[];
@@ -9862,6 +9876,24 @@
         model.root.userData.foMilisWeapon={
           assault:'akm',medic:'uzi',engineer:'uzi',sniper:'svd',heavy:'pkm'
         }[classId]||'akm';
+        // Apply after legacy colour overrides. Only tagged decorative meshes,
+        // never uniforms, transparent effects, transforms or animation state.
+        const finish=foMilis14WorldFinish(model.root.userData.foMilisWeapon);
+        if(finish&&model.weaponPivot){
+          const wooden=classId==='assault'||classId==='sniper'||classId==='heavy';
+          const roles={body:finish.body,steel:finish.steel,optic:finish.dark,
+            dark:finish.dark,stock:wooden?finish.wood:finish.dark,
+            guard:wooden?finish.wood:finish.dark,magazine:finish.dark};
+          for(const n of model.weaponPivot.children){
+            const role=n.userData?.v263Part;
+            if(n.isMesh&&n!==model.muzzleFlash&&!Array.isArray(n.material)&&
+              n.material&&!n.material.transparent&&Object.prototype.hasOwnProperty.call(roles,role)){
+              n.material=roles[role];
+              n.userData.foMilis14Finish=true;
+            }
+          }
+          model.root.userData.foMilis14WorldPalette=model.root.userData.foMilisWeapon;
+        }
         return model;
       }
       // FO_MILIS02_END
