@@ -51,3 +51,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - İlk geometri 46456978397 ve genel CI 46456978027 PASS; faction 46456978040 FAIL: Uzi için eski tam üçgen sayısı kontrolü. Aday kabul edilmedi.
 - Yeni kumaşta aynı 48 üçgen bütçesi 8 çevresel segment ve 2 yükseklik bandına yeniden dağıtıldı; yüzey kıvrımları ayrıca 64x64 deterministik kumaş dokusu ile desteklenir. Eldiven için ilave üçgen üreten değişiklik geri alındı; önceki geometri korunur. Önceki Chromium testinin hiçbir assertion'ı değiştirilmedi. Yeni geometri testi birebir üçgen eşitliği de ister.
 - Bu ikinci adayın görsel kalitesi ve tarayıcı sonucu henüz doğrulanmadı. Üçüncü şahıs geliştirmesi ve hareket karşılaştırması açık; paket tamamlanmadı. Main aynı.
+
+## MG02 — Üçüncü şahıs sivil kumaş katmanı
+- İkinci adayın geometri 46458248702, genel CI 46458249110 ve gerçek Chromium 46458248997 testleri PASS. Görseller artifact 15397780899; insan görsel kabulü henüz yok.
+- Üçüncü şahıs mevcut V247 etiketli üst kol ve önkol sivil kumaşlarına paylaşımlı, kıvrım desenli malzeme varyantı. Mevcut kostüm renkleri, vertex renkleri, geometri/LOD, gölge, transformlar ve animasyonlar aynen korunur. Yalnız malzeme; iki kıyafet için en fazla dört yeni paylaşımlı materyal, yeni mesh yok.
+- İzole gerçek WebGL testine yalnız yeni kapsam doğrulaması eklendi; dört kol yüzeyi ve malzeme etiketi beklenir. Eski testler değişmedi. Yeni aday doğrulanmadı; üçüncü şahıs yakın çekim/motion ve kapsamlı görsel kabul açık. Paket A tamamlanmadı. Main oyun kodu aynı.

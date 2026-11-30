@@ -80,6 +80,15 @@ try{
         const jacket=body.find(n=>n.name==='fo_milis02_jacket');
         if(jacket.material.color.getHex()!==(o?0x746b54:0x454c4a))
           throw Error('Wrong jacket material');
+        const sleeves=[];
+        model.upperBody.traverse(n=>{if(n.userData?.foMG02CivilianSleeve)sleeves.push(n);});
+        if(sleeves.length<4)throw Error('Missing civilian sleeve finish');
+        for(const n of sleeves){
+          if(!['upperArm','forearm'].includes(n.userData.v247TextileKind)||
+             n.material?.name!=='FO_MG02_CIVILIAN_SLEEVE'||
+             n.material?.map?.name!=='FO_MG02_cloth_sleeve')
+            throw Error('Wrong civilian sleeve material scope');
+        }
         if(model.upperBody.children.some(n=>n.isMesh&&n.visible&&
            n.material?.color?.getHex?.()===0xdc2626))
           throw Error('Bright military red IFF still exposed on militia');

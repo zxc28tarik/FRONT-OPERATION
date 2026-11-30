@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - art/fo-milis02-outfit-refinement
+      - art/fo-mg01-02-character-fabric
   pull_request:
     paths:
       - 'index.html'
