@@ -45,6 +45,17 @@ for(const kind of ['upperArm','forearm']){
  const color=g.getAttribute('color');
  assert(color.array.every(v=>Number.isFinite(v)&&v>=.649&&v<=1.081),'bounded cloth pigment');
  assert(color.array.some(v=>v<.85),'broad garment tonal contrast');
+ let interior=0,shrink=0,ratioSum=0;
+ for(let i=0;i<p.count;i++){
+   if(Math.abs(p.getY(i))>.06)continue;
+   const oldRadius=Math.hypot(original[3*i],original[3*i+2]);
+   if(oldRadius<1e-6)continue;
+   const ratio=Math.hypot(p.getX(i),p.getZ(i))/oldRadius;
+   assert(ratio>.70&&ratio<1.001,'bounded inward civilian cloth profile');
+   interior++;ratioSum+=ratio;if(ratio<.97)shrink++;
+ }
+ assert(interior>0&&shrink/interior>.90,'majority of central fabric visibly slimmer');
+ assert(ratioSum/interior<(kind==='upperArm'?.90:.94),'meaningful silhouette change');
  for(let i=0;i<p.count;i++){
    assert.equal(p.getY(i),original[3*i+1]);
    if(Math.abs(Math.abs(p.getY(i))-.12)<1e-6){

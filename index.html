@@ -5952,22 +5952,20 @@
           const t=Math.max(0,Math.min(1,(y-min)/(max-min)));
           const a=Math.atan2(z,x),r=Math.hypot(x,z);
           const w=Math.sin(Math.PI*t)**2;
-          // Broad stylized fabric drape with softened panels and seam valleys.
-          // Boundary rings remain fixed; index topology and local axes stay intact.
-          const fold=.50*Math.sin(4*Math.PI*t+.7*Math.sin(a))+
-            .30*Math.cos(3*a+3*t)+.20*Math.sin(7*Math.PI*t-2*a);
-          const seam=Math.pow(Math.max(0,Math.cos(a-1.2)),20);
-          const volume=(kind==='upperArm'?.17:.135)*w;
-          const delta=r*volume*(.55+.82*fold-.32*seam);
-          const ratio=r>1e-8?1+delta/r:1;
+          // Civilian fabric: a relaxed, slimmer silhouette rather than padded segments.
+          // Keep the end rings fixed and blend the profile with zero end slope.
+          const upper=kind==='upperArm';
+          const lengthwise=Math.cos(3*a+.7*Math.sin(Math.PI*t)+.5*t);
+          const diagonal=Math.sin(2*a-2*Math.PI*t);
+          const seam=Math.pow(Math.max(0,Math.cos(a-1.2)),16);
+          const taper=upper?(.15+.035*t):(.10+.025*t);
+          const drape=.035*lengthwise+.023*diagonal-.018*seam;
+          const ratio=1+w*(-taper+drape);
           q.setXYZ(i,x*ratio,y,z*ratio);
-          // Broad cloth panels and woven seam contrast read at character scale.
-          // Surface-only pigment, not a new accessory or change to local pose.
+          // Continuous soft textile shading; avoid dark rings that divide a sleeve.
           const panel=.5+.5*Math.cos(2*a+.35);
-          const band=Math.exp(-Math.pow((t-.18)/.12,2))+
-            Math.exp(-Math.pow((t-.82)/.12,2));
           const shade=Math.max(.65,Math.min(1.08,1+
-            w*(.13*fold-.19*seam-.09*panel)-.15*band));
+            w*(.055*lengthwise+.025*diagonal-.16*seam-.12*panel)));
           for(let k=0;k<3;k++)colors[3*i+k]=(previous?previous.array[i*previous.itemSize+k]:1)*shade;
         }
         g.setAttribute('color',new THREE.BufferAttribute(colors,3));
