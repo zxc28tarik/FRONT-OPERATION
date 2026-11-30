@@ -100,3 +100,10 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Önceki daraltılmış kumaş adayı d79b5bc1: 46507341368 geometri, 46507341172 JS, 46507341477 izole WebGL ve 46507341333 faction Chromium PASS. Görüntü artifact 15420288632 mevcut; bu tur görseller incelenmedi.
 - Mevcut sivil omuz/dirsek kumaş kapaklarının yuvarlak orta hacmine sınırlı, yumuşak kozmetik kontur uygulandı. Kaynak geometri, uçlar, Y konumları, mesh ve indeks sayısı korunur. Bacak, asker tarafı, poz, eklem transformları, animasyon ve oyun kuralları değişmez. Yakın geometri cache edilir ve mevcut uzak LOD aynen korunur.
 - Yeni gerçek Three.js testi kaynak/topoloji, sınır, kapsam ve cache; Chromium dört eklem ve yakın/uzak/yakın geometri geri dönüşü kontrolü. Önceki testler korunur. İki kaynak düzenlemesi geri alındığında önceki HTML birebir. Değişen yardımcı JS bloğu parse edildi. Yeni aday teknik/görsel kabul bekliyor; main değişmedi. Paket A açık.
+
+
+## MG02 — Eklem adayı teknik kabul ve Paket A sabit görüntü değerlendirmesi
+- bc3634d398d3612ab442bbddad6680771920e72c: 46508926605 geometri, 46508926553 JS, 46508926694 izole WebGL ve 46508926635 faction Chromium tamamlandı/PASS.
+- Başlangıç artifact 15394345457 ve son artifact 15422222192 arasında 20 eş koşullu sabit kare karşılaştırıldı. Beş sınıfta RGB mutlak ortalama farkı (0–255): ön 0.225–0.241, çapraz 0.204–0.240, arka 0.044–0.063, yakın 0.655–0.730. Bunlar kalite puanı değildir. Her 20 eş sahnede draw call ve üçgen sayısı birebir aynı; GPU bellek maliyeti ve fiziksel cihaz FPS ölçülmüş sayılmaz.
+- Görsel incelemede kumaş farkı yakın planda görünür, fakat normal mesafede sınırlıdır; omuz-kol parçalı görünümünün bütünüyle çözülmüş olduğu söylenemez. Son artifact 25 sabit kare içerir; hareket sırasında kumaş sürekliliğini gösteren bir kayıt yok. LOD geri dönüşü teknik testtir, hareketli görsel kabul değildir.
+- Paket A teknik olarak başarılı adaydır; kullanıcı görsel kabulü ve hareket kanıtı açık. Main değiştirilmedi. Bu kayıt yalnız belge güncellemesidir.
