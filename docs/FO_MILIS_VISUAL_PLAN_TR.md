@@ -41,3 +41,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Yakın görünümde AKM, PKM ve Uzi kol uçlarında belirgin yuvarlak düz yüzeyler var; TT-33'te köşeli yüzeyler baskın. SVD ve RPG-7 yakın karelerinde eller/kol kısmen gizlendiğinden ayrıntı yeterince değerlendirilemiyor.
 - Üçüncü şahıs beş sınıfta ortak hacimli ve segmentli kol görünümü var; görüntü mesafesi el ayrıntılarını tek başına doğrulamaya yeterli değil. Üç kostüm varyantı korunmalı.
 - Öncelik: ortak el/kol model dilinin kapsamlı yenilenmesi, ardından sınıf bazında ayrı kozmetik iyileştirme. Görüntüler izleyici/izole sahne; aktif oyuncu ve hareket gözlemi eksik. MG01 ön inceleme tamam, yakın karakter kareleri ve hareket denetimi açık. MG02 henüz başlamadı; oyun kodu bu kayıtta değişmedi.
+
+## Paket A — MG02 ilk kapsamlı üretim adayı
+- Birinci şahıs milis giysisinde basit silindirler yerine çok halkalı kumaş geometri, yumuşak kıvrım ve vertex tonlaması; manşet aynı görsel sistemde. Büyük dekoratif eldiven yüzeylerine daha belirgin yuvarlatılmış form. Yeni mesh sayısı yok; geometri vertex sayısı arttı. Mevcut el/kol model transformları, animasyon girdileri, tüm ekipman ve oyun kuralları aynıdır. Mavi takım etkilenmez.
+- Üç benzersiz kaynak düzenlemesi tersine uygulandığında önceki HTML birebir elde edildi. Gerçek Three.js geometri testi ve tam faction Chromium aday dala bağlandı. Sonuçlar alınmadan görsel kalite kabulü yapılmaz.
+- MG01 yakın üçüncü şahıs/motion kanıtı açık; MG02 yalnız ekran modelinin ilk üretim adayı, üçüncü şahıs kumaş ve insan görsel kabulü henüz yapılmadı. Paket A tamamlandı denmez. Main oyun kodu değişmedi.

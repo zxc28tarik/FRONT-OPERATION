@@ -1,0 +1,17 @@
+name: MG02 cosmetic garment geometry
+on:
+  push:
+    branches: [art/fo-mg01-02-character-fabric]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.128.0
+      - run: node scripts/check-mg02-fabric.mjs
