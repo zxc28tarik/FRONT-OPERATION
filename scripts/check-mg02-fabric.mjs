@@ -66,3 +66,27 @@ for(const kind of ['upperArm','forearm']){
  g.dispose();base.dispose();
 }
 console.log('MG02 world garment topology and shared cache PASS');
+
+const joint=new Function('THREE',source.slice(start,end)+'\nreturn foMG02JointCloth;')(THREE);
+for(const kind of ['shoulder','elbow']){
+ const base=new THREE.LatheGeometry([[0,-.08],[.04,-.06],[.07,0],[.05,.06],[0,.08]].map(([r,y])=>new THREE.Vector2(r,y)),24);
+ const original=base.getAttribute('position').array.slice();
+ const g=joint(base,kind),p=g.getAttribute('position');
+ assert.equal(g.userData.foMG02JointCloth,kind);
+ assert.equal(joint(base,kind),g);
+ assert.deepEqual(g.index.array,base.index.array);
+ assert.deepEqual(base.getAttribute('position').array,original);
+ assert(p.array.every(Number.isFinite)&&g.getAttribute('normal').array.every(Number.isFinite));
+ let changed=0;
+ for(let i=0;i<p.count;i++){
+   const r=Math.hypot(original[3*i],original[3*i+2]),nr=Math.hypot(p.getX(i),p.getZ(i));
+   assert.equal(p.getY(i),original[3*i+1]);
+   assert(nr<=r+1e-7&&nr>=r*.89-1e-7);
+   if(Math.abs(Math.abs(p.getY(i))-.08)<1e-6)assert(Math.abs(nr-r)<1e-7);
+   if(nr<r-1e-5)changed++;
+ }
+ assert(changed>0);
+ assert.equal(joint(base,'knee'),base);
+ g.dispose();base.dispose();
+}
+console.log('MG02 civilian joint cover scope, topology and cache PASS');

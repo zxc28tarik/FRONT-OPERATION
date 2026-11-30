@@ -5973,6 +5973,33 @@
         g.userData.foMG02WorldCloth=true;g.userData.foMG02SourceUuid=source.uuid;
         variants.set(kind,g);return g;
       }
+      // Separate cosmetic contour for inherited cloth joint covers.
+      const foMG02JointCache=new WeakMap();
+      function foMG02JointCloth(source,kind){
+        if(kind!=='shoulder'&&kind!=='elbow')return source;
+        const p=source?.getAttribute?.('position');
+        if(!p||!source.clone)return source;
+        let variants=foMG02JointCache.get(source);
+        if(!variants){variants=new Map();foMG02JointCache.set(source,variants);}
+        if(variants.has(kind))return variants.get(kind);
+        source.computeBoundingBox();
+        const min=source.boundingBox.min.y,span=source.boundingBox.max.y-min;
+        if(!(span>1e-6))return source;
+        const g=source.clone(),q=g.getAttribute('position');
+        for(let i=0;i<q.count;i++){
+          const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+          const t=Math.max(0,Math.min(1,(y-min)/span));
+          const envelope=Math.sin(Math.PI*t)**2;
+          const a=Math.atan2(z,x);
+          // Preserve the cover ends; soften the exaggerated round middle.
+          const contour=1-envelope*((kind==='shoulder'?.075:.045)
+            +.012*Math.cos(2*a)-.009*Math.sin(a+Math.PI*t));
+          q.setXYZ(i,x*contour,y,z*contour);
+        }
+        q.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+        g.userData.foMG02JointCloth=kind;
+        variants.set(kind,g);return g;
+      }
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
@@ -10320,6 +10347,17 @@
           const decorated=foMG02WorldCloth(original,kind);
           if(decorated!==original){
             n.geometry=decorated;mg02Sleeves.push({mesh:n,original,decorated});
+          }
+        });
+        model.upperBody.traverse(n=>{
+          const kind=n.userData?.v154Joint;
+          if(!n.isMesh||(kind!=='shoulder'&&kind!=='elbow'))return;
+          if(n.material!==O.cloth&&n.material!==O.clothContact)return;
+          const original=n.geometry,decorated=foMG02JointCloth(original,kind);
+          if(decorated!==original){
+            n.geometry=decorated;
+            n.userData.foMG02CivilianJoint=kind;
+            mg02Sleeves.push({mesh:n,original,decorated});
           }
         });
         const attach=(parent,name,geometry,material)=>{

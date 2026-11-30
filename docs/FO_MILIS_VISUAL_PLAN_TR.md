@@ -94,3 +94,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Önceki görüntü değerlendirmesi doğrultusunda yalnız üçüncü şahıs V247 sivil üst kol ve önkol geometrisi yeniden biçimlendirildi. Dışa doğru hacim artırımı yerine merkezde kontrollü daralma, uzunlamasına kıvrım ve daha yumuşak gölgeleme; kol uçları sabit ve sert koyu çevresel bantlar kaldırıldı. Omuz/dirsek eklem geometrileri, iskelet, poz, animasyon, ekipman ve oyun kuralları aynen kaldı. Aynı topoloji, mesh sayısı, cache ve LOD.
 - Mevcut gerçek Three.js testine merkezi kumaşın anlamlı daralması ve sınır kontrolü eklendi; eski assertion'lar korunuyor. Kaynak değişikliği tek bölgeye sınırlı, tersine uygulandığında önceki HTML birebir. Değişen JS bloğu parse kontrolünden geçti.
 - Teknik CI, gerçek sabit/motion görüntüleri ve kullanıcı kabulü henüz açık. Paket A kapatılmadı; main değişmedi.
+
+
+## MG02 — Sivil kumaş eklem geçişleri
+- Önceki daraltılmış kumaş adayı d79b5bc1: 46507341368 geometri, 46507341172 JS, 46507341477 izole WebGL ve 46507341333 faction Chromium PASS. Görüntü artifact 15420288632 mevcut; bu tur görseller incelenmedi.
+- Mevcut sivil omuz/dirsek kumaş kapaklarının yuvarlak orta hacmine sınırlı, yumuşak kozmetik kontur uygulandı. Kaynak geometri, uçlar, Y konumları, mesh ve indeks sayısı korunur. Bacak, asker tarafı, poz, eklem transformları, animasyon ve oyun kuralları değişmez. Yakın geometri cache edilir ve mevcut uzak LOD aynen korunur.
+- Yeni gerçek Three.js testi kaynak/topoloji, sınır, kapsam ve cache; Chromium dört eklem ve yakın/uzak/yakın geometri geri dönüşü kontrolü. Önceki testler korunur. İki kaynak düzenlemesi geri alındığında önceki HTML birebir. Değişen yardımcı JS bloğu parse edildi. Yeni aday teknik/görsel kabul bekliyor; main değişmedi. Paket A açık.
