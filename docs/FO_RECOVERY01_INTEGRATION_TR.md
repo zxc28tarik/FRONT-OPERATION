@@ -39,3 +39,9 @@
 - RECOVERY06: üç güncel tarayıcı/model kabul workflow'u main push kapsamına genişletildi; faction ve REDESIGN için main hedefli PR kod değişiklikleri de tetiklenir. Mevcut testler, assertion ve eşikler değişmedi.
 - Yeni salt okunur dal envanteri, tüm remote branch head'lerini main ile ahead/behind olarak sınıflandırır. Önceki inceleme kararları yalnız birebir commit kimliğiyle eşleşirse geçerli; yeni veya değişen head yeniden incelenir. Başarılı envanter testi, bütün dalların kabul edildiği anlamına gelmez.
 - Sekiz tarihsel kabul testi hâlâ eski kaynak eşitliğinde durmaktadır; güncel işlevsel kabul kapsamı ayrı tutulur, hiçbir eski test PASS olarak yeniden etiketlenmedi. İki eski denge değişikliği ve C5 görsel eşdeğerliği açık. Üretim index.html değişmedi. Yeni CI sonuçları beklenir.
+
+## RECOVERY07–08 — Son envanter ve kabul kaydı
+- Ana dal 5f781ba39c9b54690ba71b15d946fd1c78235b9c: dal envanteri 46449160506 PASS (149 dal: 143 geçmişte erişilebilir, 3 eşdeğer, 1 kısmen uzlaştırılmış, 1 arşiv, 1 eski export; 0 incelenmemiş). Genel CI 46449160180, MILIS02 46449160312 ve faction Chromium 46449160246 PASS. REDESIGN tekrar koşusu 46449160250 kayıt anında in_progress; önceki aynı üretim blob'unda REDESIGN 46441461717 PASS.
+- Kurtarma uygulaması ve dal incelemesi tamamlandı; yeniden koşulan son matris için durum yukarıdaki gerçek sonuçla sınırlı. Oyun blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2 değişmedi. HTML için RECOVERY05 artifact 15392292148 kullanılabilir.
+- Açık işler: sekiz tarihsel testin modern işlevsel kabulü; C5 prototipinin görsel karşılaştırması; iki eski denge değişikliği için ayrı ürün kararı. İnsan gözüyle hareket/görsel kalite kabulü ve fiziksel cihaz FPS kanıtı ayrıca gereklidir. Bunların hiçbiri tamamlandı olarak işaretlenmez.
+- Yeni çalışmalar güncel main tabanından başlatılır. Eski dallar silinmez; farklı head'ler envanterde tekrar inceleme gerektirir. Kaynak oyun kodu bu kapanışta değiştirilmedi.
