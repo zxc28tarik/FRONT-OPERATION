@@ -61,3 +61,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Aday 4dda1120: 46460527220 geometri PASS; 46460527155 ve 46460527163 FAIL (eski kumaş sözleşmesi: 64 !== 256, malzeme adı değiştirilmiş); 46460528656 FAIL (izole hiyerarşi VM'inde yardımcı fonksiyon eksik). Bu aday kabul edilmedi.
 - Önceki FO_MILIS03_FABRIC adı, 64px üç harita ve 3 tekrar sözleşmesi korunur. Yeni görsel varyant ayrı userData etiketiyle izlenir; yeni harita var olan UV tekrarlarını korur. Yardımcı fonksiyon gerçek kaynak olarak izole VM'e eklenir; materyal oluşturma yalnız uygun yüzey bulununca yapılır. Eski test eşikleri korunur; yeni test kapsamı güçlendirilir.
 - Ana dal değişmedi. Test ve karşılaştırmalı görüntü henüz alınmadı. Paket A açık.
+
+## MG02 — Teknik kabul ve görsel karşılaştırma
+- Aday 7a3f5ecc: geometri 46463146348, genel CI 46463146456, izole WebGL 46463146247 ve faction Chromium 46463146631 PASS. Gerçek görüntü artifact'leri 15399722696 (karakter) ve 15400445712 (ekran modeli).
+- Aynı dosya adlı 1280×760 arka görünüm kareleri RECOVERY08 artifact 15394345457 ile karşılaştırıldı. Değişen piksel sayıları: hücum 1240, sıhhiye 1039, mühendis 1070, keskin nişancı 817, ağır piyade 926. Ortalama mutlak RGB farkı kanal başına 0.00137–0.00220 (0–255 ölçeği). Bu ölçüm görsel kalite puanı değildir; değişikliğin sabit uzak çekimde çok sınırlı olduğunu gösterir.
+- Karar: teknik kabul var, ancak kullanıcı tarafından istenen belirgin görsel sıçrama kanıtlanmadı. Paket A görsel kabulü açık. Hareket gözlemi ve yakın plan karakter kumaş/anatomi incelemesi gerekli. Oyun mekaniği ve silah kullanım pozları değiştirilmeyecek. Bu kayıt oyun kodunu değiştirmez; main'e aktarım yok.
