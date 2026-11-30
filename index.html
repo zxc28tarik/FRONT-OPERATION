@@ -5839,13 +5839,14 @@
               patina=new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46}),
               milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
               milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
-              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0});
+              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0}),
+              milisGlovePad=new THREE.MeshStandardMaterial({color:0x48433b,roughness:.93,metalness:0});
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
         const textile=foMilis20SurfaceTexture('cloth');
         for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
-        milisGlove.map=foMilis20SurfaceTexture('matte');
+        milisGlove.map=milisGlovePad.map=foMilis20SurfaceTexture('matte');
         if(palette){
           wood.color.setHex(palette[3]);wood.roughness=.72;
           woodEdge.color.setHex(palette[4]);woodEdge.roughness=.84;
@@ -5923,8 +5924,8 @@
               if(!n.isMesh)return;
               if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
               else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
-              else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
-                n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.gloveLeather)n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.glovePad)n.material=milisGlovePad;
             });
             // FO_MILIS05: cuff band, cloth seam and soft glove knuckle panel.
             // These are children of the animated hand, not static weapon parts.
@@ -5932,10 +5933,10 @@
             band.position.set((side==='right'?1:-1)*.014,-.018,.055);
             band.rotation.x=Math.PI/2-.12;
             band.name='FO_MILIS05_cuff_band';h.add(band);
-            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisSleeve);
+            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisCuff);
             seam.position.set((side==='right'?1:-1)*.05,-.036,.113);
             seam.rotation.x=-.12;h.add(seam);
-            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisCuff);
+            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisGlovePad);
             knuckle.position.set(0,.015,-.004);
             knuckle.name='FO_MILIS05_glove_knuckle';h.add(knuckle);
             h.userData.foMilis05Hand=true;
@@ -6332,6 +6333,7 @@
         root.userData.foMilis10MetalRoughness=true;
         root.userData.foMilis20SurfaceArt=true;
         root.userData.foMilis25TextureArt=true;
+        root.userData.foMilis27HandFinish=true;
         if(palette)root.userData.foMilis21StylizedFinish=true;
         if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
