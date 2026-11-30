@@ -1,5 +1,10 @@
 name: FRONT OPERATION downloadable HTML
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '.github/workflows/export-playable-html.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -8,7 +13,7 @@ on:
   workflow_dispatch:
 jobs:
   playable-html:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'art/v292-crouch-transition'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'art/v292-crouch-transition'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -21,9 +26,14 @@ jobs:
           test -s index.html
           grep -q '<!DOCTYPE html>' index.html
           grep -q '</html>' index.html
+          git rev-parse HEAD > COMMIT.txt
+          sha256sum index.html > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FRONT_OPERATION_PLAYABLE_HTML
-          path: index.html
+          path: |
+            index.html
+            COMMIT.txt
+            SHA256.txt
           if-no-files-found: error
           retention-days: 30

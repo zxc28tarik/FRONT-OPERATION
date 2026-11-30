@@ -21,3 +21,15 @@
 - İzole karakter tarayıcı testine üretimdeki gerçek ortak materyal kaynak bölümü eklendi. Oyun kodu değişmedi.
 - Sekiz tarihsel testin kendisi değiştirilmedi. Sabit main e9e1bbc974211ca512b22ec0b215f79c9c536600 ile aday aynı test dosyalarını ayrı worktree'lerde çalıştırır; hata eşleşmesi yalnız sınıflandırmadır, tarihsel testi PASS yapmaz. Ham loglar saklanır. Sonuç henüz alınmadı.
 - Birleşik adayın main'e aktarımı açık; tüm yeni hatalar çözülmeli. Eski denge ve C5 taslağı ayrı değerlendirmede.
+
+## RECOVERY03 — Birleştirme
+- PR #72, aday 7d57c5dd8202cff2d32fba4d49066e8716b47918; genel CI 46441461909, faction browser 46441461913, REDESIGN 46441461717, MILIS02 46441472857 PASS.
+- Tarihsel karşılaştırma 46441462020: sekiz eski test hem sabit main hem aday üzerinde aynı tarihsel assertion ile FAIL. Yeni hata sınıfı bulunmadı; bu testler PASS sayılmadı. Mevcut güncel kabul testleri başarılı.
+- Merge 683b17fead7a6d8baca43af49cb58ec21ff1579a; tree birebir adayla aynı, index blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Main genel CI 46444299793 PASS.
+
+## RECOVERY04 — Kalan eski dalların kararı
+- V246 üç değişiklik satırları birebir ana dal karşılıklarıyla eşleşti: 2d3a8ae4, 0033d4e9, 8d7bf767. V247 üç eşdeğer düzeltme ve fa58275f traverse koruması 97e569d1 içinde aynen bulunur; güncel kaynakta da mevcut. Tekrar uygulanmaz.
+- V75 kapsam testi ve v75 workflow blob'ları eski dalla birebir eşit; genel check.yml içinde test çağrısı var. Tekrar uygulanmaz.
+- C5 izole prototip: VISUAL05 güncel geçiş katmanı ile aynı görsel kapsamda, ancak tam davranış eşdeğerliği kanıtlanmadı. Eski taslağı üstüne eklemek yerine orijinal rapor ve prototip test metni docs/archive/ altında byte-for-byte saklandı. Çalıştırılan test paketine dahil edilmedi. İnsan hareket kabulü ayrı.
+- Eski VISUAL05 export dalı sabit eski HTML hash'ine bağlı. Güncel main export akışı otomatik push tetikleyicisi, commit kimliği ve SHA256 ile genişletildi; eski artifact'ler değiştirilmedi.
+- Eski iki denge değişikliği uygulanmadı; ayrı ürün kararı. Sekiz tarihsel testin gerçek modern davranış kabulü ayrıca ele alınmalı. Kaynak dallar silinmedi. Bu commit üretim index.html veya bot/oyun mekaniklerini değiştirmez.
