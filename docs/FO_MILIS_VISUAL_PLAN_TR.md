@@ -107,3 +107,10 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Başlangıç artifact 15394345457 ve son artifact 15422222192 arasında 20 eş koşullu sabit kare karşılaştırıldı. Beş sınıfta RGB mutlak ortalama farkı (0–255): ön 0.225–0.241, çapraz 0.204–0.240, arka 0.044–0.063, yakın 0.655–0.730. Bunlar kalite puanı değildir. Her 20 eş sahnede draw call ve üçgen sayısı birebir aynı; GPU bellek maliyeti ve fiziksel cihaz FPS ölçülmüş sayılmaz.
 - Görsel incelemede kumaş farkı yakın planda görünür, fakat normal mesafede sınırlıdır; omuz-kol parçalı görünümünün bütünüyle çözülmüş olduğu söylenemez. Son artifact 25 sabit kare içerir; hareket sırasında kumaş sürekliliğini gösteren bir kayıt yok. LOD geri dönüşü teknik testtir, hareketli görsel kabul değildir.
 - Paket A teknik olarak başarılı adaydır; kullanıcı görsel kabulü ve hareket kanıtı açık. Main değiştirilmedi. Bu kayıt yalnız belge güncellemesidir.
+
+
+## Paket B — MG03–04 ilk aday: sınıfa özgü sivil kıyafet kalıpları
+- Taban 2df107076f2a4a45d4a573b73e4ec90b52883f31. Paket A önceki geometrileri ve açık hareket kabulü korunur.
+- Hücum: simetrik kısa cep kapakları ve geniş yaka. Sıhhiye: asimetrik sade gömlek, daha ince ön dikiş. Mühendis: farklı yükseklikte iş gömleği cepleri ve geniş yaka. Bunlar yalnız dekoratif sivil kıyafet yüzeyleri; işlevsel donanım değil. Üç paketli gövde mesh'i, aynı primitive sayısı/topoloji, kostüm renkleri, yüz, LOD, animasyon, ekipman ve oyun mekanikleri korunur. Sınıf başına cache edilen üç ayrı geometri; GPU bellek farkı ölçülmedi.
+- Mevcut WebGL testine sınıf kapsamı eklendi. Önceki testler değiştirilmedi; üç kaynak düzenlemesi tersine alındığında önceki HTML birebir; değişen varlık fonksiyonu parse edildi.
+- Bu yalnız Paket B'nin üçüncü şahıs ilk üretim adayı; ekran modeli, karşılaştırmalı görüntüler, CI ve kullanıcı kabulü açık. MG03–04 tamamlanmadı. Main değişmedi.

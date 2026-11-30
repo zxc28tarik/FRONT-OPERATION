@@ -78,6 +78,14 @@ try{
         if(body.some(n=>n.castShadow)||face.some(n=>n.castShadow))
           throw Error('Accessory added dynamic shadows');
         const jacket=body.find(n=>n.name==='fo_milis02_jacket');
+        const role=model.root.userData.v182Role;
+        const tailored=['assault','medic','engineer'].includes(role);
+        for(const m of body){
+          if(tailored&&m.geometry.userData?.foMG0304Garment!==role)
+            throw Error('Missing class-specific civilian tailoring');
+          if(!tailored&&m.geometry.userData?.foMG0304Garment)
+            throw Error('Civilian tailoring escaped class scope');
+        }
         if(jacket.material.color.getHex()!==(o?0x746b54:0x454c4a))
           throw Error('Wrong jacket material');
         const sleeves=[];

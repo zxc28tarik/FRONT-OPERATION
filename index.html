@@ -10162,6 +10162,73 @@
           piece(box,.004,.222,.157,.008,.009,.006),
           piece(box,.004,.176,.152,.008,.009,.006)
         ]);
+        // MG03–04: distinct civilian tailoring, with the same packed mesh topology.
+        // All pieces are clothing ornament, never role equipment or functional pockets.
+        const classGarments=new Map();
+        const garment=(role,body,trim,detail)=>{
+          const result={body:packed(body),trim:packed(trim),detail:packed(detail)};
+          for(const [kind,g] of Object.entries(result)){
+            g.userData.foMG0304Garment=role;g.userData.foMG0304Piece=kind;
+          }
+          classGarments.set(role,result);
+        };
+        garment('assault',[
+          piece(softPocket,-.104,.302,.146,.101,.074,.009,-.055),
+          piece(softPocket,.104,.302,.146,.101,.074,.009,.055),
+          piece(box,0,.112,.128,.318,.015,.012)
+        ],[
+          piece(box,-.057,.447,.150,.030,.085,.010,-.33),
+          piece(box,.057,.447,.150,.030,.085,.010,.33),
+          piece(box,0,.132,.145,.300,.009,.008),
+          piece(box,-.104,.269,.153,.092,.007,.005,-.055),
+          piece(box,.104,.269,.153,.092,.007,.005,.055)
+        ],[
+          piece(box,0,.314,.155,.011,.144,.005),
+          piece(box,-.104,.333,.155,.093,.012,.006,-.055),
+          piece(box,.104,.333,.155,.093,.012,.006,.055),
+          piece(box,-.046,.494,.134,.077,.024,.008,-.30),
+          piece(box,.046,.494,.134,.077,.024,.008,.30),
+          piece(box,.004,.225,.157,.008,.009,.006),
+          piece(box,.004,.175,.152,.008,.009,.006)
+        ]);
+        garment('medic',[
+          piece(softPocket,-.094,.336,.147,.122,.075,.007),
+          piece(softPocket,.089,.205,.143,.094,.064,.007),
+          piece(box,0,.112,.128,.318,.012,.010)
+        ],[
+          piece(box,-.039,.451,.150,.021,.080,.009,-.12),
+          piece(box,.039,.451,.150,.021,.080,.009,.12),
+          piece(box,0,.132,.145,.300,.008,.007),
+          piece(box,-.094,.306,.153,.110,.006,.005),
+          piece(box,.089,.179,.151,.085,.006,.005)
+        ],[
+          piece(box,0,.310,.154,.006,.141,.004),
+          piece(box,-.094,.366,.155,.112,.009,.005),
+          piece(box,.089,.231,.153,.083,.006,.005),
+          piece(box,-.033,.494,.134,.062,.016,.007,-.12),
+          piece(box,.033,.494,.134,.062,.016,.007,.12),
+          piece(box,0,.249,.156,.007,.007,.005),
+          piece(box,0,.194,.152,.007,.007,.005)
+        ]);
+        garment('engineer',[
+          piece(softPocket,-.108,.222,.142,.126,.112,.009,-.03),
+          piece(softPocket,.102,.328,.148,.105,.072,.008,.025),
+          piece(box,0,.112,.128,.318,.018,.012)
+        ],[
+          piece(box,-.067,.444,.150,.034,.079,.009,-.39),
+          piece(box,.067,.444,.150,.034,.079,.009,.39),
+          piece(box,0,.132,.145,.300,.012,.009),
+          piece(box,-.108,.172,.151,.113,.009,.005,-.03),
+          piece(box,.102,.300,.155,.094,.009,.005,.025)
+        ],[
+          piece(box,0,.312,.154,.013,.138,.005),
+          piece(box,-.108,.268,.155,.115,.012,.006,-.03),
+          piece(box,.102,.357,.157,.094,.012,.006,.025),
+          piece(box,-.054,.494,.134,.081,.023,.008,-.38),
+          piece(box,.054,.494,.134,.081,.023,.008,.38),
+          piece(box,.006,.224,.157,.010,.010,.006),
+          piece(box,.006,.175,.152,.010,.010,.006)
+        ]);
         const headwear=[
           packed([piece(beanie,0,.078,-.014,.124,.091,.121),
             piece(ring,0,.058,-.014,.129,.029,.128)]),
@@ -10198,7 +10265,7 @@
           faceFitCache.set(geometry,result);
           return result;
         };
-        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,headwear,eyes,beard,faceFitCache,fitFace,
+        FO_MILIS02_ASSETS={outfits,jacketBody,jacketTrim,jacketDetail,classGarments,headwear,eyes,beard,faceFitCache,fitFace,
           faceDark:plain(0x292521),stubble:plain(0x40352d),
           sleevePatch:plain(0x8d4640),civilianFinishes:new Map(),
           weaponWood:new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:foVisual01WoodSurface()}),
@@ -10365,9 +10432,10 @@
           m.name=name;m.castShadow=false;m.receiveShadow=false;
           parent.add(m);return m;
         };
-        const jacket=attach(model.upperBody,'fo_milis02_jacket',A.jacketBody,O.cloth);
-        const seams=attach(model.upperBody,'fo_milis02_seams',A.jacketTrim,O.trim);
-        const details=attach(model.upperBody,'fo_milis02_details',A.jacketDetail,O.detail);
+        const cut=A.classGarments.get(classId);
+        const jacket=attach(model.upperBody,'fo_milis02_jacket',cut?.body||A.jacketBody,O.cloth);
+        const seams=attach(model.upperBody,'fo_milis02_seams',cut?.trim||A.jacketTrim,O.trim);
+        const details=attach(model.upperBody,'fo_milis02_details',cut?.detail||A.jacketDetail,O.detail);
         const cap=attach(model.head,'fo_milis02_headwear',A.headwear[v],O.headwear);
         const skull=model.head.children.find(n=>n.name==='v106_face');
         const fit=skull&&A.fitFace?.(skull.geometry,v);
