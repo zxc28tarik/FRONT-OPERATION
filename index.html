@@ -7540,6 +7540,9 @@
               };
             }
             const Q=G.foMilisWorld;
+            // FO_MILIS23: mark the existing decorative textile for palette parity.
+            sling.userData=sling.userData||{};
+            sling.userData.foMilis15TrimFinish='textile';
             rail.visible=false;
             handguard.material=(isCompact?Q.oldMetal:Q.wood);
             const trim=(geo,mat,x,y,z,sx,sy,sz)=>{
@@ -9813,15 +9816,18 @@
         if(!p)return null;
         const [dark,body,steel]=foMilis11MetalFinishes(id);
         const wood=new THREE.MeshStandardMaterial({
-          color:p[3],roughness:.83,metalness:.01,map:foMilis11WoodTexture()
+          color:p[3],roughness:.72,metalness:.01,map:foMilis11WoodTexture()
         });
         const woodEdge=new THREE.MeshStandardMaterial({
-          color:p[4],roughness:.88,metalness:.01,map:foMilis11WoodTexture()
+          color:p[4],roughness:.84,metalness:.01,map:foMilis11WoodTexture()
         });
         const paint=new THREE.MeshStandardMaterial({
           color:0x626a50,roughness:.78,metalness:.1
         });
-        const finish={dark,body,steel,wood,woodEdge,paint};
+        const textile=new THREE.MeshStandardMaterial({
+          color:0x827962,roughness:.97,map:foMilis20SurfaceTexture('cloth')
+        });
+        const finish={dark,body,steel,wood,woodEdge,paint,textile};
         foMilis14WorldFinishCache.set(id,finish);
         return finish;
       }
