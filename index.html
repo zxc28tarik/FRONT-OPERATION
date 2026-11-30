@@ -5759,10 +5759,12 @@
         const n=64,data=new Uint8Array(n*n*4);
         for(let y=0;y<n;y++)for(let x=0;x<n;x++){
           const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
-          const warp=.45*Math.sin(v)+.25*Math.sin(2*v+u);
-          const grain=Math.sin(11*u+warp)+.43*Math.sin(23*u+2*warp);
+          // FO_MILIS25: broad stylized grain with a quieter fine pattern.
+          const warp=.65*Math.sin(v)+.35*Math.sin(2*v+u);
+          const broad=Math.sin(4*u+warp);
+          const fine=Math.sin(13*u+warp*1.8);
           const h=(Math.imul(x+17,73856093)^Math.imul(y+43,19349663))>>>0;
-          const shade=Math.max(180,Math.min(255,235+grain*12+(h%9)-4));
+          const shade=Math.max(190,Math.min(255,236+broad*13+fine*5+(h%5)-2));
           const k=(y*n+x)*4;
           data[k]=shade;data[k+1]=shade;data[k+2]=shade;data[k+3]=255;
         }
@@ -5796,8 +5798,8 @@
         for(let y=0;y<n;y++)for(let x=0;x<n;x++){
           const h=(Math.imul(x+23,73856093)^Math.imul(y+51,19349663))>>>0;
           const pattern=kind==='cloth'
-            ? ((x+y)%4===0?-19:0)+(x%4===0||y%4===0?-9:0)
-            : (h%17)-8;
+            ? ((x+y)%4===0?-13:0)+(x%4===0||y%4===0?-6:0)
+            : (h%11)-5;
           const v=Math.max(190,Math.min(255,244+pattern+(h%7)-3));
           const k=(y*n+x)*4;
           data[k]=v;data[k+1]=v;data[k+2]=v;data[k+3]=255;
@@ -6329,6 +6331,7 @@
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
         root.userData.foMilis20SurfaceArt=true;
+        root.userData.foMilis25TextureArt=true;
         if(palette)root.userData.foMilis21StylizedFinish=true;
         if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
