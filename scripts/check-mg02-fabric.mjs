@@ -90,3 +90,23 @@ for(const kind of ['shoulder','elbow']){
  g.dispose();base.dispose();
 }
 console.log('MG02 civilian joint cover scope, topology and cache PASS');
+
+const profile=new Function('THREE',source.slice(start,end)+'\nreturn foMG0304ClothingProfile;')(THREE);
+const roles=['assault','medic','engineer'],surfaces=[];
+assert.equal(profile('sniper'),null);
+assert.equal(new Set(roles.map(role=>profile(role).sleeve)).size,3);
+for(const role of roles){
+ const base=new THREE.CylinderGeometry(.04,.05,.2,12);
+ const g=make(base,'sleeve',role),p=g.getAttribute('position');
+ assert.equal(g.index.count,base.index.count);
+ assert(p.array.every(Number.isFinite));
+ for(let i=0;i<p.count;i++){
+   const y=p.getY(i),r=Math.hypot(p.getX(i),p.getZ(i)),expected=.05-.01*(y/.2+.5);
+   assert(r<=expected*1.30+1e-6);
+   if(Math.abs(Math.abs(y)-.1)<1e-6)assert(r<=expected+1e-6);
+ }
+ surfaces.push(Array.from(p.array).join(','));
+ g.dispose();base.dispose();
+}
+assert.equal(new Set(surfaces).size,3,'distinct cosmetic cloth shapes');
+console.log('MG03-04 distinct sleeve surfaces and palettes PASS');

@@ -114,3 +114,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Hücum: simetrik kısa cep kapakları ve geniş yaka. Sıhhiye: asimetrik sade gömlek, daha ince ön dikiş. Mühendis: farklı yükseklikte iş gömleği cepleri ve geniş yaka. Bunlar yalnız dekoratif sivil kıyafet yüzeyleri; işlevsel donanım değil. Üç paketli gövde mesh'i, aynı primitive sayısı/topoloji, kostüm renkleri, yüz, LOD, animasyon, ekipman ve oyun mekanikleri korunur. Sınıf başına cache edilen üç ayrı geometri; GPU bellek farkı ölçülmedi.
 - Mevcut WebGL testine sınıf kapsamı eklendi. Önceki testler değiştirilmedi; üç kaynak düzenlemesi tersine alındığında önceki HTML birebir; değişen varlık fonksiyonu parse edildi.
 - Bu yalnız Paket B'nin üçüncü şahıs ilk üretim adayı; ekran modeli, karşılaştırmalı görüntüler, CI ve kullanıcı kabulü açık. MG03–04 tamamlanmadı. Main değişmedi.
+
+
+## MG03–04 — Birinci şahıs sivil kıyafet profilleri
+- d905a9c: geometri 46514644680, izole WebGL 46514644741 ve faction 46514644594 PASS. Genel CI 46514644552 FAIL: izole sahne testinin eski mock varlık nesnesinde classGarments yok. Gerçek JS parse ve 12 kaynak koruma kontrolü PASS. Mevcut eski geometriye güvenli fallback eklendi; testler gevşetilmedi.
+- Üç sınıfa ayrı sivil kol kumaşı, manşet ve eldiven renk paleti, kumaş yüzeyinin farklı kozmetik kıvrım formu. Sıhhiye ve mühendis aynı ekran ekipmanı kullansa da kıyafet profili gerçek sınıftan gelir. Diğer sınıflar eski görsel yolu kullanır. Yalnız kıyafet yüzeyi; el/ekipman konumu, poz, animasyon, oyun kuralları ve mesh/üçgen bütçesi korunur.
+- Yeni geometri testi üç ayrı silüet, renk profili, sonlu vertex, sabit uçlar ve üçgen eşitliği. Tüm inline JS parse edildi; sekiz düzenleme tersine alındığında önceki kaynak birebir. Yeni CI ve karşılaştırmalı ekran görüntüsü henüz doğrulanmadı. Paket B ve Paket A'nın hareket kabulü açık. Main değişmedi.

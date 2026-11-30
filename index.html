@@ -5877,11 +5877,19 @@
       }
       // FO_MG02_BEGIN cosmetic garment sculpture.
       // Render-only fabric. Mesh transforms, gameplay state and equipment are untouched.
-      function foMG02FabricGeometry(source,kind){
+      function foMG0304ClothingProfile(role){
+        return ({
+          assault:{sleeve:0x454c4a,cuff:0x303638,glove:0x343634,pad:0x454946,fold:.085,phase:.4},
+          medic:{sleeve:0x536064,cuff:0x414c50,glove:0x373c3e,pad:0x50595a,fold:.045,phase:1.2},
+          engineer:{sleeve:0x605a52,cuff:0x45423e,glove:0x3d3936,pad:0x57524b,fold:.10,phase:2.1}
+        })[role]||null;
+      }
+      function foMG02FabricGeometry(source,kind,role){
         const p=source.parameters;
         if(source.type!=='CylinderGeometry'||!p)return null;
         // Redistribute the original triangle budget: 12x1 and 8x2 both have 48 triangles including caps.
         if(p.radialSegments!==12||p.heightSegments!==1||p.openEnded)return null;
+        const profile=foMG0304ClothingProfile(role);
         const rings=2,segments=8;
         const geo=new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,segments,rings,false);
         const pos=geo.getAttribute('position'),colors=new Float32Array(pos.count*3);
@@ -5895,7 +5903,10 @@
           const wave=kind==='cuff'
             ? .045*Math.cos(2*a+.5)+.045
             : .12*Math.cos(2*a+.7)+.06*Math.cos(3*a+.4)+.035;
-          const factor=1+edge*wave;
+          const tailored=profile?(kind==='cuff'
+            ?.025*Math.cos(2*a+profile.phase)
+            :profile.fold*Math.cos(a+profile.phase)-.04):0;
+          const factor=1+edge*(wave+tailored);
           pos.setXYZ(i,x*factor,y,z*factor);
           const seam=Math.pow(Math.max(0,Math.cos(a-1.1)),18)*edge;
           const shade=Math.max(.78,Math.min(1,.94+.32*edge*wave-.09*seam));
@@ -6003,7 +6014,7 @@
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
-      function foBuildMilisViewmodel(id,root,refs){
+      function foBuildMilisViewmodel(id,root,refs,clothingRole){
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
         const [D,M,S]=foMilis11MetalFinishes(id);
         const B=WEAPON_MATS.brass,O=WEAPON_MATS.olivePaint;
@@ -6036,6 +6047,13 @@
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
         const textile=foMilis20SurfaceTexture('cloth');
+        const clothing=foMG0304ClothingProfile(clothingRole);
+        if(clothing){
+          milisSleeve.color.setHex(clothing.sleeve);
+          milisCuff.color.setHex(clothing.cuff);
+          milisGlove.color.setHex(clothing.glove);
+          milisGlovePad.color.setHex(clothing.pad);
+        }
         for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
         milisGlove.map=milisGlovePad.map=foMilis20SurfaceTexture('matte');
         // Isolated vertex tint materials: old accessories keep their existing finish.
@@ -6126,7 +6144,7 @@
               if(!n.isMesh)return;
               if(n.material===WEAPON_MATS.sleeveFabric||n.material===WEAPON_MATS.sleeveCuff){
                 const kind=n.material===WEAPON_MATS.sleeveFabric?'sleeve':'cuff';
-                const next=foMG02FabricGeometry(n.geometry,kind);
+                const next=foMG02FabricGeometry(n.geometry,kind,clothingRole);
                 n.material=kind==='sleeve'?milisSleeve:milisCuff;
                 if(next){
                   const prev=n.geometry;n.geometry=next;
@@ -6674,7 +6692,7 @@
           const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);root.add(m);return m;
         };
         const foBox=(w,h,d,mat,x,y,z)=>foPart(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
-        if(foBuildMilisViewmodel(foRequestedWeaponId,root,vmRefs)){
+        if(foBuildMilisViewmodel(foRequestedWeaponId,root,vmRefs,player.classId)){
           // Faction-exclusive geometry, anchored to the existing render pose.
         }else if(weaponId==='uzi'){
           const D=WEAPON_MATS.metalDark,G=WEAPON_MATS.gunmetal;
@@ -10432,7 +10450,7 @@
           m.name=name;m.castShadow=false;m.receiveShadow=false;
           parent.add(m);return m;
         };
-        const cut=A.classGarments.get(classId);
+        const cut=A.classGarments?.get(classId);
         const jacket=attach(model.upperBody,'fo_milis02_jacket',cut?.body||A.jacketBody,O.cloth);
         const seams=attach(model.upperBody,'fo_milis02_seams',cut?.trim||A.jacketTrim,O.trim);
         const details=attach(model.upperBody,'fo_milis02_details',cut?.detail||A.jacketDetail,O.detail);
