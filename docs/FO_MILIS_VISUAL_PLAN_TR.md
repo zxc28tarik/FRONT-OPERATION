@@ -46,3 +46,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Birinci şahıs milis giysisinde basit silindirler yerine çok halkalı kumaş geometri, yumuşak kıvrım ve vertex tonlaması; manşet aynı görsel sistemde. Büyük dekoratif eldiven yüzeylerine daha belirgin yuvarlatılmış form. Yeni mesh sayısı yok; geometri vertex sayısı arttı. Mevcut el/kol model transformları, animasyon girdileri, tüm ekipman ve oyun kuralları aynıdır. Mavi takım etkilenmez.
 - Üç benzersiz kaynak düzenlemesi tersine uygulandığında önceki HTML birebir elde edildi. Gerçek Three.js geometri testi ve tam faction Chromium aday dala bağlandı. Sonuçlar alınmadan görsel kalite kabulü yapılmaz.
 - MG01 yakın üçüncü şahıs/motion kanıtı açık; MG02 yalnız ekran modelinin ilk üretim adayı, üçüncü şahıs kumaş ve insan görsel kabulü henüz yapılmadı. Paket A tamamlandı denmez. Main oyun kodu değişmedi.
+
+## MG02 — İkinci aday: mevcut bütçe korunur
+- İlk geometri 46456978397 ve genel CI 46456978027 PASS; faction 46456978040 FAIL: Uzi için eski tam üçgen sayısı kontrolü. Aday kabul edilmedi.
+- Yeni kumaşta aynı 48 üçgen bütçesi 8 çevresel segment ve 2 yükseklik bandına yeniden dağıtıldı; yüzey kıvrımları ayrıca 64x64 deterministik kumaş dokusu ile desteklenir. Eldiven için ilave üçgen üreten değişiklik geri alındı; önceki geometri korunur. Önceki Chromium testinin hiçbir assertion'ı değiştirilmedi. Yeni geometri testi birebir üçgen eşitliği de ister.
+- Bu ikinci adayın görsel kalitesi ve tarayıcı sonucu henüz doğrulanmadı. Üçüncü şahıs geliştirmesi ve hareket karşılaştırması açık; paket tamamlanmadı. Main aynı.

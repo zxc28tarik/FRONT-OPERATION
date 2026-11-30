@@ -11,7 +11,9 @@ for(const kind of ['sleeve','cuff']){
  const base=new THREE.CylinderGeometry(.04,.05,.2,12);
  const next=make(base,kind),a=next.getAttribute('position'),color=next.getAttribute('color');
  assert.equal(next.userData.foMG02Fabric,kind);
- assert(a.count>base.getAttribute('position').count);
+ assert.equal(next.index.count,base.index.count,'original triangle budget');
+ assert.equal(next.parameters.heightSegments,2);
+ assert.equal(next.parameters.radialSegments,8);
  assert.equal(color.count,a.count);
  assert(a.array.every(Number.isFinite)&&next.getAttribute('normal').array.every(Number.isFinite));
  assert(color.array.every(v=>v>=.779&&v<=1.001));
