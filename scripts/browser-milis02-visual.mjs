@@ -85,8 +85,10 @@ try{
         if(sleeves.length<4)throw Error('Missing civilian sleeve finish');
         for(const n of sleeves){
           if(!['upperArm','forearm'].includes(n.userData.v247TextileKind)||
-             n.material?.name!=='FO_MG02_CIVILIAN_SLEEVE'||
-             n.material?.map?.name!=='FO_MG02_cloth_sleeve')
+             n.material?.name!=='FO_MILIS03_FABRIC'||
+             n.material?.userData?.foMG02CivilianSleeve!==true||
+             n.material?.map?.name!=='FO_MG02_cloth_sleeve_world'||
+             n.material?.map?.repeat?.x!==3||n.material?.bumpMap?.image?.width!==64)
             throw Error('Wrong civilian sleeve material scope');
         }
         if(model.upperBody.children.some(n=>n.isMesh&&n.visible&&

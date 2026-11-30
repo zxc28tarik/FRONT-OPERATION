@@ -10206,23 +10206,26 @@
       // MG02: shared civilian sleeve fabric variants, no new meshes or pose changes.
       function foMG02CivilianSleeves(model,outfit){
         const base=outfit.cloth,contact=outfit.clothContact;
-        if(!outfit.mg02Sleeve){
-          const make=source=>{
-            const mat=source.clone();
-            mat.name='FO_MG02_CIVILIAN_SLEEVE';
-            mat.map=foMG02ClothTexture('sleeve');
-            mat.bumpScale=.0045;
-            mat.roughness=.97;
-            mat.needsUpdate=true;return mat;
-          };
-          outfit.mg02Sleeve=make(base);
-          outfit.mg02SleeveContact=make(contact);
-        }
         model.upperBody.traverse(n=>{
           if(!n.isMesh)return;
           const kind=n.userData?.v247TextileKind;
           if(kind!=='upperArm'&&kind!=='forearm')return;
           if(n.material!==base&&n.material!==contact)return;
+          if(!outfit.mg02Sleeve){
+            // Preserve the original 64px three-map textile contract and vertex colors.
+            const map=foMG02ClothTexture('sleeve').clone();
+            map.repeat.copy(base.map.repeat);
+            map.name='FO_MG02_cloth_sleeve_world';
+            map.needsUpdate=true;
+            const make=source=>{
+              const mat=source.clone();
+              mat.map=map;mat.bumpScale=.0045;mat.roughness=.97;
+              mat.userData.foMG02CivilianSleeve=true;
+              mat.needsUpdate=true;return mat;
+            };
+            outfit.mg02Sleeve=make(base);
+            outfit.mg02SleeveContact=make(contact);
+          }
           n.material=n.material===contact?outfit.mg02SleeveContact:outfit.mg02Sleeve;
           n.userData.foMG02CivilianSleeve=true;
         });

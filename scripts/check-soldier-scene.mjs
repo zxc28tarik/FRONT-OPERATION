@@ -96,6 +96,7 @@ ${extract('foVisual01GarmentMaterial')}
 ${extract('foVisual01RecolorGarments')}
 ${extract('foVisual01WorldFinish')}
 ${extract('foVisual03CivilianFinish')}
+${extract('foMG02CivilianSleeves')}
 ${extract('foApplyMilis02Visual')}
 ${extract('foVisual04TransitionRows')}
 ${extract('foVisual04Extremity')}

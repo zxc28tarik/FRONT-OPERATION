@@ -56,3 +56,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - İkinci adayın geometri 46458248702, genel CI 46458249110 ve gerçek Chromium 46458248997 testleri PASS. Görseller artifact 15397780899; insan görsel kabulü henüz yok.
 - Üçüncü şahıs mevcut V247 etiketli üst kol ve önkol sivil kumaşlarına paylaşımlı, kıvrım desenli malzeme varyantı. Mevcut kostüm renkleri, vertex renkleri, geometri/LOD, gölge, transformlar ve animasyonlar aynen korunur. Yalnız malzeme; iki kıyafet için en fazla dört yeni paylaşımlı materyal, yeni mesh yok.
 - İzole gerçek WebGL testine yalnız yeni kapsam doğrulaması eklendi; dört kol yüzeyi ve malzeme etiketi beklenir. Eski testler değişmedi. Yeni aday doğrulanmadı; üçüncü şahıs yakın çekim/motion ve kapsamlı görsel kabul açık. Paket A tamamlanmadı. Main oyun kodu aynı.
+
+## MG02 — Kumaş sözleşmesi düzeltmesi
+- Aday 4dda1120: 46460527220 geometri PASS; 46460527155 ve 46460527163 FAIL (eski kumaş sözleşmesi: 64 !== 256, malzeme adı değiştirilmiş); 46460528656 FAIL (izole hiyerarşi VM'inde yardımcı fonksiyon eksik). Bu aday kabul edilmedi.
+- Önceki FO_MILIS03_FABRIC adı, 64px üç harita ve 3 tekrar sözleşmesi korunur. Yeni görsel varyant ayrı userData etiketiyle izlenir; yeni harita var olan UV tekrarlarını korur. Yardımcı fonksiyon gerçek kaynak olarak izole VM'e eklenir; materyal oluşturma yalnız uygun yüzey bulununca yapılır. Eski test eşikleri korunur; yeni test kapsamı güçlendirilir.
+- Ana dal değişmedi. Test ve karşılaştırmalı görüntü henüz alınmadı. Paket A açık.
