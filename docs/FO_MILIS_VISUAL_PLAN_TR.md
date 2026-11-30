@@ -71,3 +71,8 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Yalnız V247 etiketli sivil kol kumaş yüzeylerinde geniş kıvrımlar, kumaş hacmi ve dikiş tonlaması mevcut vertex'lere işlendi. El/ekipman konumu, iskelet, poz ve mekanikler değiştirilmedi. Kaynak geometri korunur, yeni yüzey kaynak geometri başına cache edilir; mevcut indeks/topoloji ve uç halkalar aynı. Uzak LOD eski geometriyi kullanır, yakın LOD dekoratif yüzeyi geri yükler. Yeni mesh yok.
 - Yeni gerçek Three.js testi kaynak değişmezliği, indeks eşitliği, uç halka, sonlu normaller ve cache'i denetler. İzole Chromium testi yakın/uzak/yakın dönüşünde yüzey korumasını ayrıca denetler. Eski testler korunur.
 - Üç kaynak düzenlemesi geri alındığında önceki HTML birebir. Görsel kalite ve CI henüz doğrulanmadı; hareket kanıtı açık. Paket A ve main birleştirmesi açık.
+
+## MG02 — Üç boyutlu kumaş teknik kabulü
+- Aday 55bee141: gerçek Three.js geometri 46464772312, genel CI 46464772156, izole WebGL 46464772145 ve faction Chromium 46464772173 PASS. Karakter görüntü artifact 15398998917.
+- RECOVERY08 referansı 15394345457 ile aynı isimli 15 sabit kare karşılaştırıldı. Ön görünümde değişen piksel 10548–11489, çapraz 9412–11722, arka 1163–1614; ortalama mutlak RGB farkı sırasıyla 0.12519–0.14886, 0.10954–0.13894, 0.01941–0.02518 (0–255 ölçeği). Fark ölçümü kalite puanı değildir. Çapraz karelerde kumaş biçimi değişikliği görünse de genel karakter ölçeğinde sınırlı kalıyor.
+- Karar: teknik kabul var; belirgin görsel sıçrama ve hareket kabulü açık. Yalnız kozmetik karakter yüzeyi kapsamı. Paket A henüz kapatılmadı, main oyun kodu değiştirilmedi. Bu commit sadece kanıt kaydıdır.
