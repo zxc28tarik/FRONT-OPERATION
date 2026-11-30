@@ -1,0 +1,21 @@
+name: VISUAL05 exact downloadable HTML
+on:
+  push:
+    branches: [export/visual05-html-20261130]
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact tested HTML
+        run: |
+          test "$(git hash-object index.html)" = "32219918289a4e92df08e18c7db0f955f939d32b"
+          cp index.html FRONT_OPERATION_VISUAL05.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISUAL05-playable-html
+          path: FRONT_OPERATION_VISUAL05.html
+          if-no-files-found: error
+          retention-days: 7
