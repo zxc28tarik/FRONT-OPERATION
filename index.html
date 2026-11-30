@@ -5930,6 +5930,42 @@
         foMilis20TextureCache.set('mg02-'+kind,tex);
         foMG02ClothCache.set(kind,tex);return tex;
       }
+      // Static, shared garment surface cache. No skeleton or equipment edits.
+      const foMG02WorldClothGeometry=new WeakMap();
+      function foMG02WorldCloth(source,kind){
+        const p=source?.getAttribute?.('position');
+        if(!p||typeof source.clone!=='function')return source;
+        let variants=foMG02WorldClothGeometry.get(source);
+        if(!variants){variants=new Map();foMG02WorldClothGeometry.set(source,variants);}
+        if(variants.has(kind))return variants.get(kind);
+        const g=source.clone(),q=g.getAttribute('position');
+        const previous=source.getAttribute('color');
+        source.computeBoundingBox();
+        const min=source.boundingBox.min.y,max=source.boundingBox.max.y;
+        if(!(max-min>1e-6)){g.dispose();return source;}
+        const colors=new Float32Array(q.count*3);
+        for(let i=0;i<q.count;i++){
+          const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+          const t=Math.max(0,Math.min(1,(y-min)/(max-min)));
+          const a=Math.atan2(z,x),r=Math.hypot(x,z);
+          const w=Math.sin(Math.PI*t)**2;
+          // Broad stylized fabric drape with softened panels and seam valleys.
+          // Boundary rings remain fixed; index topology and local axes stay intact.
+          const fold=.50*Math.sin(4*Math.PI*t+.7*Math.sin(a))+
+            .30*Math.cos(3*a+3*t)+.20*Math.sin(7*Math.PI*t-2*a);
+          const seam=Math.pow(Math.max(0,Math.cos(a-1.2)),20);
+          const volume=(kind==='upperArm'?.11:.085)*w;
+          const delta=r*volume*(.65+fold-.32*seam);
+          const ratio=r>1e-8?1+delta/r:1;
+          q.setXYZ(i,x*ratio,y,z*ratio);
+          const shade=Math.max(.76,Math.min(1.03,1+w*(.08*fold-.14*seam-.04)));
+          for(let k=0;k<3;k++)colors[3*i+k]=(previous?previous.array[i*previous.itemSize+k]:1)*shade;
+        }
+        g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+        g.userData.foMG02WorldCloth=true;g.userData.foMG02SourceUuid=source.uuid;
+        variants.set(kind,g);return g;
+      }
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
@@ -10270,6 +10306,15 @@
         });
         foVisual03CivilianFinish(model.root,O.cloth.map,A.civilianFinishes);
         foMG02CivilianSleeves(model,O);
+        const mg02Sleeves=[];
+        model.upperBody.traverse(n=>{
+          if(!n.userData?.foMG02CivilianSleeve)return;
+          const original=n.geometry,kind=n.userData.v247TextileKind;
+          const decorated=foMG02WorldCloth(original,kind);
+          if(decorated!==original){
+            n.geometry=decorated;mg02Sleeves.push({mesh:n,original,decorated});
+          }
+        });
         const attach=(parent,name,geometry,material)=>{
           const m=new THREE.Mesh(geometry,material);
           m.name=name;m.castShadow=false;m.receiveShadow=false;
@@ -10287,7 +10332,12 @@
         // disappear tiny facial and seam details before they become pixel noise.
         const originalLod=model.setVisualDetailDistance;
         if(typeof originalLod==='function')model.setVisualDetailDistance=d=>{
+          // Give the original LOD manager its own geometry; decorate only near detail.
+          for(const a of mg02Sleeves)if(a.mesh.geometry===a.decorated)a.mesh.geometry=a.original;
           originalLod(d);
+          if(model.visualDetailLevel<2)for(const a of mg02Sleeves){
+            if(a.mesh.geometry===a.original)a.mesh.geometry=a.decorated;
+          }
           for(const n of hidden)n.visible=false;
           if(Number.isFinite(d)){
             details.visible=d<24;seams.visible=d<44;

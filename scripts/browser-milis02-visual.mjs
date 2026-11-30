@@ -103,14 +103,19 @@ try{
           g.computeBoundingBox();if(!g.boundingBox||g.boundingBox.isEmpty())throw Error('Missing accessory bounds');
         }
         model.setVisualDetailDistance(0);
+        if(sleeves.some(n=>!n.geometry.userData?.foMG02WorldCloth))
+          throw Error('Missing near garment sculpture');
+        const sleeveNear=sleeves.map(n=>n.geometry);
         const near=allVisible(model.root).length;
         model.setVisualDetailDistance(60);
         const far=allVisible(model.root).length;
+        if(sleeves.some(n=>n.geometry.userData?.foMG02WorldCloth))throw Error('Far garment LOD retained near geometry');
         if(!(near>far))throw Error('Militia far LOD does not reduce visible meshes');
         if(model.head.children.find(n=>n.name==='v246_integrated_helmet')?.visible)
           throw Error('LOD restored hidden military helmet');
         model.setVisualDetailDistance(0);
         if(allVisible(model.root).length!==near)throw Error('Militia detail did not recover on near LOD');
+        if(sleeves.some((n,i)=>n.geometry!==sleeveNear[i]))throw Error('Near garment geometry not restored');
       }
       return {meshCount:allVisible(model.root).length,variant};
     };

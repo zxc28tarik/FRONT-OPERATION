@@ -30,3 +30,25 @@ for(const kind of ['sleeve','cuff']){
 }
 const box=new THREE.BoxGeometry(1,1,1);assert.equal(make(box,'sleeve'),null);box.dispose();
 console.log('MG02 cosmetic geometry PASS',vertices);
+
+const world=new Function('THREE',source.slice(start,end)+'\nreturn foMG02WorldCloth;')(THREE);
+for(const kind of ['upperArm','forearm']){
+ const base=new THREE.CylinderGeometry(.045,.055,.24,16,8);
+ const original=base.getAttribute('position').array.slice();
+ const g=world(base,kind),p=g.getAttribute('position');
+ assert(g!==base&&g.userData.foMG02WorldCloth);
+ assert.equal(world(base,kind),g,'shared cache');
+ assert.deepEqual(g.index.array,base.index.array,'same topology');
+ assert.deepEqual(base.getAttribute('position').array,original,'source unmodified');
+ assert(p.array.every(Number.isFinite)&&g.getAttribute('normal').array.every(Number.isFinite));
+ assert(p.array.some((v,i)=>v!==original[i]),'visible surface change');
+ for(let i=0;i<p.count;i++){
+   assert.equal(p.getY(i),original[3*i+1]);
+   if(Math.abs(Math.abs(p.getY(i))-.12)<1e-6){
+     assert(Math.abs(p.getX(i)-original[3*i])<1e-7);
+     assert(Math.abs(p.getZ(i)-original[3*i+2])<1e-7);
+   }
+ }
+ g.dispose();base.dispose();
+}
+console.log('MG02 world garment topology and shared cache PASS');
