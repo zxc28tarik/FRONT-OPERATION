@@ -357,17 +357,26 @@ try{
      let state=s>>>0;
      Math.random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
    },seed);
-   report.visualComparison={seed,viewport:{width:1280,height:800},deviceScaleFactor:1,frames:[]};
-   for(const mode of ['deathmatch','bomb','rescue']){
+   // FO_MILIS34: repeat the same capture procedure and report exact-byte repeatability separately.
+   report.visualComparison={seed,viewport:{width:1280,height:800},deviceScaleFactor:1,frames:[],repeatability:[]};
+   for(const pass of [1,2])for(const mode of ['deathmatch','bomb','rescue']){
      await visual.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'load',timeout:80000});
      await visual.waitForFunction(()=>window.__foFactionQA?.ready(),null,{timeout:20000});
      await visual.evaluate(m=>window.__foFactionQA.start('red',m),mode);
      const capture=await visual.evaluate(()=>window.__foFactionQA.visualCaptureInfo());
      assert(capture.cameraPosition.every(Number.isFinite));
      assert(capture.cameraQuaternion.every(Number.isFinite));
-     const image='milis33-scene-'+mode+'.png';
-     await visual.screenshot({path:path.join(out,image),animations:'disabled'});
-     report.visualComparison.frames.push({mode,image,...capture});
+     const image=(pass===1?'milis33-scene-':'milis34-repeat-')+mode+'.png';
+     const png=await visual.screenshot({path:path.join(out,image),animations:'disabled'});
+     if(pass===1){
+       report.visualComparison.frames.push({mode,image,...capture});
+     }else{
+       const first=report.visualComparison.frames.find(frame=>frame.mode===mode);
+       const keys=Object.keys(capture);
+       const metadataEqual=keys.every(key=>JSON.stringify(first[key])===JSON.stringify(capture[key]));
+       const pngBytesEqual=png.equals(fs.readFileSync(path.join(out,first.image)));
+       report.visualComparison.repeatability.push({mode,firstImage:first.image,repeatImage:image,metadataEqual,pngBytesEqual});
+     }
    }
  } finally {await visual.close();}
  assert.deepEqual(report.errors,[]);
