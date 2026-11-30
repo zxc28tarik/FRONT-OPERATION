@@ -5780,10 +5780,11 @@
         if(!p)return [WEAPON_MATS.metalDark,WEAPON_MATS.gunmetal,WEAPON_MATS.metalSteel];
         if(foMilis11MetalCache.has(id))return foMilis11MetalCache.get(id);
         const grain=foMilis10RoughnessTexture();
+        // FO_MILIS21: keep stylized surfaces readable under the existing scene lights.
         const mats=[
-          new THREE.MeshStandardMaterial({color:p[0],roughness:.69,metalness:.48,roughnessMap:grain}),
-          new THREE.MeshStandardMaterial({color:p[1],roughness:.59,metalness:.53,roughnessMap:grain}),
-          new THREE.MeshStandardMaterial({color:p[2],roughness:.43,metalness:.63,roughnessMap:grain})
+          new THREE.MeshStandardMaterial({color:p[0],roughness:.76,metalness:.34,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[1],roughness:.63,metalness:.42,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[2],roughness:.47,metalness:.54,roughnessMap:grain})
         ];
         foMilis11MetalCache.set(id,mats);return mats;
       }
@@ -5844,13 +5845,13 @@
         for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
         milisGlove.map=foMilis20SurfaceTexture('matte');
         if(palette){
-          wood.color.setHex(palette[3]);wood.roughness=.78;
-          woodEdge.color.setHex(palette[4]);woodEdge.roughness=.88;
+          wood.color.setHex(palette[3]);wood.roughness=.72;
+          woodEdge.color.setHex(palette[4]);woodEdge.roughness=.84;
           wood.map=woodEdge.map=foMilis11WoodTexture();
-          steel.color.setHex(palette[1]);steel.roughness=.57;steel.metalness=.52;
-          edge.color.setHex(palette[2]);edge.roughness=.46;edge.metalness=.61;
-          patina.color.setHex(palette[0]);patina.roughness=.78;patina.metalness=.37;
-          wear.color.copy(edge.color).lerp(patina.color,.33);wear.roughness=.63;wear.metalness=.40;
+          steel.color.setHex(palette[1]);steel.roughness=.63;steel.metalness=.42;
+          edge.color.setHex(palette[2]);edge.roughness=.47;edge.metalness=.54;
+          patina.color.setHex(palette[0]);patina.roughness=.76;patina.metalness=.34;
+          wear.color.copy(edge.color).lerp(patina.color,.42);wear.roughness=.67;wear.metalness=.33;
           woodEdge.color.lerp(wood.color,.18);
           khaki.color.setHex(0x827962);
         }
@@ -6328,6 +6329,7 @@
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
         root.userData.foMilis20SurfaceArt=true;
+        if(palette)root.userData.foMilis21StylizedFinish=true;
         if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
       }
