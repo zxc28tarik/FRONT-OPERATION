@@ -5837,10 +5837,11 @@
         const steel=new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
               edge=new THREE.MeshStandardMaterial({color:0x727b76,roughness:.56,metalness:.65}),
               patina=new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46}),
-              milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
-              milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
-              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0}),
-              milisGlovePad=new THREE.MeshStandardMaterial({color:0x48433b,roughness:.93,metalness:0});
+              // FO_MILIS30: one authoritative character-fabric palette; distinguish cloth and leather.
+              milisSleeve=new THREE.MeshStandardMaterial({color:0x555047,roughness:.96,metalness:0}),
+              milisCuff=new THREE.MeshStandardMaterial({color:0x39352f,roughness:.98,metalness:0}),
+              milisGlove=new THREE.MeshStandardMaterial({color:0x383632,roughness:.81,metalness:0}),
+              milisGlovePad=new THREE.MeshStandardMaterial({color:0x4a4640,roughness:.93,metalness:0});
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
@@ -5858,12 +5859,6 @@
           woodEdge.color.lerp(wood.color,.18);
           khaki.color.setHex(0x827962);
         }
-        // FO_MILIS29: harmonize the fictional first-person character fabric palette.
-        // Preserve tonal separation; reuse existing materials and textures.
-        milisSleeve.color.setHex(0x555047);
-        milisCuff.color.setHex(0x39352f);
-        milisGlove.color.setHex(0x383632);
-        milisGlovePad.color.setHex(0x4a4640);
         const shell=(x,y,z,w,h,d,mat=steel)=>{
           // FO_MILIS28: soften only stylized decorative wood surfaces.
           // Existing envelope, positions and animation references stay identical.
