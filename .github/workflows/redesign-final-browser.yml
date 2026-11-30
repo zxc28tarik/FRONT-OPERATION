@@ -1,7 +1,7 @@
 name: REDESIGN final browser matrix
 on:
   push:
-    branches: ['fix/fo-redesign08-final']
+    branches: ['fix/fo-redesign08-final', 'integration/fo-recovery-20261130']
   workflow_dispatch:
 jobs:
   matrix:

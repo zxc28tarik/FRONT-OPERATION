@@ -43,6 +43,7 @@ class Object3D {
     this.scale = new Vector3(1, 1, 1);
     this.children = [];
     this.parent = null;
+    this.userData = {};
   }
   add(...children) {
     for (const child of children) {
@@ -74,12 +75,23 @@ const THREE = new Proxy({
 const militiaStub = "function foMilis02Assets(){const m=()=>new THREE.MeshStandardMaterial({color:0x555555});const outfit=()=>({cloth:m(),pants:m(),trim:m(),detail:m(),headwear:m(),clothContact:m(),pantsContact:m()});return {outfits:[outfit(),outfit()],jacketBody:{},jacketTrim:{},jacketDetail:{},headwear:[{},{},{}],eyes:[{},{}],beard:{},faceDark:m(),stubble:m(),weaponWood:m(),weaponBody:m(),weaponDark:m(),civilianFinishes:new Map()};}";
 assert.match(source,/FO_MILIS02_BEGIN[\s\S]*FO_MILIS02_END/,'militia V2 visual section');
 assert.match(extract('foMilis02Assets'),/g\.setAttribute\('position'/,'packed buffer geometry builder');
+// Include actual shared art dependencies in the isolated hierarchy VM.
+const materialStart=source.indexOf('      // FO_MILIS10_BEGIN: shared deterministic');
+const materialEnd=source.indexOf('      // FO_MILIS03_BEGIN viewmodel',materialStart);
+const worldStart=source.indexOf('      // FO_MILIS14: final decorative palette pass');
+const worldEnd=source.indexOf('      function foVisual01GarmentMaterial(',worldStart);
+assert.ok(materialStart>=0&&materialEnd>materialStart,'shared militia surface dependencies');
+assert.ok(worldStart>=0&&worldEnd>worldStart,'world surface cache dependencies');
+const materialCode=source.slice(materialStart,materialEnd);
+const worldCode=source.slice(worldStart,worldEnd);
 const modelCode = `let SOLDIER_SHARED = null;
 let SOLDIER_V11_DETAIL_GEOMETRIES = null;
 let FO_MILIS02_ASSETS = null;
 let foVisual01WoodCache=null;
 ${extract('foVisual01WoodSurface')}
 ${militiaStub}
+${materialCode}
+${worldCode}
 ${extract('foVisual01GarmentMaterial')}
 ${extract('foVisual01RecolorGarments')}
 ${extract('foVisual01WorldFinish')}

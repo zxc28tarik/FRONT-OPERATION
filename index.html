@@ -5645,6 +5645,9 @@
       function disposeViewmodel(group) {
         if (!group) return;
         const sharedSet = new Set([...Object.values(WEAPON_MATS),...V259_DETAIL_MATERIALS.values()]);
+        // FO_MILIS16: cached art materials are not owned by an individual model.
+        for(const finishes of foMilis11MetalCache.values())
+          for(const material of finishes)sharedSet.add(material);
         // V268: release each unique per-viewmodel resource only once.
         const disposedGeometries=new Set(),disposedMaterials=new Set();
         group.traverse((obj) => {
@@ -5804,12 +5807,85 @@
         return tex;
       }
       // FO_MILIS10_END shared finish.
+      // FO_MILIS11: shared stylized grain and individual art palettes.
+      const FO_MILIS11_PALETTES=Object.freeze({
+        akm:[0x30383b,0x465054,0x848981,0x865338,0x553323],
+        uzi:[0x33383b,0x4a5154,0x929891,0x665544,0x40362b],
+        svd:[0x353b38,0x515b54,0x999c8c,0x976b40,0x5d402b],
+        pkm:[0x303b37,0x46554c,0x828c81,0x75573a,0x453523],
+        tt33:[0x30343a,0x505961,0x9ba3a5,0x70503c,0x463126],
+        rpg7:[0x363c32,0x5b624d,0x888b78,0x906344,0x523928]
+      });
+      let foMilis11WoodMap=null;
+      function foMilis11WoodTexture(){
+        if(foMilis11WoodMap)return foMilis11WoodMap;
+        const n=64,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
+          // FO_MILIS25: broad stylized grain with a quieter fine pattern.
+          const warp=.65*Math.sin(v)+.35*Math.sin(2*v+u);
+          const broad=Math.sin(4*u+warp);
+          const fine=Math.sin(13*u+warp*1.8);
+          const h=(Math.imul(x+17,73856093)^Math.imul(y+43,19349663))>>>0;
+          const shade=Math.max(190,Math.min(255,236+broad*13+fine*5+(h%5)-2));
+          const k=(y*n+x)*4;
+          data[k]=shade;data[k+1]=shade;data[k+2]=shade;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS11_wood_shared';
+        foMilis11WoodMap=tex;return tex;
+      }
+      const foMilis11MetalCache=new Map();
+      function foMilis11MetalFinishes(id){
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return [WEAPON_MATS.metalDark,WEAPON_MATS.gunmetal,WEAPON_MATS.metalSteel];
+        if(foMilis11MetalCache.has(id))return foMilis11MetalCache.get(id);
+        const grain=foMilis10RoughnessTexture();
+        // FO_MILIS21: keep stylized surfaces readable under the existing scene lights.
+        const mats=[
+          new THREE.MeshStandardMaterial({color:p[0],roughness:.76,metalness:.34,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[1],roughness:.63,metalness:.42,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[2],roughness:.47,metalness:.54,roughnessMap:grain})
+        ];
+        foMilis11MetalCache.set(id,mats);return mats;
+      }
+      // FO_MILIS20: subtle stylized textile and matte surface patterns.
+      const foMilis20TextureCache=new Map();
+      function foMilis20SurfaceTexture(kind){
+        if(foMilis20TextureCache.has(kind))return foMilis20TextureCache.get(kind);
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const h=(Math.imul(x+23,73856093)^Math.imul(y+51,19349663))>>>0;
+          const pattern=kind==='cloth'
+            ? ((x+y)%4===0?-13:0)+(x%4===0||y%4===0?-6:0)
+            : (h%11)-5;
+          const v=Math.max(190,Math.min(255,244+pattern+(h%7)-3));
+          const k=(y*n+x)*4;
+          data[k]=v;data[k+1]=v;data[k+2]=v;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS20_'+kind;
+        foMilis20TextureCache.set(kind,tex);return tex;
+      }
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
-        const D=WEAPON_MATS.metalDark,M=WEAPON_MATS.gunmetal,S=WEAPON_MATS.metalSteel,
-              B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
+        const [D,M,S]=foMilis11MetalFinishes(id);
+        const B=WEAPON_MATS.brass,O=WEAPON_MATS.olivePaint;
+        const G=new THREE.MeshStandardMaterial({
+          color:0x353638,roughness:.91,metalness:.01,map:foMilis20SurfaceTexture('matte')
+        });
+        const palette=FO_MILIS11_PALETTES[id];
+        // FO_MILIS12: unify decorative finishes without changing geometry or sight behavior.
         const woodSurface=foVisual01WoodSurface();
         const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01,map:woodSurface}),
               woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94,map:woodSurface}),
@@ -5825,15 +5901,37 @@
         const steel=new THREE.MeshStandardMaterial({color:0x515b5b,roughness:.64,metalness:.68}),
               edge=new THREE.MeshStandardMaterial({color:0x727b76,roughness:.56,metalness:.65}),
               patina=new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46}),
-              milisSleeve=new THREE.MeshStandardMaterial({color:0x514b41,roughness:.96,metalness:0}),
-              milisCuff=new THREE.MeshStandardMaterial({color:0x322e29,roughness:.96,metalness:0}),
-              milisGlove=new THREE.MeshStandardMaterial({color:0x37332d,roughness:.86,metalness:0});
+              // FO_MILIS30: one authoritative character-fabric palette; distinguish cloth and leather.
+              milisSleeve=new THREE.MeshStandardMaterial({color:0x555047,roughness:.96,metalness:0}),
+              milisCuff=new THREE.MeshStandardMaterial({color:0x39352f,roughness:.98,metalness:0}),
+              milisGlove=new THREE.MeshStandardMaterial({color:0x383632,roughness:.81,metalness:0}),
+              milisGlovePad=new THREE.MeshStandardMaterial({color:0x4a4640,roughness:.93,metalness:0});
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
+        const textile=foMilis20SurfaceTexture('cloth');
+        for(const finish of [khaki,milisSleeve,milisCuff])finish.map=textile;
+        milisGlove.map=milisGlovePad.map=foMilis20SurfaceTexture('matte');
+        if(palette){
+          wood.color.setHex(palette[3]);wood.roughness=.72;
+          woodEdge.color.setHex(palette[4]);woodEdge.roughness=.84;
+          // FO_RECOVERY01: preserve the VISUAL01 main surface; MILIS grain remains on trim.
+          wood.map=woodSurface;woodEdge.map=foMilis11WoodTexture();
+          steel.color.setHex(palette[1]);steel.roughness=.63;steel.metalness=.42;
+          edge.color.setHex(palette[2]);edge.roughness=.47;edge.metalness=.54;
+          patina.color.setHex(palette[0]);patina.roughness=.76;patina.metalness=.34;
+          wear.color.copy(edge.color).lerp(patina.color,.42);wear.roughness=.67;wear.metalness=.33;
+          woodEdge.color.lerp(wood.color,.18);
+          khaki.color.setHex(0x827962);
+        }
         const shell=(x,y,z,w,h,d,mat=steel)=>{
-          const bevel=Math.min(.006,w*.10,h*.12,d*.045);
-          return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
+          // FO_MILIS28: soften only stylized decorative wood surfaces.
+          // Existing envelope, positions and animation references stay identical.
+          const decorativeWood=mat===wood||mat===woodEdge;
+          const bevel=decorativeWood
+            ? Math.min(.008,w*.13,h*.15,d*.055)
+            : Math.min(.006,w*.10,h*.12,d*.045);
+          return part(createV256ChamferedBox(w,h,d,bevel,decorativeWood?'pad':'angular'),mat,x,y,z);
         };
         const screw=(x,y,z)=>{
           const stud=part(new THREE.CylinderGeometry(.0042,.0042,.003,8),edge,x,y,z);
@@ -5869,6 +5967,11 @@
         const darkenedWood=new THREE.MeshStandardMaterial({
           color:0x483127,roughness:.91,metalness:0,map:woodSurface
         });
+        // FO_MILIS13: decorative wood inserts belong to the same surface family.
+        if(palette){
+          darkenedWood.color.copy(woodEdge.color).lerp(wood.color,.30);
+          darkenedWood.map=foMilis11WoodTexture();
+        }
         const frontRivet=(x,y,z,mat=edge)=>{
           const rivet=part(new THREE.CylinderGeometry(.0046,.0046,.0028,8),
             mat,x,y,z);
@@ -5892,8 +5995,8 @@
               if(!n.isMesh)return;
               if(n.material===WEAPON_MATS.sleeveFabric)n.material=milisSleeve;
               else if(n.material===WEAPON_MATS.sleeveCuff)n.material=milisCuff;
-              else if(n.material===WEAPON_MATS.gloveLeather||n.material===WEAPON_MATS.glovePad)
-                n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.gloveLeather)n.material=milisGlove;
+              else if(n.material===WEAPON_MATS.glovePad)n.material=milisGlovePad;
             });
             // FO_MILIS05: cuff band, cloth seam and soft glove knuckle panel.
             // These are children of the animated hand, not static weapon parts.
@@ -5901,10 +6004,10 @@
             band.position.set((side==='right'?1:-1)*.014,-.018,.055);
             band.rotation.x=Math.PI/2-.12;
             band.name='FO_MILIS05_cuff_band';h.add(band);
-            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisSleeve);
+            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisCuff);
             seam.position.set((side==='right'?1:-1)*.05,-.036,.113);
             seam.rotation.x=-.12;h.add(seam);
-            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisCuff);
+            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisGlovePad);
             knuckle.position.set(0,.015,-.004);
             knuckle.name='FO_MILIS05_glove_knuckle';h.add(knuckle);
             h.userData.foMilis05Hand=true;
@@ -6065,10 +6168,10 @@
           // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
           // Transparent front lens allows the target scene to remain visible in ADS.
           const scopeShell=new THREE.MeshStandardMaterial({
-            color:0x2f3738,roughness:.62,metalness:.39,side:THREE.DoubleSide
+            color:palette[0],roughness:.68,metalness:.39,roughnessMap:metalGrain,side:THREE.DoubleSide
           });
           const scopeGlass=new THREE.MeshBasicMaterial({
-            color:0x275855,transparent:true,opacity:.39,
+            color:0x356061,transparent:true,opacity:.39,
             depthWrite:false,side:THREE.DoubleSide
           });
           const scopeTube=part(new THREE.CylinderGeometry(.024,.024,.263,16,1,true),
@@ -6076,18 +6179,25 @@
           scopeTube.rotation.x=Math.PI/2;
           scopeTube.name='FO_MILIS05_scope_open_tube';
           const scopeObjective=part(new THREE.CylinderGeometry(.035,.035,.034,16,1,true),
-            M,.020,.098,-.235);
+            scopeShell,.020,.098,-.235);
           scopeObjective.rotation.x=Math.PI/2;
           const scopeEyepiece=part(new THREE.CylinderGeometry(.028,.028,.034,16,1,true),
-            M,.020,.098,.015);
+            scopeShell,.020,.098,.015);
           scopeEyepiece.rotation.x=Math.PI/2;
           const rearRing=part(new THREE.TorusGeometry(.025,.0035,7,18),
             wear,.020,.098,.033);
           rearRing.name='FO_MILIS05_scope_ocular';
+          const frontTrim=part(new THREE.TorusGeometry(.032,.003,6,16),wear,.020,.098,-.252);
+          frontTrim.name='FO_MILIS13_scope_front_trim';
           const frontLens=part(new THREE.CircleGeometry(.023,18),
             scopeGlass,.020,.098,-.252);
           frontLens.name='FO_MILIS05_scope_front_glass';
-          for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
+          // FO_MILIS13: decorative rings are shells, not opaque filled disks.
+          for(const z of [-.16,-.040]){
+            const trim=part(new THREE.TorusGeometry(.025,.0035,6,16),
+              wear,.020,.098,z);
+            trim.name='FO_MILIS13_scope_trim';
+          }
           // Side-mounted optic base and light adjustment turrets.
           rail([.038,.074,.016],[.050,.041,.045],.005,M);
           shell(.049,.042,-.069,.016,.016,.152,patina);
@@ -6292,6 +6402,11 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
+        root.userData.foMilis20SurfaceArt=true;
+        root.userData.foMilis25TextureArt=true;
+        root.userData.foMilis27HandFinish=true;
+        if(palette)root.userData.foMilis21StylizedFinish=true;
+        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
       }
       // FO_MILIS03_END viewmodel
@@ -7596,11 +7711,16 @@
               };
             }
             const Q=G.foMilisWorld;
+            // FO_MILIS23: mark the existing decorative textile for palette parity.
+            sling.userData=sling.userData||{};
+            sling.userData.foMilis15TrimFinish='textile';
             rail.visible=false;
             handguard.material=(isCompact?Q.oldMetal:Q.wood);
             const trim=(geo,mat,x,y,z,sx,sy,sz)=>{
               // Nested under the existing handguard: preserve original pivot child count.
               const p=createLimbMesh(geo,mat,false);
+              // FO_MILIS15: retain decorative material identity through legacy art passes.
+              p.userData.foMilis15TrimFinish=mat===Q.wood?'wood':mat===Q.timber?'woodEdge':mat===Q.olive?'paint':'dark';
               const parent=handguard;
               p.position.set((x-parent.position.x)/(parent.scale.x||1),
                 (y-parent.position.y)/(parent.scale.y||1),
@@ -9946,6 +10066,29 @@
           weaponDark:new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46})};
         return FO_MILIS02_ASSETS;
       }
+      // FO_MILIS14: final decorative palette pass after inherited soldier art.
+      const foMilis14WorldFinishCache=new Map();
+      function foMilis14WorldFinish(id){
+        if(foMilis14WorldFinishCache.has(id))return foMilis14WorldFinishCache.get(id);
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return null;
+        const [dark,body,steel]=foMilis11MetalFinishes(id);
+        const wood=new THREE.MeshStandardMaterial({
+          color:p[3],roughness:.72,metalness:.01,map:foVisual01WoodSurface()
+        });
+        const woodEdge=new THREE.MeshStandardMaterial({
+          color:p[4],roughness:.84,metalness:.01,map:foMilis11WoodTexture()
+        });
+        const paint=new THREE.MeshStandardMaterial({
+          color:0x626a50,roughness:.78,metalness:.1
+        });
+        const textile=new THREE.MeshStandardMaterial({
+          color:0x827962,roughness:.97,map:foMilis20SurfaceTexture('cloth')
+        });
+        const finish={dark,body,steel,wood,woodEdge,paint,textile};
+        foMilis14WorldFinishCache.set(id,finish);
+        return finish;
+      }
       function foVisual01GarmentMaterial(mesh,outfit,kind){
         const colors=mesh.geometry?.getAttribute?.('color');
         return colors&&mesh.material?.vertexColors===true?outfit[kind+'Contact']:outfit[kind];
@@ -10078,6 +10221,34 @@
         model.root.userData.foMilisWeapon={
           assault:'akm',medic:'uzi',engineer:'uzi',sniper:'svd',heavy:'pkm'
         }[classId]||'akm';
+        // Apply after legacy colour overrides. Only tagged decorative meshes,
+        // never uniforms, transparent effects, transforms or animation state.
+        const finish=foMilis14WorldFinish(model.root.userData.foMilisWeapon);
+        if(finish&&model.weaponPivot){
+          const wooden=classId==='assault'||classId==='sniper'||classId==='heavy';
+          const roles={body:finish.body,steel:finish.steel,optic:finish.dark,
+            dark:finish.dark,stock:wooden?finish.wood:finish.dark,
+            guard:classId==='assault'||classId==='sniper'?finish.wood:classId==='heavy'?finish.body:finish.dark,magazine:finish.dark,painted:finish.paint};
+          for(const n of model.weaponPivot.children){
+            const role=n.userData?.v263Part;
+            if(n.isMesh&&n!==model.muzzleFlash&&!Array.isArray(n.material)&&
+              n.material&&!n.material.transparent&&Object.prototype.hasOwnProperty.call(roles,role)){
+              n.material=roles[role];
+              n.userData.foMilis14Finish=true;
+            }
+          }
+          // Only explicitly tagged nested art; leave all other descendant surfaces alone.
+          model.weaponPivot.traverse(n=>{
+            const role=n.userData?.foMilis15TrimFinish;
+            if(n.isMesh&&n.material&&!Array.isArray(n.material)&&!n.material.transparent&&
+              Object.prototype.hasOwnProperty.call(finish,role)){
+              n.material=finish[role];
+              n.userData.foMilis15Finish=true;
+            }
+          });
+          model.root.userData.foMilis14WorldPalette=model.root.userData.foMilisWeapon;
+          model.root.userData.foMilis15NestedFinish=true;
+        }
         return model;
       }
       // FO_MILIS02_END
@@ -14354,6 +14525,8 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(proto===Object.prototype||proto===null)for(const item of Object.values(value))visit(item);
         };
         visit(SOLDIER_SHARED);visit(SOLDIER_V11_DETAIL_GEOMETRIES);visit(V273_MUZZLE_ASSETS);
+        // FO_MILIS16: preserve session-wide art caches even between empty scenes.
+        visit(foMilis11MetalCache);visit(foMilis14WorldFinishCache);
         visit(FO_MILIS02_ASSETS); // persistent militia outfit and weapon art caches
         foV344SoldierResources(liveScene,shared);
         for(const root of roots)foV344SoldierResources(root,retired);

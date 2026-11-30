@@ -15,6 +15,7 @@ on:
       - art/fo-ai-visual03
       - art/fo-ai-visual04
       - art/fo-ai-visual05
+      - integration/fo-recovery-20261130
   workflow_dispatch:
 permissions:
   contents: read
