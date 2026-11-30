@@ -12,6 +12,12 @@ assert(src.includes('FO_FACTION01_BEGIN arsenal')&&src.includes('FO_FACTION02_BE
 const hook=String.raw`
 window.__foFactionQA={
  ready:()=>!!FO_MAPS.deathmatch&&!!document.getElementById('fo-faction-red'),
+ visualCaptureInfo(){
+   const size=renderer.getSize(new THREE.Vector2());
+   return {cameraPosition:camera.position.toArray(),cameraQuaternion:camera.quaternion.toArray(),
+     projection:camera.projectionMatrix.toArray(),width:size.x,height:size.y,
+     pixelRatio:renderer.getPixelRatio()};
+ },
  milisWeapon(id){
    if(player.team!=='red')throw Error('militia preview requires red player');
    buildViewmodel(id);
@@ -339,6 +345,31 @@ try{
  await page.screenshot({path:path.join(out,'faction-molotov.png'),animations:'disabled'});
  report.reset=await page.evaluate(()=>window.__foFactionQA.reset());
  assert(report.reset.before>0&&report.reset.after===0&&report.reset.released);
+ // FO_MILIS33: independent seeded scene snapshots, without changing the normal acceptance run.
+ const visual=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
+ try {
+   visual.on('pageerror',e=>report.errors.push(String(e)));
+   await visual.route('https://cdn.tailwindcss.com/**',r=>r.fulfill({contentType:'text/javascript',body:''}));
+   await visual.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
+   const seed=3302026;
+   await visual.addInitScript(s=>{
+     window.requestAnimationFrame=()=>1;
+     let state=s>>>0;
+     Math.random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+   },seed);
+   report.visualComparison={seed,viewport:{width:1280,height:800},deviceScaleFactor:1,frames:[]};
+   for(const mode of ['deathmatch','bomb','rescue']){
+     await visual.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'load',timeout:80000});
+     await visual.waitForFunction(()=>window.__foFactionQA?.ready(),null,{timeout:20000});
+     await visual.evaluate(m=>window.__foFactionQA.start('red',m),mode);
+     const capture=await visual.evaluate(()=>window.__foFactionQA.visualCaptureInfo());
+     assert(capture.cameraPosition.every(Number.isFinite));
+     assert(capture.cameraQuaternion.every(Number.isFinite));
+     const image='milis33-scene-'+mode+'.png';
+     await visual.screenshot({path:path.join(out,image),animations:'disabled'});
+     report.visualComparison.frames.push({mode,image,...capture});
+   }
+ } finally {await visual.close();}
  assert.deepEqual(report.errors,[]);
  fs.writeFileSync(path.join(out,'faction01-report.json'),JSON.stringify(report,null,2));
  console.log('PASS MILIS10 Chromium/WebGL: metal finishes, reload poses and exact restore; 7 militia weapons, 6 ADS sights, 3 modes, Molotov');
