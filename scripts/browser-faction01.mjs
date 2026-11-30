@@ -75,6 +75,24 @@ window.__foFactionQA={
    });
    if(id!=='molotov'&&metalMeshCount<2)
      throw Error('MILIS10 metal finish not applied to weapon '+id);
+   // MILIS22: record actual decorative surface usage, not merely metadata.
+   const surfaceCounts={wood:0,cloth:0,matte:0};
+   const textureNames={'FO_MILIS11_wood_shared':'wood','FO_MILIS20_cloth':'cloth','FO_MILIS20_matte':'matte'};
+   root.traverse(n=>{
+     if(!n.isMesh)return;
+     for(const m of (Array.isArray(n.material)?n.material:[n.material])){
+       const role=textureNames[m?.map?.name];
+       if(role)surfaceCounts[role]++;
+       if(m?.isMeshStandardMaterial&&(!Number.isFinite(m.roughness)||!Number.isFinite(m.metalness)))
+         throw Error('non-finite visual material '+id);
+     }
+   });
+   if(!root.userData.foMilis20SurfaceArt||!surfaceCounts.cloth||!surfaceCounts.matte)
+     throw Error('missing decorative textile or matte finish '+id);
+   if(id!=='molotov'&&root.userData.foMilis11SurfacePalette!==id)
+     throw Error('incorrect decorative palette '+id);
+   if(foMilis20SurfaceTexture('cloth')===foMilis20SurfaceTexture('matte'))
+     throw Error('decorative texture cache aliases distinct surfaces');
    let milis10Motion=null;
    if(id!=='molotov'){
      const pose=vmRefs.v287Pose;
@@ -131,7 +149,7 @@ window.__foFactionQA={
      role:b.classId,weapon:b.mesh?.weaponPivot?.userData?.foMilisWorldWeapon||null
    }));
    return {id,meshes,triangles,hands:actualHands.length,batching,
-     metalMeshCount,milis10Motion,
+     metalMeshCount,milis10Motion,surfaceCounts,
      cameraScale:root.scale.x,muzzle:[vmRefs.muzzlePoint.position.x,
       vmRefs.muzzlePoint.position.y,vmRefs.muzzlePoint.position.z],
      flash,shot:!!shot,world,
