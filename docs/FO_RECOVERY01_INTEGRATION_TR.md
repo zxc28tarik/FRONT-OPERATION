@@ -15,3 +15,9 @@
 - scripts/browser-faction01.mjs: 4 exact hunks, 0 contextual groups, 4 reversible edits
 - scripts/check-soldier-scene.mjs: 1 exact hunks, 2 contextual groups, 4 reversible edits
 - Genel regresyon, gerçek Three.js/Chromium ve REDESIGN son tarayıcı matrisine aday dal eklendi. Sonuçlar henüz alınmadı; bu kayıt PASS değildir. Main birleştirmesi ancak kabul kanıtı ile. Eski kaynak dallar silinmez.
+
+## RECOVERY02 — 30 Kasım 2026
+- Aday 9f808d3271821bdcfaa61142eec29a4610b2bec8: genel CI 46433665652, gerçek Three.js/Chromium 46433665722, REDESIGN matrisi 46433665711 PASS. PR üzerindeki dokuz diğer kontrol FAIL; sekizinde tarihsel kaynak eşitliği, birinde izole tarayıcı malzeme bağımlılığı hatası görüldü.
+- İzole karakter tarayıcı testine üretimdeki gerçek ortak materyal kaynak bölümü eklendi. Oyun kodu değişmedi.
+- Sekiz tarihsel testin kendisi değiştirilmedi. Sabit main e9e1bbc974211ca512b22ec0b215f79c9c536600 ile aday aynı test dosyalarını ayrı worktree'lerde çalıştırır; hata eşleşmesi yalnız sınıflandırmadır, tarihsel testi PASS yapmaz. Ham loglar saklanır. Sonuç henüz alınmadı.
+- Birleşik adayın main'e aktarımı açık; tüm yeni hatalar çözülmeli. Eski denge ve C5 taslağı ayrı değerlendirmede.
