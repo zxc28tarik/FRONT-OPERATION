@@ -5861,6 +5861,11 @@
         const darkenedWood=new THREE.MeshStandardMaterial({
           color:0x483127,roughness:.91,metalness:0
         });
+        // FO_MILIS13: decorative wood inserts belong to the same surface family.
+        if(palette){
+          darkenedWood.color.copy(woodEdge.color).lerp(wood.color,.30);
+          darkenedWood.map=foMilis11WoodTexture();
+        }
         const frontRivet=(x,y,z,mat=edge)=>{
           const rivet=part(new THREE.CylinderGeometry(.0046,.0046,.0028,8),
             mat,x,y,z);
@@ -6068,18 +6073,25 @@
           scopeTube.rotation.x=Math.PI/2;
           scopeTube.name='FO_MILIS05_scope_open_tube';
           const scopeObjective=part(new THREE.CylinderGeometry(.035,.035,.034,16,1,true),
-            M,.020,.098,-.235);
+            scopeShell,.020,.098,-.235);
           scopeObjective.rotation.x=Math.PI/2;
           const scopeEyepiece=part(new THREE.CylinderGeometry(.028,.028,.034,16,1,true),
-            M,.020,.098,.015);
+            scopeShell,.020,.098,.015);
           scopeEyepiece.rotation.x=Math.PI/2;
           const rearRing=part(new THREE.TorusGeometry(.025,.0035,7,18),
             wear,.020,.098,.033);
           rearRing.name='FO_MILIS05_scope_ocular';
+          const frontTrim=part(new THREE.TorusGeometry(.032,.003,6,16),wear,.020,.098,-.252);
+          frontTrim.name='FO_MILIS13_scope_front_trim';
           const frontLens=part(new THREE.CircleGeometry(.023,18),
             scopeGlass,.020,.098,-.252);
           frontLens.name='FO_MILIS05_scope_front_glass';
-          for(const z of [-.16,-.040])rod(.020,.098,z,.029,.013,wear,12);
+          // FO_MILIS13: decorative rings are shells, not opaque filled disks.
+          for(const z of [-.16,-.040]){
+            const trim=part(new THREE.TorusGeometry(.025,.0035,6,16),
+              wear,.020,.098,z);
+            trim.name='FO_MILIS13_scope_trim';
+          }
           // Side-mounted optic base and light adjustment turrets.
           rail([.038,.074,.016],[.050,.041,.045],.005,M);
           shell(.049,.042,-.069,.016,.016,.152,patina);
@@ -6284,7 +6296,7 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
-        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;}
+        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
         return true;
       }
       // FO_MILIS03_END viewmodel
