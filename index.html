@@ -5741,12 +5741,56 @@
         return tex;
       }
       // FO_MILIS10_END shared finish.
+      // FO_MILIS11: shared stylized grain and individual art palettes.
+      const FO_MILIS11_PALETTES=Object.freeze({
+        akm:[0x30383b,0x465054,0x848981,0x865338,0x553323],
+        uzi:[0x33383b,0x4a5154,0x929891,0x665544,0x40362b],
+        svd:[0x353b38,0x515b54,0x999c8c,0x976b40,0x5d402b],
+        pkm:[0x303b37,0x46554c,0x828c81,0x75573a,0x453523],
+        tt33:[0x30343a,0x505961,0x9ba3a5,0x70503c,0x463126],
+        rpg7:[0x363c32,0x5b624d,0x888b78,0x906344,0x523928]
+      });
+      let foMilis11WoodMap=null;
+      function foMilis11WoodTexture(){
+        if(foMilis11WoodMap)return foMilis11WoodMap;
+        const n=64,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
+          const warp=.45*Math.sin(v)+.25*Math.sin(2*v+u);
+          const grain=Math.sin(11*u+warp)+.43*Math.sin(23*u+2*warp);
+          const h=(Math.imul(x+17,73856093)^Math.imul(y+43,19349663))>>>0;
+          const shade=Math.max(180,Math.min(255,235+grain*12+(h%9)-4));
+          const k=(y*n+x)*4;
+          data[k]=shade;data[k+1]=shade;data[k+2]=shade;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS11_wood_shared';
+        foMilis11WoodMap=tex;return tex;
+      }
+      const foMilis11MetalCache=new Map();
+      function foMilis11MetalFinishes(id){
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return [WEAPON_MATS.metalDark,WEAPON_MATS.gunmetal,WEAPON_MATS.metalSteel];
+        if(foMilis11MetalCache.has(id))return foMilis11MetalCache.get(id);
+        const grain=foMilis10RoughnessTexture();
+        const mats=[
+          new THREE.MeshStandardMaterial({color:p[0],roughness:.69,metalness:.48,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[1],roughness:.59,metalness:.53,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[2],roughness:.43,metalness:.63,roughnessMap:grain})
+        ];
+        foMilis11MetalCache.set(id,mats);return mats;
+      }
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
       function foBuildMilisViewmodel(id,root,refs){
         if(!['akm','uzi','svd','pkm','tt33','rpg7','molotov'].includes(id))return false;
-        const D=WEAPON_MATS.metalDark,M=WEAPON_MATS.gunmetal,S=WEAPON_MATS.metalSteel,
-              B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
+        const [D,M,S]=foMilis11MetalFinishes(id);
+        const B=WEAPON_MATS.brass,G=WEAPON_MATS.rubberGrip,O=WEAPON_MATS.olivePaint;
+        const palette=FO_MILIS11_PALETTES[id];
         const wood=new THREE.MeshStandardMaterial({color:0x694632,roughness:.89,metalness:.01}),
               woodEdge=new THREE.MeshStandardMaterial({color:0x38261e,roughness:.94}),
               wear=new THREE.MeshStandardMaterial({color:0x65706b,roughness:.67,metalness:.56}),
@@ -5767,6 +5811,15 @@
         // FO_MILIS10: zero additional meshes; cached per-session roughness.
         const metalGrain=foMilis10RoughnessTexture();
         for(const finish of [steel,edge,patina,wear])finish.roughnessMap=metalGrain;
+        if(palette){
+          wood.color.setHex(palette[3]);wood.roughness=.78;
+          woodEdge.color.setHex(palette[4]);woodEdge.roughness=.88;
+          wood.map=woodEdge.map=foMilis11WoodTexture();
+          steel.color.setHex(palette[1]);steel.roughness=.57;steel.metalness=.52;
+          edge.color.setHex(palette[2]);edge.roughness=.46;edge.metalness=.61;
+          patina.color.setHex(palette[0]);patina.roughness=.78;patina.metalness=.37;
+          wear.color.setHex(palette[2]);wear.roughness=.63;wear.metalness=.40;
+        }
         const shell=(x,y,z,w,h,d,mat=steel)=>{
           const bevel=Math.min(.006,w*.10,h*.12,d*.045);
           return part(createV256ChamferedBox(w,h,d,bevel,'angular'),mat,x,y,z);
@@ -6228,6 +6281,7 @@
         root.userData.foMilisModelId=id;
         root.userData.foMilis05ArtOnly=true;
         root.userData.foMilis10MetalRoughness=true;
+        if(palette)root.userData.foMilis11SurfacePalette=id;
         return true;
       }
       // FO_MILIS03_END viewmodel
@@ -7430,10 +7484,10 @@
           if(team==='red'){
             if(!G.foMilisWorld){
               G.foMilisWorld={
-                wood:new THREE.MeshStandardMaterial({color:0x644633,roughness:.92}),
-                timber:new THREE.MeshStandardMaterial({color:0x38291f,roughness:.95}),
-                oldMetal:new THREE.MeshStandardMaterial({color:0x343a3d,roughness:.64,metalness:.44}),
-                olive:new THREE.MeshStandardMaterial({color:0x565d43,roughness:.84,metalness:.1})
+                wood:new THREE.MeshStandardMaterial({color:0x865b3c,roughness:.83,map:foMilis11WoodTexture()}),
+                timber:new THREE.MeshStandardMaterial({color:0x503626,roughness:.88,map:foMilis11WoodTexture()}),
+                oldMetal:new THREE.MeshStandardMaterial({color:0x46514d,roughness:.66,metalness:.44,roughnessMap:foMilis10RoughnessTexture()}),
+                olive:new THREE.MeshStandardMaterial({color:0x626a50,roughness:.78,metalness:.1})
               };
             }
             const Q=G.foMilisWorld;
