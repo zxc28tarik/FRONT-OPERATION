@@ -18,6 +18,28 @@ window.__foFactionQA={
      projection:camera.projectionMatrix.toArray(),width:size.x,height:size.y,
      pixelRatio:renderer.getPixelRatio()};
  },
+ clothingPreview(role){
+   if(player.team!=='red')throw Error('wrong clothing preview team');
+   initPlayerLoadout(role);
+   const hands=currentViewmodelMesh.children.filter(n=>n.userData?.foMilis05Hand);
+   if(!hands.length)throw Error('missing character clothing');
+   const result=hands.map(h=>{
+     const colors=new Set(),cloth=[];
+     h.traverse(n=>{
+       if(!n.isMesh)return;
+       const materials=Array.isArray(n.material)?n.material:[n.material];
+       for(const m of materials)if(m?.color)colors.add(m.color.getHex());
+       if(n.geometry?.userData?.foMG02Fabric){
+         const p=n.geometry.getAttribute('position');
+         cloth.push({kind:n.geometry.userData.foMG02Fabric,vertices:p.count,
+           finite:Array.from(p.array).every(Number.isFinite)});
+       }
+     });
+     return {colors:Array.from(colors),cloth};
+   });
+   renderer.render(scene,camera);renderer.getContext().finish();
+   return {role:player.classId,hands:result};
+ },
  milisWeapon(id){
    if(player.team!=='red')throw Error('militia preview requires red player');
    buildViewmodel(id);
@@ -298,6 +320,24 @@ try{
    report.scenarios.push({mode,team,...r,image:fn});
  }
  // Verify distinctive full-resolution militia viewmodels and presentation-only world identity.
+ await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
+ report.clothing=[];
+ const profiles={
+   assault:[0x454c4a,0x303638,0x343634,0x454946],
+   medic:[0x536064,0x414c50,0x373c3e,0x50595a],
+   engineer:[0x605a52,0x45423e,0x3d3936,0x57524b]
+ };
+ for(const [role,colors] of Object.entries(profiles)){
+   const r=await page.evaluate(role=>window.__foFactionQA.clothingPreview(role),role);
+   assert.equal(r.role,role);
+   const visibleColors=new Set(r.hands.flatMap(h=>h.colors));
+   for(const color of colors)assert(visibleColors.has(color),'missing class clothing palette '+role+' '+color);
+   const cloth=r.hands.flatMap(h=>h.cloth);
+   assert(cloth.some(n=>n.kind==='sleeve')&&cloth.every(n=>n.finite&&n.vertices>0),'missing class cloth geometry '+role);
+   const image='mg04-clothing-'+role+'.png';
+   await page.screenshot({path:path.join(out,image),animations:'disabled'});
+   report.clothing.push({...r,image});
+ }
  await page.evaluate(()=>window.__foFactionQA.start('red','deathmatch'));
  report.weapons=[];
  for(const id of ['akm','uzi','svd','pkm','tt33','rpg7','molotov']){

@@ -120,3 +120,10 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - d905a9c: geometri 46514644680, izole WebGL 46514644741 ve faction 46514644594 PASS. Genel CI 46514644552 FAIL: izole sahne testinin eski mock varlık nesnesinde classGarments yok. Gerçek JS parse ve 12 kaynak koruma kontrolü PASS. Mevcut eski geometriye güvenli fallback eklendi; testler gevşetilmedi.
 - Üç sınıfa ayrı sivil kol kumaşı, manşet ve eldiven renk paleti, kumaş yüzeyinin farklı kozmetik kıvrım formu. Sıhhiye ve mühendis aynı ekran ekipmanı kullansa da kıyafet profili gerçek sınıftan gelir. Diğer sınıflar eski görsel yolu kullanır. Yalnız kıyafet yüzeyi; el/ekipman konumu, poz, animasyon, oyun kuralları ve mesh/üçgen bütçesi korunur.
 - Yeni geometri testi üç ayrı silüet, renk profili, sonlu vertex, sabit uçlar ve üçgen eşitliği. Tüm inline JS parse edildi; sekiz düzenleme tersine alındığında önceki kaynak birebir. Yeni CI ve karşılaştırmalı ekran görüntüsü henüz doğrulanmadı. Paket B ve Paket A'nın hareket kabulü açık. Main değişmedi.
+
+
+## MG03–04 — Ayrı sınıf görsel kabul kontrolü
+- 71511ca6: geometri 46515272709, genel CI 46515272782, izole WebGL 46515272628, faction 46515272673 tamamlandı/PASS; önceki mock uyumsuzluğu giderildi.
+- Üçüncü şahıs artifact 15425021422 ile Paket A artifact 15422222192 karşılaştırıldı. Aynı garment karelerinde mutlak RGB ortalama farkı (0–255) hücum 0.087, sıhhiye 0.231, mühendis 0.216. Bu kalite puanı değil. Yaka ve cep farkları görünür ama sınıfları güçlü biçimde ayıran bir kalite sıçraması henüz yok.
+- Önceki birinci şahıs artifact 15424407005'te üç ayrı sınıf kıyafet kaydı yok. Chromium testine gerçek sınıf seçimiyle üç ayrı kumaş/elden renk ve sonlu geometri doğrulaması, ayrı görüntü ve rapor eklendi. Önceki testler korunur; bu commit yalnız test ve belge değişikliği, üretim HTML aynı.
+- Yeni test sonuçları, kullanıcı görsel kabulü ve hareketli kabul açık. Paket B kapatılmadı, main değişmedi.
