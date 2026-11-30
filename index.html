@@ -5858,6 +5858,12 @@
           woodEdge.color.lerp(wood.color,.18);
           khaki.color.setHex(0x827962);
         }
+        // FO_MILIS29: harmonize the fictional first-person character fabric palette.
+        // Preserve tonal separation; reuse existing materials and textures.
+        milisSleeve.color.setHex(0x555047);
+        milisCuff.color.setHex(0x39352f);
+        milisGlove.color.setHex(0x383632);
+        milisGlovePad.color.setHex(0x4a4640);
         const shell=(x,y,z,w,h,d,mat=steel)=>{
           // FO_MILIS28: soften only stylized decorative wood surfaces.
           // Existing envelope, positions and animation references stay identical.
