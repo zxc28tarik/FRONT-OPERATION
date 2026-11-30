@@ -5582,6 +5582,9 @@
       function disposeViewmodel(group) {
         if (!group) return;
         const sharedSet = new Set([...Object.values(WEAPON_MATS),...V259_DETAIL_MATERIALS.values()]);
+        // FO_MILIS16: cached art materials are not owned by an individual model.
+        for(const finishes of foMilis11MetalCache.values())
+          for(const material of finishes)sharedSet.add(material);
         // V268: release each unique per-viewmodel resource only once.
         const disposedGeometries=new Set(),disposedMaterials=new Set();
         group.traverse((obj) => {
@@ -14147,6 +14150,8 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(proto===Object.prototype||proto===null)for(const item of Object.values(value))visit(item);
         };
         visit(SOLDIER_SHARED);visit(SOLDIER_V11_DETAIL_GEOMETRIES);visit(V273_MUZZLE_ASSETS);
+        // FO_MILIS16: preserve session-wide art caches even between empty scenes.
+        visit(foMilis11MetalCache);visit(foMilis14WorldFinishCache);
         foV344SoldierResources(liveScene,shared);
         for(const root of roots)foV344SoldierResources(root,retired);
         let released=0;
