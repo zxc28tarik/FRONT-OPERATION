@@ -7511,6 +7511,8 @@
             const trim=(geo,mat,x,y,z,sx,sy,sz)=>{
               // Nested under the existing handguard: preserve original pivot child count.
               const p=createLimbMesh(geo,mat,false);
+              // FO_MILIS15: retain decorative material identity through legacy art passes.
+              p.userData.foMilis15TrimFinish=mat===Q.wood?'wood':mat===Q.timber?'woodEdge':mat===Q.olive?'paint':'dark';
               const parent=handguard;
               p.position.set((x-parent.position.x)/(parent.scale.x||1),
                 (y-parent.position.y)/(parent.scale.y||1),
@@ -9779,7 +9781,13 @@
         const wood=new THREE.MeshStandardMaterial({
           color:p[3],roughness:.83,metalness:.01,map:foMilis11WoodTexture()
         });
-        const finish={dark,body,steel,wood};
+        const woodEdge=new THREE.MeshStandardMaterial({
+          color:p[4],roughness:.88,metalness:.01,map:foMilis11WoodTexture()
+        });
+        const paint=new THREE.MeshStandardMaterial({
+          color:0x626a50,roughness:.78,metalness:.1
+        });
+        const finish={dark,body,steel,wood,woodEdge,paint};
         foMilis14WorldFinishCache.set(id,finish);
         return finish;
       }
@@ -9883,7 +9891,7 @@
           const wooden=classId==='assault'||classId==='sniper'||classId==='heavy';
           const roles={body:finish.body,steel:finish.steel,optic:finish.dark,
             dark:finish.dark,stock:wooden?finish.wood:finish.dark,
-            guard:wooden?finish.wood:finish.dark,magazine:finish.dark};
+            guard:classId==='assault'||classId==='sniper'?finish.wood:finish.dark,magazine:finish.dark,painted:finish.paint};
           for(const n of model.weaponPivot.children){
             const role=n.userData?.v263Part;
             if(n.isMesh&&n!==model.muzzleFlash&&!Array.isArray(n.material)&&
@@ -9892,7 +9900,17 @@
               n.userData.foMilis14Finish=true;
             }
           }
+          // Only explicitly tagged nested art; leave all other descendant surfaces alone.
+          model.weaponPivot.traverse(n=>{
+            const role=n.userData?.foMilis15TrimFinish;
+            if(n.isMesh&&n.material&&!Array.isArray(n.material)&&!n.material.transparent&&
+              Object.prototype.hasOwnProperty.call(finish,role)){
+              n.material=finish[role];
+              n.userData.foMilis15Finish=true;
+            }
+          });
           model.root.userData.foMilis14WorldPalette=model.root.userData.foMilisWeapon;
+          model.root.userData.foMilis15NestedFinish=true;
         }
         return model;
       }
