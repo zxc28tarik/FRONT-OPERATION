@@ -1,0 +1,20 @@
+name: MG09 downloadable HTML
+on:
+  push:
+    branches: [export/fo-mg09-html]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test "$(git hash-object index.html)" = c6459b3076a7653472e1165ceb46e07f75151848
+          cp index.html FRONT-OPERATION-MG09.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FRONT-OPERATION-MG09-HTML
+          path: FRONT-OPERATION-MG09.html
+          if-no-files-found: error
+          retention-days: 30
