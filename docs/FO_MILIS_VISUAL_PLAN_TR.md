@@ -133,3 +133,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - f95971c9: 46522218331 genel CI, 46522218519 geometri, 46522218634 izole WebGL, 46522218377 üç sınıf dahil faction Chromium PASS. Birinci şahıs artifact 15428112641; bu tur piksel karşılaştırması yapılmadı.
 - Hücum koyu omuz roba/yan kumaş panelleri, sıhhiye daha sade ön yüz ve hafif yan daralma, mühendis geniş çizgili iş gömleği deseni. Sadece sivil göğüs/karın kumaş vertex konumu (sınırlı yan kontur) ve vertex renkleri; mevcut iki kostümün malzemeleri, ön/arka derinlik, Y, uç halkalar, indeks, mesh sayısı, ekipman, poz, animasyon, oyun kuralları korunur. Yakın/uzak kumaş profili mevcut LOD yüzeyinden cache edilir; GPU bellek artışı henüz ölçülmedi.
 - Sayısal geometri ve üç ayrı renk deseni testi, WebGL'de üç sınıf için gövde panelleri ve yakın/uzak/yakın geri dönüş testi eklendi. Inline JS parse ve kaynak geri dönüş kapsamı PASS; yeni CI ve görüntü kabulü açık. Main değişmedi; Paket B kapanmadı.
+
+
+## MG04 — Kabul hatalarının düzeltmesi
+- 79d99b4f genel CI 46602159374 ve faction 46602159380 PASS; geometri 46602159363 FAIL (renk alt sınırı), izole WebGL 46602159391 FAIL (eksik gövde paneli).
+- Renk çıktısı mevcut testin .60–1.06 sınırına alındı. Gövde parçaları doğrudan sivil göğüs/karın oluşturulurken etiketleniyor; artık miras alınmış kumaş etiketi veya vertex renkleri varlığına bağımlı değil. Renk özniteliği olmayan kaynakta nötr başlangıç değeri ve mevcut sivil vertex renkli malzeme kullanılıyor. Önceki testler aynen korunuyor, renk özniteliği olmayan kaynak için ek test var.
+- Kaynak kapsamı ve inline parse PASS. Yeni CI ve görsel kabul açık; main değişmedi. Paket C başlamadı.

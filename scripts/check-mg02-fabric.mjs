@@ -134,3 +134,11 @@ assert.equal(new Set(patterns).size,3);
 assert.equal(torso(torsoBase,'chest','sniper'),torsoBase);
 torsoBase.dispose();
 console.log('MG04 civilian torso panels, bounds, topology and cache PASS');
+
+const plainTorso=new THREE.CylinderGeometry(.18,.16,.3,16,8);
+const plainDecorated=torso(plainTorso,'abdomen','medic');
+assert.notEqual(plainDecorated,plainTorso);
+assert.equal(plainDecorated.index.count,plainTorso.index.count);
+assert(plainDecorated.getAttribute('color').array.every(v=>v>=.60&&v<=1.06));
+assert.equal(plainTorso.getAttribute('color'),undefined);
+plainDecorated.dispose();plainTorso.dispose();
