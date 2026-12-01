@@ -6063,6 +6063,39 @@
         g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
         g.userData={...source.userData,foMG04TorsoRole:role};variants.set(key,g);return g;
       }
+      // MG07: reshape only owned decorative garment trim. No hand rig changes.
+      function foMG07DecorativeCloth(g,kind){
+        if(!['band','seam','pad'].includes(kind)||!g?.getAttribute)return g;
+        const p=g.getAttribute('position');
+        if(!p)return g;
+        g.computeBoundingBox();
+        const b=g.boundingBox;
+        const cx=(b.min.x+b.max.x)*.5,cy=(b.min.y+b.max.y)*.5,cz=(b.min.z+b.max.z)*.5;
+        const hx=(b.max.x-b.min.x)*.5,hy=(b.max.y-b.min.y)*.5,hz=(b.max.z-b.min.z)*.5;
+        if(Math.min(hx,hy,hz)<1e-7)return g;
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz;
+          const u=x/hx,v=y/hy,w=z/hz;
+          if(kind==='band'){
+            const a=Math.atan2(z,x);
+            // Subtle fabric oval and uneven folded edge, within the old envelope.
+            const fold=.018*(1+Math.cos(3*a+.4));
+            p.setXYZ(i,cx+x*(.96-fold),cy+y*(.92+.08*Math.cos(2*a)),cz+z*(1-fold));
+          }else if(kind==='seam'){
+            // A cloth seam tapers at both ends instead of a rigid rectangular bar.
+            const taper=.60+.40*(1-Math.min(1,w*w));
+            p.setXYZ(i,cx+x*taper,cy+y*(.82+.18*taper),cz+z);
+          }else{
+            // Rounded decorative panel contour, not a change to the hand itself.
+            const round=1-.10*Math.min(1,Math.abs(w))-.06*Math.min(1,Math.abs(v));
+            const crown=1-.10*Math.min(1,u*u+w*w);
+            p.setXYZ(i,cx+x*round,cy+y*crown,cz+z*(1-.08*Math.min(1,u*u)));
+          }
+        }
+        p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+        g.userData={...g.userData,foMG07DecorativeCloth:kind};
+        return g;
+      }
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
@@ -6210,14 +6243,14 @@
             });
             // FO_MILIS05: cuff band, cloth seam and soft glove knuckle panel.
             // These are children of the animated hand, not static weapon parts.
-            const band=new THREE.Mesh(new THREE.CylinderGeometry(.034,.036,.018,10),milisCuff);
+            const band=new THREE.Mesh(foMG07DecorativeCloth(new THREE.CylinderGeometry(.034,.036,.018,10),'band'),milisCuff);
             band.position.set((side==='right'?1:-1)*.014,-.018,.055);
             band.rotation.x=Math.PI/2-.12;
             band.name='FO_MILIS05_cuff_band';h.add(band);
-            const seam=new THREE.Mesh(new THREE.BoxGeometry(.007,.006,.096),milisCuff);
+            const seam=new THREE.Mesh(foMG07DecorativeCloth(new THREE.BoxGeometry(.007,.006,.096),'seam'),milisCuff);
             seam.position.set((side==='right'?1:-1)*.05,-.036,.113);
-            seam.rotation.x=-.12;h.add(seam);
-            const knuckle=new THREE.Mesh(createV256ChamferedBox(.039,.012,.035,.003,'pad'),milisGlovePad);
+            seam.rotation.x=-.12;seam.name='FO_MG07_cloth_seam';h.add(seam);
+            const knuckle=new THREE.Mesh(foMG07DecorativeCloth(createV256ChamferedBox(.039,.012,.035,.003,'pad'),'pad'),milisGlovePad);
             knuckle.position.set(0,.015,-.004);
             knuckle.name='FO_MILIS05_glove_knuckle';h.add(knuckle);
             h.userData.foMilis05Hand=true;

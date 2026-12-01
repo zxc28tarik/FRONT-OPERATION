@@ -25,6 +25,9 @@ window.__foFactionQA={
    if(!hands.length)throw Error('missing character clothing');
    const result=hands.map(h=>{
      const colors=new Set(),cloth=[];
+     const trimKinds=new Set(h.children.map(n=>n.geometry?.userData?.foMG07DecorativeCloth));
+     if(!['band','seam','pad'].every(kind=>trimKinds.has(kind)))
+       throw Error('Missing MG07 decorative cloth trim');
      h.traverse(n=>{
        if(!n.isMesh)return;
        const materials=Array.isArray(n.material)?n.material:[n.material];

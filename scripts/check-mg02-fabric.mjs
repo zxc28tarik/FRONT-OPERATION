@@ -142,3 +142,25 @@ assert.equal(plainDecorated.index.count,plainTorso.index.count);
 assert(plainDecorated.getAttribute('color').array.every(v=>v>=.60&&v<=1.06));
 assert.equal(plainTorso.getAttribute('color'),undefined);
 plainDecorated.dispose();plainTorso.dispose();
+
+const trim=new Function('THREE',source.slice(start,end)+'\nreturn foMG07DecorativeCloth;')(THREE);
+for(const [kind,g] of [
+ ['band',new THREE.CylinderGeometry(.034,.036,.018,10)],
+ ['seam',new THREE.BoxGeometry(.007,.006,.096)],
+ ['pad',new THREE.BoxGeometry(.039,.012,.035,2,2,2)]
+]){
+ g.computeBoundingBox();
+ const bounds=g.boundingBox.clone(),indices=g.index.array.slice(),p=g.getAttribute('position'),old=p.array.slice();
+ assert.equal(trim(g,kind),g);
+ assert.equal(g.userData.foMG07DecorativeCloth,kind);
+ assert.deepEqual(g.index.array,indices);
+ assert.notDeepEqual(p.array,old);
+ assert(p.array.every(Number.isFinite)&&g.getAttribute('normal').array.every(Number.isFinite));
+ for(let i=0;i<p.count;i++){
+   assert(p.getX(i)>=bounds.min.x-1e-7&&p.getX(i)<=bounds.max.x+1e-7);
+   assert(p.getY(i)>=bounds.min.y-1e-7&&p.getY(i)<=bounds.max.y+1e-7);
+   assert(p.getZ(i)>=bounds.min.z-1e-7&&p.getZ(i)<=bounds.max.z+1e-7);
+ }
+ g.dispose();
+}
+console.log('MG07 decorative cloth topology and envelope PASS');

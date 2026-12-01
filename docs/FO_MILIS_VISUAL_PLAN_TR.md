@@ -159,3 +159,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - d13053f2: 46605370682 izole WebGL, 46605370778 genel CI, 46605370667 faction Chromium, 46605370723 geometri tamamlandı/PASS.
 - Kalan iki sınıfa ayrı sivil ön gövde kıyafet kalıbı, yaka, cep yüzeyi, dikiş, gövde kumaş paneli ve sınırlı yan kontur eklendi. Önceki üç sınıfın formül ve parçaları korunur. Aynı üç paketli mesh, primitive/indeks bütçesi, önceki poz ve LOD yönetimi. İşlevsel ekipman, iskelet, temel karakter fonksiyonu ve oyun kuralları değişmez.
 - Sayısal testte beş ayrı gövde deseni; Chromium'da beş sınıfın ayrı gövde/kalıp ve LOD kontrolü. Inline JS parse ve geri dönüş kapsamı PASS. Yeni CI, eş görüntü ve GPU bellek maliyeti henüz doğrulanmadı. MG07 ve hareket kabulü açık; main değişmedi.
+
+
+## MG07 — Ortak kozmetik eldiven ve manşet yüzeyi
+- 5a87a466: 46606414131 genel CI, 46606414074 geometri, 46606414184 izole WebGL, 46606413890 faction Chromium tamamlandı/PASS.
+- Mevcut dekoratif manşet bandı, kumaş dikişi ve eldiven üst paneli kendi geometri sınırları içinde yeniden biçimlendirildi; daha yumuşak kontur, kumaş dikişinde daralan uçlar. Yalnız yeni oluşturulan kozmetik parçaların vertex verisi değişir. Mesh, indeks/üçgen bütçesi, el/ekipman konumu, animasyonlar ve oyun kuralları korunur.
+- Gerçek Three.js sınır/topoloji ve Chromium beş sınıf dekoratif parça kontrolü eklendi. Inline JS parse, kaynak tersine düzenleme PASS. Yeni CI ve görsel kabul açık; Paket C kapanmadı, main değişmedi.
