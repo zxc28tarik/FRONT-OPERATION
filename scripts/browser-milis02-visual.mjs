@@ -198,6 +198,39 @@ try{
         else{camera.position.set(0,1.38,5.3);camera.lookAt(0,.90,0);}
         return {role,view,models:vals,...render()};
       },
+      // MG08: isolated clothing turntable and ordinary leg articulation.
+      // No gameplay simulation or modification to existing animation curves.
+      prepareClothingMotion(role){
+        clean();
+        const m=api.create('red',role,0);
+        validate(m,'red',0);
+        actors.add(m.root);
+        const cloth=allVisible(m.root).filter(n=>n.geometry?.userData?.foMG04TorsoRole||
+          n.geometry?.userData?.foMG02WorldCloth||n.geometry?.userData?.foMG02JointCloth||
+          n.userData?.v247Tailored&&['thigh','shin'].includes(n.userData.v247TextileKind));
+        if(!cloth.length)throw Error('Missing clothing for MG08');
+        this.motion={m,cloth,original:cloth.map(n=>n.geometry)};
+        camera.position.set(0,1.35,3.8);camera.lookAt(0,.92,0);
+        return {role,cloth:cloth.length};
+      },
+      clothingMotionFrame(phase){
+        const {m,cloth,original}=this.motion;
+        const swing=Math.sin(phase);
+        m.root.rotation.y=.32*Math.sin(phase*.5);
+        m.leftHip.rotation.x=-.22*swing;
+        m.rightHip.rotation.x=.22*swing;
+        m.leftKnee.rotation.x=.22+.16*swing;
+        m.rightKnee.rotation.x=.22-.16*swing;
+        m.updateVisualJointFit?.();
+        m.root.updateMatrixWorld(true);
+        for(let i=0;i<cloth.length;i++){
+          const n=cloth[i];
+          if(n.geometry!==original[i]||!n.visible||
+             !n.matrixWorld.elements.every(Number.isFinite))
+            throw Error('Clothing surface changed unexpectedly during articulation');
+        }
+        return {phase,cloth:cloth.length,...render()};
+      },
       stress(team,count){
         clean();const models=[];
         for(let i=0;i<count;i++){
@@ -230,6 +263,22 @@ try{
       await page.screenshot({path:path.join(output,image),animations:'disabled'});
       report.images.push(image);report.scenes.push(stats);
     }
+  }
+  report.clothingMotion=[];
+  for(const role of ['assault','medic','engineer','sniper','heavy']){
+    const setup=await page.evaluate(role=>window.__milis02.prepareClothingMotion(role),role);
+    const frames=[];
+    for(let f=0;f<=8;f++){
+      const phase=f*Math.PI/4;
+      const stats=await page.evaluate(phase=>window.__milis02.clothingMotionFrame(phase),phase);
+      assert.equal(stats.cloth,setup.cloth);
+      assert(stats.drawCalls>0&&stats.triangles>0);
+      if(f)assert.equal(stats.triangles,frames[0].triangles,'clothing sequence triangle stability');
+      const image='mg08-clothing-'+role+'-'+String(f).padStart(2,'0')+'.png';
+      await page.screenshot({path:path.join(output,image),animations:'disabled'});
+      frames.push({...stats,image});report.images.push(image);
+    }
+    report.clothingMotion.push({role,frames});
   }
   for(const team of ['blue','red'])for(const count of [5,15]){
     const stats=await page.evaluate(({team,count})=>window.__milis02.stress(team,count),{team,count});

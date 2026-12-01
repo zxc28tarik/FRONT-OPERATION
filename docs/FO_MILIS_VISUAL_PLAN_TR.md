@@ -165,3 +165,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - 5a87a466: 46606414131 genel CI, 46606414074 geometri, 46606414184 izole WebGL, 46606413890 faction Chromium tamamlandı/PASS.
 - Mevcut dekoratif manşet bandı, kumaş dikişi ve eldiven üst paneli kendi geometri sınırları içinde yeniden biçimlendirildi; daha yumuşak kontur, kumaş dikişinde daralan uçlar. Yalnız yeni oluşturulan kozmetik parçaların vertex verisi değişir. Mesh, indeks/üçgen bütçesi, el/ekipman konumu, animasyonlar ve oyun kuralları korunur.
 - Gerçek Three.js sınır/topoloji ve Chromium beş sınıf dekoratif parça kontrolü eklendi. Inline JS parse, kaynak tersine düzenleme PASS. Yeni CI ve görsel kabul açık; Paket C kapanmadı, main değişmedi.
+
+
+## MG08 — İzole kozmetik hareket denetimi
+- 0149efc3: 46607381819 geometri, 46607381828 genel CI, 46607381850 izole WebGL PASS; faction 46607381780 son kontrolde sürüyordu. Sabit görüntü artifact 15465649667.
+- Gerçek Three.js WebGL denetimine beş sınıf × dokuz karelik izole kıyafet hareket dizisi eklendi. Kontrollü model dönüşü, hafif kalça/diz görsel eklem hareketi ve mevcut görsel eklem uyarlaması; kumaş geometrisi kimliği, görünürlük, sonlu matris ve sabit üçgen sayısı kontrolleri. Önceki testler korunuyor.
+- Bu, izole kozmetik hareket örneklemesi; gerçek maç animasyonu, hareketli görsel kullanıcı kabulü veya cihaz FPS testi yerine geçmez. Üretim HTML ve animasyonlar değişmedi. Yeni CI ve kareler henüz doğrulanmadı. Main değişmedi; MG08 açık.
