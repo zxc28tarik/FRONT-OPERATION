@@ -283,7 +283,11 @@ try{
   for(const team of ['blue','red'])for(const count of [5,15]){
     const stats=await page.evaluate(({team,count})=>window.__milis02.stress(team,count),{team,count});
     assert(stats.drawCalls>0&&stats.triangles>0&&stats.visibleMeshes>0);
-    report.costs.push(stats);
+    // MG09: identical fixed-scene draw submission budget to MG01 baseline artifact 15394345457.
+    const baseline={blue:{5:[681,207144],15:[2041,621428]},
+      red:{5:[498,150620],15:[1493,452156]}}[team][count];
+    assert.deepEqual([stats.drawCalls,stats.triangles],baseline,'MG01 fixed-scene submission budget '+team+' '+count);
+    report.costs.push({...stats,baselineDrawCalls:baseline[0],baselineTriangles:baseline[1]});
   }
   assert.deepEqual(report.errors,[]);
   console.log('PASS MILIS02 Three.js actual WebGL: '+matrix.length+

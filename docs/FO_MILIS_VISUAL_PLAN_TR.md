@@ -171,3 +171,14 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - 0149efc3: 46607381819 geometri, 46607381828 genel CI, 46607381850 izole WebGL PASS; faction 46607381780 son kontrolde sürüyordu. Sabit görüntü artifact 15465649667.
 - Gerçek Three.js WebGL denetimine beş sınıf × dokuz karelik izole kıyafet hareket dizisi eklendi. Kontrollü model dönüşü, hafif kalça/diz görsel eklem hareketi ve mevcut görsel eklem uyarlaması; kumaş geometrisi kimliği, görünürlük, sonlu matris ve sabit üçgen sayısı kontrolleri. Önceki testler korunuyor.
 - Bu, izole kozmetik hareket örneklemesi; gerçek maç animasyonu, hareketli görsel kullanıcı kabulü veya cihaz FPS testi yerine geçmez. Üretim HTML ve animasyonlar değişmedi. Yeni CI ve kareler henüz doğrulanmadı. Main değişmedi; MG08 açık.
+
+
+## MG08 — Teknik hareket kabulü
+- 0149efc3 faction 46607381780 PASS; 45c3c844: 46607732933 izole WebGL, 46607732912 geometri, 46607732825 genel CI, 46607732854 faction Chromium tamamlandı/PASS.
+- Artifact 15467081927: 70 kare (25 sabit + 45 hareket), beş sınıf × dokuz kare, her sınıfta 14 izlenen kumaş mesh'i, sıfır rapor hatası. Kare dizilerinde sabit üçgen sayıları: 30192, 30556, 30536, 29680, 30504.
+- Seçilmiş 25 hareket karesi görsel olarak incelendi. Kıyafet kaybolması görülmedi; parçalı eklem silüeti sürüyor. İzole gövde dönüşü ve bacak hareketi gerçek maç animasyonu/kol hareketi kabulü değil. Kullanıcı kabulü açık.
+
+## MG09 — Bütünleşik regresyon ve çizim maliyeti
+- 46607732825 içindeki REDESIGN kümülatif regresyonu, kritik mobil girişler, harita değiştirme ve mod regresyonları PASS. Faction artifact 15466103529 mevcut; bağımsız üç haritada gerçek dokunmatik oynanış testi bu kayıtla doğrulanmış değildir.
+- MG01 artifact 15394345457 ve MG08 artifact 15467081927 aynı 5/15 aktör sabit sahnelerinde karşılaştırıldı: mavi 5: 681 çağrı/207144 üçgen, mavi 15: 2041/621428; kırmızı 5: 498/150620, kırmızı 15: 1493/452156. Dört sahnede fark 0/0. Kümülatif renderer geometri sayacı her sahnede +55, doku sayacı +2; bu GPU bellek baytı ya da cihaz FPS ölçümü değildir. Mevcut testlere eş çizim bütçesi assertion'ı eklendi.
+- Ana dal e42eef2e8e8746083d622475fe57f76d23a70d93, aday 45c3c844: 22 commit ileride, 0 geride; 9 dosya farklı. Birleştirme yapılmadı. Bu kayıt ve assertion yalnız test/belge değişikliği. Yeni CI, gerçek dokunmatik cihaz ve kullanıcı görsel kabulü açık. MG09 kısmi teknik kabul; MG10 aktarım yapılmadı.
