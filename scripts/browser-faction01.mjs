@@ -325,7 +325,9 @@ try{
  const profiles={
    assault:[0x454c4a,0x303638,0x343634,0x454946],
    medic:[0x536064,0x414c50,0x373c3e,0x50595a],
-   engineer:[0x605a52,0x45423e,0x3d3936,0x57524b]
+   engineer:[0x605a52,0x45423e,0x3d3936,0x57524b],
+   sniper:[0x4c514b,0x373d39,0x303735,0x464d47],
+   heavy:[0x65615b,0x4b4744,0x3f3b37,0x56514d]
  };
  for(const [role,colors] of Object.entries(profiles)){
    const r=await page.evaluate(role=>window.__foFactionQA.clothingPreview(role),role);

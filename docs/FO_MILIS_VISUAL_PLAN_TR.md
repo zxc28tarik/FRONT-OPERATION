@@ -145,3 +145,11 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - 32cc1fa: geometri 46604144568 PASS; genel CI 46604144587 FAIL (korunan V25 temel fonksiyonuna etiket eklendi); izole WebGL 46604144496 FAIL (gövde paneli sayısı/kimliği). Faction 46604144592 son kontrol anında sürüyordu.
 - Temel createBotSoldierMesh fonksiyonu son kabul edilen f95971c9 kaynakla birebir geri getirildi. Sivil göğüs/karın mesh referansları üst görsel katmanda, temel geometri kimliğiyle, enhancement öncesi yakalanır. Yeni kumaş geometrisinin userData nesnesi kaynak nesneden ayrılır. WebGL doğrulaması gevşetilmedi; hata durumuna ayrıntılı model tanısı eklendi.
 - Inline JS parse, kaynak tersine düzenleme ve korunan temel kaynak birebir eşitliği PASS. Yeni CI ve görsel kabul bekleniyor; main değişmedi. Paket C başlamadı.
+
+
+## Paket B — Teknik kabul; sabit görüntü karşılaştırması
+- 0a8a7144: 46604798998 geometri, 46604799014 genel CI, 46604799095 izole WebGL, 46604799062 faction Chromium tamamlandı/PASS. Son WebGL artifact 15465377247.
+- 15425021422 ve 15465377247 arasında 25 eş görüntünün piksel karşılaştırması: hedef üç sınıf değişti; diğer iki sınıfın 10 görüntüsü birebir aynı. Hedef sınıflarda ortalama RGB farkı 0.0426–0.4180 (0–255), kalite puanı değil. Yakın görüntüde kıyafet değişimi sınırlı; anatomik kalite ve hareket kanıtı açık. Teknik aday kabul edildi, kullanıcı görsel kabulü ve fiziksel cihaz performansı açık. Main değişmedi.
+## Paket C — MG05–06 ilk sivil kıyafet adayı
+- İki kalan sınıfa birinci şahıs sivil kol, manşet ve eldiven renk profili, kumaşın kozmetik kıvrımı ve hacim karakteri eklendi. Önceki üç sınıf profili aynen korunuyor. İşlevsel ekipman, poz, animasyon, mesh sayısı ve oyun kuralları değişmez.
+- Gerçek geometri testinde beş farklı kumaş profili ve Chromium sınıf kıyafet raporunda beş ayrı sınıf görüntüsü hedeflendi. Inline JS parse ve kaynak tersine düzenleme PASS. Yeni CI ve görüntüler doğrulanmadı. Bu ilk aday MG05–06 kapsamını bitirmez; MG07 henüz başlamadı. Main değişmedi.

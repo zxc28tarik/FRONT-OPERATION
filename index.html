@@ -5881,7 +5881,10 @@
         return ({
           assault:{sleeve:0x454c4a,cuff:0x303638,glove:0x343634,pad:0x454946,fold:.085,phase:.4},
           medic:{sleeve:0x536064,cuff:0x414c50,glove:0x373c3e,pad:0x50595a,fold:.045,phase:1.2},
-          engineer:{sleeve:0x605a52,cuff:0x45423e,glove:0x3d3936,pad:0x57524b,fold:.10,phase:2.1}
+          engineer:{sleeve:0x605a52,cuff:0x45423e,glove:0x3d3936,pad:0x57524b,fold:.10,phase:2.1},
+          // MG05-06 civilian clothing art only.
+          sniper:{sleeve:0x4c514b,cuff:0x373d39,glove:0x303735,pad:0x464d47,fold:.06,phase:2.8,relaxed:-.055,cuffFold:.045},
+          heavy:{sleeve:0x65615b,cuff:0x4b4744,glove:0x3f3b37,pad:0x56514d,fold:.075,phase:3.7,relaxed:.015,cuffFold:.035}
         })[role]||null;
       }
       function foMG02FabricGeometry(source,kind,role){
@@ -5904,8 +5907,8 @@
             ? .045*Math.cos(2*a+.5)+.045
             : .12*Math.cos(2*a+.7)+.06*Math.cos(3*a+.4)+.035;
           const tailored=profile?(kind==='cuff'
-            ?.025*Math.cos(2*a+profile.phase)
-            :profile.fold*Math.cos(a+profile.phase)-.04):0;
+            ?(profile.cuffFold??.025)*Math.cos(2*a+profile.phase)
+            :profile.fold*Math.cos(a+profile.phase)+(profile.relaxed??-.04)):0;
           const factor=1+edge*(wave+tailored);
           pos.setXYZ(i,x*factor,y,z*factor);
           const seam=Math.pow(Math.max(0,Math.cos(a-1.1)),18)*edge;
