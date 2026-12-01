@@ -127,3 +127,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - Üçüncü şahıs artifact 15425021422 ile Paket A artifact 15422222192 karşılaştırıldı. Aynı garment karelerinde mutlak RGB ortalama farkı (0–255) hücum 0.087, sıhhiye 0.231, mühendis 0.216. Bu kalite puanı değil. Yaka ve cep farkları görünür ama sınıfları güçlü biçimde ayıran bir kalite sıçraması henüz yok.
 - Önceki birinci şahıs artifact 15424407005'te üç ayrı sınıf kıyafet kaydı yok. Chromium testine gerçek sınıf seçimiyle üç ayrı kumaş/elden renk ve sonlu geometri doğrulaması, ayrı görüntü ve rapor eklendi. Önceki testler korunur; bu commit yalnız test ve belge değişikliği, üretim HTML aynı.
 - Yeni test sonuçları, kullanıcı görsel kabulü ve hareketli kabul açık. Paket B kapatılmadı, main değişmedi.
+
+
+## MG03–04 — Geniş sivil gövde kumaş panelleri
+- f95971c9: 46522218331 genel CI, 46522218519 geometri, 46522218634 izole WebGL, 46522218377 üç sınıf dahil faction Chromium PASS. Birinci şahıs artifact 15428112641; bu tur piksel karşılaştırması yapılmadı.
+- Hücum koyu omuz roba/yan kumaş panelleri, sıhhiye daha sade ön yüz ve hafif yan daralma, mühendis geniş çizgili iş gömleği deseni. Sadece sivil göğüs/karın kumaş vertex konumu (sınırlı yan kontur) ve vertex renkleri; mevcut iki kostümün malzemeleri, ön/arka derinlik, Y, uç halkalar, indeks, mesh sayısı, ekipman, poz, animasyon, oyun kuralları korunur. Yakın/uzak kumaş profili mevcut LOD yüzeyinden cache edilir; GPU bellek artışı henüz ölçülmedi.
+- Sayısal geometri ve üç ayrı renk deseni testi, WebGL'de üç sınıf için gövde panelleri ve yakın/uzak/yakın geri dönüş testi eklendi. Inline JS parse ve kaynak geri dönüş kapsamı PASS; yeni CI ve görüntü kabulü açık. Main değişmedi; Paket B kapanmadı.

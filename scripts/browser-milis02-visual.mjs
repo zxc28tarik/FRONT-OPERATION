@@ -114,6 +114,11 @@ try{
         if(sleeves.some(n=>!n.geometry.userData?.foMG02WorldCloth))
           throw Error('Missing near garment sculpture');
         const sleeveNear=sleeves.map(n=>n.geometry);
+        const torsoPanels=model.upperBody.children.filter(n=>n.geometry?.userData?.foMG04TorsoRole);
+        if(tailored&&(torsoPanels.length!==2||torsoPanels.some(n=>n.geometry.userData.foMG04TorsoRole!==role)))
+          throw Error('Missing class torso cloth panels');
+        if(!tailored&&torsoPanels.length)throw Error('Torso panel outside target classes');
+        const torsoNear=torsoPanels.map(n=>n.geometry);
         const joints=[];
         model.upperBody.traverse(n=>{if(n.userData?.foMG02CivilianJoint)joints.push(n);});
         if(joints.length!==4||joints.some(n=>n.geometry.userData?.foMG02JointCloth!==n.userData.foMG02CivilianJoint))
@@ -122,6 +127,8 @@ try{
         const near=allVisible(model.root).length;
         model.setVisualDetailDistance(60);
         const far=allVisible(model.root).length;
+        if(torsoPanels.some(n=>n.geometry.userData?.foMG04TorsoRole!==role))
+          throw Error('Far torso cloth panel lost');
         if(joints.some(n=>n.geometry.userData?.foMG02JointCloth))throw Error('Far joint LOD retained near cover');
         if(sleeves.some(n=>n.geometry.userData?.foMG02WorldCloth))throw Error('Far garment LOD retained near geometry');
         if(!(near>far))throw Error('Militia far LOD does not reduce visible meshes');
@@ -130,6 +137,7 @@ try{
         model.setVisualDetailDistance(0);
         if(allVisible(model.root).length!==near)throw Error('Militia detail did not recover on near LOD');
         if(sleeves.some((n,i)=>n.geometry!==sleeveNear[i]))throw Error('Near garment geometry not restored');
+        if(torsoPanels.some((n,i)=>n.geometry!==torsoNear[i]))throw Error('Near torso panel not restored');
         if(joints.some((n,i)=>n.geometry!==jointNear[i]))throw Error('Near cosmetic joint cover not restored');
       }
       return {meshCount:allVisible(model.root).length,variant};

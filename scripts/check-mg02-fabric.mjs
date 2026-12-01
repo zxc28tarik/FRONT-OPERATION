@@ -110,3 +110,27 @@ for(const role of roles){
 }
 assert.equal(new Set(surfaces).size,3,'distinct cosmetic cloth shapes');
 console.log('MG03-04 distinct sleeve surfaces and palettes PASS');
+
+const torso=new Function('THREE',source.slice(start,end)+'\nreturn foMG04TorsoCloth;')(THREE);
+const torsoBase=new THREE.CylinderGeometry(.18,.16,.3,16,8);
+const torsoPos=torsoBase.getAttribute('position');
+torsoBase.setAttribute('color',new THREE.BufferAttribute(new Float32Array(torsoPos.count*3).fill(.9),3));
+const prior=torsoPos.array.slice(),patterns=[];
+for(const role of ['assault','medic','engineer']){
+ const g=torso(torsoBase,'chest',role),p=g.getAttribute('position'),c=g.getAttribute('color');
+ assert.equal(g.userData.foMG04TorsoRole,role);
+ assert.equal(torso(torsoBase,'chest',role),g);
+ assert.deepEqual(g.index.array,torsoBase.index.array);
+ assert.deepEqual(torsoPos.array,prior);
+ assert(p.array.every(Number.isFinite)&&c.array.every(v=>v>=.60&&v<=1.06));
+ for(let i=0;i<p.count;i++){
+   assert.equal(p.getY(i),prior[3*i+1]);assert.equal(p.getZ(i),prior[3*i+2]);
+   assert(Math.abs(p.getX(i)-prior[3*i])<.01);
+ }
+ patterns.push(Array.from(c.array).join(','));
+ g.dispose();
+}
+assert.equal(new Set(patterns).size,3);
+assert.equal(torso(torsoBase,'chest','sniper'),torsoBase);
+torsoBase.dispose();
+console.log('MG04 civilian torso panels, bounds, topology and cache PASS');

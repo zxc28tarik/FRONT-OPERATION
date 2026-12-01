@@ -6011,6 +6011,47 @@
         g.userData.foMG02JointCloth=kind;
         variants.set(kind,g);return g;
       }
+      // MG03-04: broad civilian garment panels; no accessory or rig changes.
+      const foMG04TorsoCache=new WeakMap();
+      function foMG04TorsoCloth(source,kind,role){
+        if(!['assault','medic','engineer'].includes(role)||!['chest','abdomen'].includes(kind))return source;
+        const p=source?.getAttribute?.('position'),old=source?.getAttribute?.('color');
+        if(!p||!old||!source.clone)return source;
+        let variants=foMG04TorsoCache.get(source);
+        if(!variants){variants=new Map();foMG04TorsoCache.set(source,variants);}
+        const key=kind+':'+role;
+        if(variants.has(key))return variants.get(key);
+        source.computeBoundingBox();
+        const b=source.boundingBox,span=b.max.y-b.min.y,half=Math.max(Math.abs(b.min.x),Math.abs(b.max.x));
+        if(span<1e-6||half<1e-6)return source;
+        const g=source.clone(),q=g.getAttribute('position'),colors=new Float32Array(p.count*3);
+        const smooth=(a,b,x)=>{const v=Math.max(0,Math.min(1,(x-a)/(b-a)));return v*v*(3-2*v);};
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+          const t=Math.max(0,Math.min(1,(y-b.min.y)/span)),u=Math.min(1,Math.abs(x)/half);
+          const w=Math.sin(Math.PI*t)**2;
+          const side=smooth(.45,.88,u);
+          const cut=role==='assault'?-.045:role==='medic'?-.025:.012;
+          // Only the side silhouette moves; front/back depth and seam ends stay fixed.
+          q.setXYZ(i,x*(1+cut*w*side),y,z);
+          let shade=1;
+          if(role==='assault'){
+            const yoke=kind==='chest'?smooth(.58,.83,t):0;
+            shade=1-.24*yoke-.12*side;
+          }else if(role==='medic'){
+            const facing=1-smooth(.23,.76,u);
+            shade=.94+.11*facing-.12*side;
+          }else{
+            const stripe=1-smooth(.10,.22,Math.abs(Math.sin(Math.PI*(x/half+1)*1.5)));
+            const cross=1-smooth(.12,.30,Math.abs(Math.sin(Math.PI*t*2)));
+            shade=1-.16*stripe-.12*cross;
+          }
+          for(let k=0;k<3;k++)colors[3*i+k]=old.array[i*old.itemSize+k]*shade;
+        }
+        q.needsUpdate=true;g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+        g.userData.foMG04TorsoRole=role;variants.set(key,g);return g;
+      }
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
       // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.
@@ -10450,6 +10491,16 @@
           m.name=name;m.castShadow=false;m.receiveShadow=false;
           parent.add(m);return m;
         };
+        const torsoCloth=[];
+        for(const n of model.upperBody.children){
+          const kind=n.userData?.v247TextileKind;
+          if(!n.isMesh||!n.material?.vertexColors||n.material!==O.clothContact||
+            !['chest','abdomen'].includes(kind))continue;
+          const original=n.geometry,decorated=foMG04TorsoCloth(original,kind,classId);
+          if(decorated!==original){
+            n.geometry=decorated;torsoCloth.push({mesh:n,original,decorated,kind});
+          }
+        }
         const cut=A.classGarments?.get(classId);
         const jacket=attach(model.upperBody,'fo_milis02_jacket',cut?.body||A.jacketBody,O.cloth);
         const seams=attach(model.upperBody,'fo_milis02_seams',cut?.trim||A.jacketTrim,O.trim);
@@ -10465,7 +10516,14 @@
         if(typeof originalLod==='function')model.setVisualDetailDistance=d=>{
           // Give the original LOD manager its own geometry; decorate only near detail.
           for(const a of mg02Sleeves)if(a.mesh.geometry===a.decorated)a.mesh.geometry=a.original;
+          for(const a of torsoCloth)if(a.mesh.geometry===a.decorated)a.mesh.geometry=a.original;
           originalLod(d);
+          // Keep the broad cloth pattern on the original high and low LOD surfaces.
+          for(const a of torsoCloth){
+            a.original=a.mesh.geometry;
+            a.decorated=foMG04TorsoCloth(a.original,a.kind,classId);
+            a.mesh.geometry=a.decorated;
+          }
           if(model.visualDetailLevel<2)for(const a of mg02Sleeves){
             if(a.mesh.geometry===a.original)a.mesh.geometry=a.decorated;
           }
