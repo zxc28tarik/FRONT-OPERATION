@@ -116,7 +116,7 @@ try{
         const sleeveNear=sleeves.map(n=>n.geometry);
         const torsoPanels=model.upperBody.children.filter(n=>n.geometry?.userData?.foMG04TorsoRole);
         if(tailored&&(torsoPanels.length!==2||torsoPanels.some(n=>n.geometry.userData.foMG04TorsoRole!==role)))
-          throw Error('Missing class torso cloth panels');
+          throw Error('Missing class torso cloth panels: '+JSON.stringify({role,count:torsoPanels.length,children:model.upperBody.children.filter(n=>n.isMesh).map(n=>({name:n.name,kind:n.userData?.v247TextileKind,role:n.geometry?.userData?.foMG04TorsoRole,vertices:n.geometry?.getAttribute?.('position')?.count,material:n.material?.name,vertexColors:n.material?.vertexColors,visible:n.visible}))}));
         if(!tailored&&torsoPanels.length)throw Error('Torso panel outside target classes');
         const torsoNear=torsoPanels.map(n=>n.geometry);
         const joints=[];

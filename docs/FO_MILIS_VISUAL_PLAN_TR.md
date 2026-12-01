@@ -139,3 +139,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 - 79d99b4f genel CI 46602159374 ve faction 46602159380 PASS; geometri 46602159363 FAIL (renk alt sınırı), izole WebGL 46602159391 FAIL (eksik gövde paneli).
 - Renk çıktısı mevcut testin .60–1.06 sınırına alındı. Gövde parçaları doğrudan sivil göğüs/karın oluşturulurken etiketleniyor; artık miras alınmış kumaş etiketi veya vertex renkleri varlığına bağımlı değil. Renk özniteliği olmayan kaynakta nötr başlangıç değeri ve mevcut sivil vertex renkli malzeme kullanılıyor. Önceki testler aynen korunuyor, renk özniteliği olmayan kaynak için ek test var.
 - Kaynak kapsamı ve inline parse PASS. Yeni CI ve görsel kabul açık; main değişmedi. Paket C başlamadı.
+
+
+## MG04 — Korunan temel model ve görsel katman ayrımı
+- 32cc1fa: geometri 46604144568 PASS; genel CI 46604144587 FAIL (korunan V25 temel fonksiyonuna etiket eklendi); izole WebGL 46604144496 FAIL (gövde paneli sayısı/kimliği). Faction 46604144592 son kontrol anında sürüyordu.
+- Temel createBotSoldierMesh fonksiyonu son kabul edilen f95971c9 kaynakla birebir geri getirildi. Sivil göğüs/karın mesh referansları üst görsel katmanda, temel geometri kimliğiyle, enhancement öncesi yakalanır. Yeni kumaş geometrisinin userData nesnesi kaynak nesneden ayrılır. WebGL doğrulaması gevşetilmedi; hata durumuna ayrıntılı model tanısı eklendi.
+- Inline JS parse, kaynak tersine düzenleme ve korunan temel kaynak birebir eşitliği PASS. Yeni CI ve görsel kabul bekleniyor; main değişmedi. Paket C başlamadı.

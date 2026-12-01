@@ -6050,7 +6050,7 @@
         }
         q.needsUpdate=true;g.setAttribute('color',new THREE.BufferAttribute(colors,3));
         g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
-        g.userData.foMG04TorsoRole=role;variants.set(key,g);return g;
+        g.userData={...source.userData,foMG04TorsoRole:role};variants.set(key,g);return g;
       }
       // FO_MG02_END cosmetic garment sculpture.
       // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
@@ -10426,7 +10426,7 @@
           n.userData.foMG02CivilianSleeve=true;
         });
       }
-      function foApplyMilis02Visual(model,classId,variant){
+      function foApplyMilis02Visual(model,classId,variant,torsoSources=[]){
         const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
         const A=foMilis02Assets(),O=A.outfits[style],hidden=[];
         const hide=n=>{if(n){n.visible=false;hidden.push(n);}};
@@ -10492,9 +10492,8 @@
           parent.add(m);return m;
         };
         const torsoCloth=[];
-        for(const n of model.upperBody.children){
-          const kind=n.userData?.foMG04TorsoKind;
-          if(!n.isMesh||!['chest','abdomen'].includes(kind)||!O.clothContact?.vertexColors)continue;
+        if(['assault','medic','engineer'].includes(classId))for(const {mesh:n,kind} of torsoSources){
+          if(!n?.isMesh||!['chest','abdomen'].includes(kind)||!O.clothContact?.vertexColors)continue;
           const original=n.geometry,decorated=foMG04TorsoCloth(original,kind,classId);
           if(decorated!==original){
             n.material=O.clothContact;
@@ -10590,8 +10589,18 @@
       }
       // FO_MILIS02_END
       function createEnhancedBotSoldierMesh(team, classId, variant=0) {
-        const model=enhanceV25SoldierWithV11Details(createBotSoldierMesh(team,classId),team,classId,variant);
-        return team==='red'?foApplyMilis02Visual(model,classId,variant):model;
+        const base=createBotSoldierMesh(team,classId);
+        // Capture actual civilian torso mesh references before any visual enhancement.
+        const torsoSources=[];
+        if(team==='red'&&['assault','medic','engineer'].includes(classId)){
+          const geos=getSoldierSharedAssets().geos;
+          for(const kind of ['chest','abdomen']){
+            const mesh=base.upperBody.children.find(n=>n.isMesh&&n.geometry===geos[kind]);
+            if(mesh)torsoSources.push({mesh,kind});
+          }
+        }
+        const model=enhanceV25SoldierWithV11Details(base,team,classId,variant);
+        return team==='red'?foApplyMilis02Visual(model,classId,variant,torsoSources):model;
       }
 
       function createBotSoldierMesh(team, classId) {
@@ -10672,12 +10681,10 @@
         root.add(upperBody);
 
         const abdomen = createLimbMesh(geos.abdomen, uniformMat, false);
-        if(!isBlue)abdomen.userData.foMG04TorsoKind='abdomen';
         abdomen.position.y = 0.08;
         upperBody.add(abdomen);
 
         const chest = createLimbMesh(geos.chest, uniformMat);
-        if(!isBlue)chest.userData.foMG04TorsoKind='chest';
         chest.position.y = 0.28;
         upperBody.add(chest);
 
