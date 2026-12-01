@@ -79,7 +79,7 @@ try{
           throw Error('Accessory added dynamic shadows');
         const jacket=body.find(n=>n.name==='fo_milis02_jacket');
         const role=model.root.userData.v182Role;
-        const tailored=['assault','medic','engineer'].includes(role);
+        const tailored=['assault','medic','engineer','sniper','heavy'].includes(role);
         for(const m of body){
           if(tailored&&m.geometry.userData?.foMG0304Garment!==role)
             throw Error('Missing class-specific civilian tailoring');

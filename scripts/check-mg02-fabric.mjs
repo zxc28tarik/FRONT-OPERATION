@@ -116,7 +116,7 @@ const torsoBase=new THREE.CylinderGeometry(.18,.16,.3,16,8);
 const torsoPos=torsoBase.getAttribute('position');
 torsoBase.setAttribute('color',new THREE.BufferAttribute(new Float32Array(torsoPos.count*3).fill(.9),3));
 const prior=torsoPos.array.slice(),patterns=[];
-for(const role of ['assault','medic','engineer']){
+for(const role of ['assault','medic','engineer','sniper','heavy']){
  const g=torso(torsoBase,'chest',role),p=g.getAttribute('position'),c=g.getAttribute('color');
  assert.equal(g.userData.foMG04TorsoRole,role);
  assert.equal(torso(torsoBase,'chest',role),g);
@@ -130,8 +130,8 @@ for(const role of ['assault','medic','engineer']){
  patterns.push(Array.from(c.array).join(','));
  g.dispose();
 }
-assert.equal(new Set(patterns).size,3);
-assert.equal(torso(torsoBase,'chest','sniper'),torsoBase);
+assert.equal(new Set(patterns).size,5);
+assert.equal(torso(torsoBase,'chest','unknown'),torsoBase);
 torsoBase.dispose();
 console.log('MG04 civilian torso panels, bounds, topology and cache PASS');
 

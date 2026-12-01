@@ -153,3 +153,9 @@ Referans: mevcut main HTML blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2. Factio
 ## Paket C — MG05–06 ilk sivil kıyafet adayı
 - İki kalan sınıfa birinci şahıs sivil kol, manşet ve eldiven renk profili, kumaşın kozmetik kıvrımı ve hacim karakteri eklendi. Önceki üç sınıf profili aynen korunuyor. İşlevsel ekipman, poz, animasyon, mesh sayısı ve oyun kuralları değişmez.
 - Gerçek geometri testinde beş farklı kumaş profili ve Chromium sınıf kıyafet raporunda beş ayrı sınıf görüntüsü hedeflendi. Inline JS parse ve kaynak tersine düzenleme PASS. Yeni CI ve görüntüler doğrulanmadı. Bu ilk aday MG05–06 kapsamını bitirmez; MG07 henüz başlamadı. Main değişmedi.
+
+
+## MG05–06 — Beş sınıfın üçüncü şahıs sivil kıyafetleri
+- d13053f2: 46605370682 izole WebGL, 46605370778 genel CI, 46605370667 faction Chromium, 46605370723 geometri tamamlandı/PASS.
+- Kalan iki sınıfa ayrı sivil ön gövde kıyafet kalıbı, yaka, cep yüzeyi, dikiş, gövde kumaş paneli ve sınırlı yan kontur eklendi. Önceki üç sınıfın formül ve parçaları korunur. Aynı üç paketli mesh, primitive/indeks bütçesi, önceki poz ve LOD yönetimi. İşlevsel ekipman, iskelet, temel karakter fonksiyonu ve oyun kuralları değişmez.
+- Sayısal testte beş ayrı gövde deseni; Chromium'da beş sınıfın ayrı gövde/kalıp ve LOD kontrolü. Inline JS parse ve geri dönüş kapsamı PASS. Yeni CI, eş görüntü ve GPU bellek maliyeti henüz doğrulanmadı. MG07 ve hareket kabulü açık; main değişmedi.

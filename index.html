@@ -6017,7 +6017,7 @@
       // MG03-04: broad civilian garment panels; no accessory or rig changes.
       const foMG04TorsoCache=new WeakMap();
       function foMG04TorsoCloth(source,kind,role){
-        if(!['assault','medic','engineer'].includes(role)||!['chest','abdomen'].includes(kind))return source;
+        if(!['assault','medic','engineer','sniper','heavy'].includes(role)||!['chest','abdomen'].includes(kind))return source;
         const p=source?.getAttribute?.('position'),old=source?.getAttribute?.('color');
         if(!p||!source.clone)return source;
         let variants=foMG04TorsoCache.get(source);
@@ -6034,7 +6034,7 @@
           const t=Math.max(0,Math.min(1,(y-b.min.y)/span)),u=Math.min(1,Math.abs(x)/half);
           const w=Math.sin(Math.PI*t)**2;
           const side=smooth(.45,.88,u);
-          const cut=role==='assault'?-.045:role==='medic'?-.025:.012;
+          const cut=role==='assault'?-.045:role==='medic'?-.025:role==='sniper'?-.032:role==='heavy'?.025:.012;
           // Only the side silhouette moves; front/back depth and seam ends stay fixed.
           q.setXYZ(i,x*(1+cut*w*side),y,z);
           let shade=1;
@@ -6044,10 +6044,18 @@
           }else if(role==='medic'){
             const facing=1-smooth(.23,.76,u);
             shade=.94+.11*facing-.12*side;
-          }else{
+          }else if(role==='engineer'){
             const stripe=1-smooth(.10,.22,Math.abs(Math.sin(Math.PI*(x/half+1)*1.5)));
             const cross=1-smooth(.12,.30,Math.abs(Math.sin(Math.PI*t*2)));
             shade=1-.16*stripe-.12*cross;
+          }else if(role==='sniper'){
+            // Restrained plain cloth with a soft vertical center facing.
+            const facing=1-smooth(.12,.38,u);
+            shade=.98-.09*facing-.06*side;
+          }else{
+            // Wider work-shirt yoke and broad horizontal cloth contrast.
+            const yoke=kind==='chest'?smooth(.50,.80,t):0;
+            shade=1-.16*yoke-.11*smooth(.25,.68,u);
           }
           for(let k=0;k<3;k++)colors[3*i+k]=Math.max(.60,Math.min(1.06,(old?old.array[i*old.itemSize+k]:1)*shade));
         }
@@ -10291,6 +10299,45 @@
           piece(box,.006,.224,.157,.010,.010,.006),
           piece(box,.006,.175,.152,.010,.010,.006)
         ]);
+        // MG05-06: civilian shirt patterns, using the same three packed surfaces.
+        garment('sniper',[
+          piece(softPocket,-.103,.285,.144,.100,.080,.007),
+          piece(softPocket,.103,.285,.144,.100,.080,.007),
+          piece(box,0,.112,.128,.318,.011,.009)
+        ],[
+          piece(box,-.041,.453,.150,.022,.074,.008,-.19),
+          piece(box,.041,.453,.150,.022,.074,.008,.19),
+          piece(box,0,.132,.145,.300,.007,.007),
+          piece(box,-.103,.250,.151,.088,.006,.005),
+          piece(box,.103,.250,.151,.088,.006,.005)
+        ],[
+          piece(box,0,.314,.154,.006,.142,.004),
+          piece(box,-.103,.318,.154,.090,.007,.005),
+          piece(box,.103,.318,.154,.090,.007,.005),
+          piece(box,-.035,.494,.134,.066,.017,.007,-.17),
+          piece(box,.035,.494,.134,.066,.017,.007,.17),
+          piece(box,0,.222,.155,.007,.008,.005),
+          piece(box,0,.176,.152,.007,.008,.005)
+        ]);
+        garment('heavy',[
+          piece(softPocket,-.110,.245,.145,.126,.104,.009,-.025),
+          piece(softPocket,.110,.245,.145,.126,.104,.009,.025),
+          piece(box,0,.112,.128,.318,.020,.012)
+        ],[
+          piece(box,-.061,.445,.150,.036,.085,.010,-.28),
+          piece(box,.061,.445,.150,.036,.085,.010,.28),
+          piece(box,0,.132,.145,.300,.014,.010),
+          piece(box,-.110,.198,.152,.115,.010,.006,-.025),
+          piece(box,.110,.198,.152,.115,.010,.006,.025)
+        ],[
+          piece(box,0,.312,.155,.013,.144,.005),
+          piece(box,-.110,.288,.155,.117,.014,.006,-.025),
+          piece(box,.110,.288,.155,.117,.014,.006,.025),
+          piece(box,-.050,.494,.134,.085,.025,.008,-.27),
+          piece(box,.050,.494,.134,.085,.025,.008,.27),
+          piece(box,.005,.225,.157,.010,.010,.006),
+          piece(box,.005,.176,.152,.010,.010,.006)
+        ]);
         const headwear=[
           packed([piece(beanie,0,.078,-.014,.124,.091,.121),
             piece(ring,0,.058,-.014,.129,.029,.128)]),
@@ -10495,7 +10542,7 @@
           parent.add(m);return m;
         };
         const torsoCloth=[];
-        if(['assault','medic','engineer'].includes(classId))for(const {mesh:n,kind} of torsoSources){
+        if(['assault','medic','engineer','sniper','heavy'].includes(classId))for(const {mesh:n,kind} of torsoSources){
           if(!n?.isMesh||!['chest','abdomen'].includes(kind)||!O.clothContact?.vertexColors)continue;
           const original=n.geometry,decorated=foMG04TorsoCloth(original,kind,classId);
           if(decorated!==original){
@@ -10595,7 +10642,7 @@
         const base=createBotSoldierMesh(team,classId);
         // Capture actual civilian torso mesh references before any visual enhancement.
         const torsoSources=[];
-        if(team==='red'&&['assault','medic','engineer'].includes(classId)){
+        if(team==='red'&&['assault','medic','engineer','sniper','heavy'].includes(classId)){
           const geos=getSoldierSharedAssets().geos;
           for(const kind of ['chest','abdomen']){
             const mesh=base.upperBody.children.find(n=>n.isMesh&&n.geometry===geos[kind]);
