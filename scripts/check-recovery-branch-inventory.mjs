@@ -17,7 +17,7 @@ for(const line of git('for-each-ref','--format=%(refname)%09%(objectname)%09%(sy
   const classification=ahead===0?'reachable-from-main':decision?.status||'review-required';
   rows.push({branch:ref.replace('refs/remotes/origin/',''),sha,ahead,behind,classification,reason:ahead===0?'Head is in main history; this does not prove no later revert.':decision?.reason||'Unreviewed exact head; inspect before merging or discarding.'});
 }
-assert(rows.length>0,'no remote branches found; check full fetch');
+// Zero development branches is the intended clean state; origin/main was verified above.
 rows.sort((a,b)=>a.branch.localeCompare(b.branch));
 const summary=Object.create(null);
 for(const row of rows)summary[row.classification]=(summary[row.classification]||0)+1;

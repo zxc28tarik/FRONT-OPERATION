@@ -59,7 +59,7 @@ Ortak durum: `core/frame-clock.mjs`, `player/pointer-touch-state.mjs`; arayüz y
 
 [AGENTS.md](AGENTS.md) ve [src/AGENTS.md](src/AGENTS.md) güncel çalışma kurallarıdır. Gerektiğinde [kararlar](docs/DECISIONS.md) ve [mimari](docs/MODULAR_ARCHITECTURE_TR.md) üzerinden ayrıntılara ulaş. `docs/`, `references/`, `modules/`, `prompts/` geçmiş kararları ve referansları korur; otomatik olarak okunmaz. `scripts/`, `tests/`, `.github/` mevcut araçlar ve doğrulama altyapısıdır.
 
-Çalışma dalındaki son mimari değişikliklerin çalışma zamanı kabulü tamamlanmış değildir. Main'e otomatik merge yapılmaz.
+Çalışma dalındaki son mimari değişikliklerin çalışma zamanı kabulü tamamlanmış değildir. [PR #73](https://github.com/zxc28tarik/FRONT-OPERATION/pull/73) main hedefli taslak olarak korunur. Main'e otomatik merge yapılmaz. Güncel main tabanı, dal yaşam döngüsü ve tarihsel arşivler için [2 Aralık depo denetimi](docs/FO_GITHUB_STRUCTURE_AUDIT_2026-12-02_TR.md) ve [RECOVERY kaydı](docs/FO_RECOVERY01_INTEGRATION_TR.md).
 
 ## Lisans
 

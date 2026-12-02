@@ -1,0 +1,774 @@
+{
+  "repository": "zxc28tarik/FRONT-OPERATION",
+  "date": "2026-12-02",
+  "baseline": "e42eef2e8e8746083d622475fe57f76d23a70d93",
+  "initialBranches": 152,
+  "closedHistoricalPRs": 68,
+  "excludedActivePR": 73,
+  "excludedActiveBranch": "refactor/fo-modular-architecture",
+  "rows": [
+    {
+      "branch": "ai/v32-bot-consistency",
+      "sha": "896a7106263a479da6cab8d14a5362c2b95184f8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v33-fire-lane-discipline",
+      "sha": "0634d7ed5981c08abc82d2044912a4017b075dff",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v34-squad-passage-cover",
+      "sha": "5a4f76e1bdfde6fb08f152fa8bba9b8e8eb0a2a4",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v35-difficulty-mix-medium-aim",
+      "sha": "4db85a8ac0bc31e9b60a763fe75b5cee2ec22993",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v36-natural-movement-steering",
+      "sha": "8209b7a66ed350af8c199845d07b70fee1348206",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v37-observed-target-tracking",
+      "sha": "faf1dd79b7062a973db42c7d17aa2f8955fdcdaa",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v38-squad-tactics",
+      "sha": "a2411ac4969eb0050566131f075c39d26c735854",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v39-acoustic-investigation",
+      "sha": "bd55d9abf8fe0f9c16545e28567c700950169495",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v40-bot-telemetry-balance",
+      "sha": "7ed0a99b5b9abfea13880672c0f02c421b6389c8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v41-gate-navigation-fix",
+      "sha": "6f912962dbd136818ee36fff1d887e5aa83894ff",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v42-collider-aware-nav-edges",
+      "sha": "eb6fbd27ba601784f1498c8c0be626220293b994",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v43-stuck-context-diagnostics",
+      "sha": "cfe67fd6c0d712a3558cb1b01938656ae0d0bea8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v44-medic-walkable-support",
+      "sha": "7d3c56c9062d6b77494a0ab8c69bef5af5ffa936",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v45-reachable-nav-origin",
+      "sha": "eadbff21442910ad1d248ca1b10ff3bc4bf4263f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v46-target-cover-consistency",
+      "sha": "830d865d0665144ee8e7c8f26f8b88fa77b715a6",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v47-cover-lifecycle-reliability",
+      "sha": "5356db87317340a02e88ef65db7ee6c73e7581a8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v48-cover-route-recovery",
+      "sha": "625b79c00cad85be1716af1b3d834b72836ef9df",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v49-cover-route-hysteresis",
+      "sha": "978411e19d8f72e031c8e94cfe5e207499ec87b0",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v52-coherent-movement",
+      "sha": "693035be624929bfdfabff0df5be1d74757c5c60",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v54-behavior-controller",
+      "sha": "d3bf525f0e8d833abc922e1f2d62c783f3d7543f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v55-look-controller",
+      "sha": "43829fc15c0b3232d53b424ab08bcf6e8920f1b9",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v56-locomotion",
+      "sha": "b969c67c2b2f10c164ac2911a63dfda40c5245c4",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v57-navigation",
+      "sha": "47df64744d7daee79ce79d23580a8eac3785032a",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v58-map-awareness",
+      "sha": "3924cbb35ee387bdf0f4b9f26e6e38516de2150e",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v59-combat-discipline",
+      "sha": "76192d9f0ba9650872cebd3b5265f737f4057433",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v60-team-coordination",
+      "sha": "e3a538fc596f65778558a4098bda3e9a38fae845",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v61-bomb-objectives",
+      "sha": "14f6ada326a638a319c9935243e34cdb267c8d64",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v62-personalities",
+      "sha": "16ccbdb40fcd9812692290013fa62ba6c1b43d59",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v63-integrated-validation",
+      "sha": "72ff598634a31e73a2358c6fb4eaafa01839571a",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v64-target-stability",
+      "sha": "370998f23c1fe7958a12988e4ebca46ef93d8437",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v65-friendly-spacing",
+      "sha": "2cd4a28c6e5f23af5d41af15fb4963beaf510306",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v66-corner-momentum",
+      "sha": "22dcb644f680d849807791688b216995569d0be4",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v67-combat-spacing",
+      "sha": "cc8a09464d71365d7ad1aafed3b76888fafebdbf",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v68-bot-ammo",
+      "sha": "3d20d53419c1eec669d9531209884ed3544414bc",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v69-class-objectives",
+      "sha": "2500b539e7737e3fdaf6cd07951e713c039cf591",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v70-phase-continuity",
+      "sha": "3ef47cec4b598893af095e09a63e0fa7081caeaa",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v71a-corner-ablation",
+      "sha": "894d03deb7021debce23b171158f76f09a4b4377",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v71b-active-weapon",
+      "sha": "31c40af133c9ceacb760a2f4c7503c856485297f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v71c-target-continuity",
+      "sha": "838397f810bed65bafeb1a2d49e0d06c8624187d",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v71d-cover-context",
+      "sha": "3b9c3070e63a078616203054112cfc9f820746d9",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v71e-map-navigation",
+      "sha": "7de5ffc23c8b0dc9d82df040eb2f4890eca7f43f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v72-integrated-acceptance",
+      "sha": "117d2a6912ca9cc9eb0e2bbb4e1f8ea8e2d6190c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v73-ammo-role-audit",
+      "sha": "dac39d12a23076eaf90ce67782a55bb98a872311",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v74-objective-diagnostics",
+      "sha": "0b330979af22666059de1e7d1f2c66e027a37020",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v75-objective-continuity",
+      "sha": "8ab8c6fc39ca7b84c0364dfed733ad7d1d977c54",
+      "decision": "equivalent: V75 test and workflow already present",
+      "archive": "refs/tags/archive/2026-12-02/ai/v75-objective-continuity"
+    },
+    {
+      "branch": "ai/v76-friendly-space",
+      "sha": "f68a551ad86c4d06cf8bf7edd028d00c9831c7d0",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v77-isolated-movement",
+      "sha": "0ef5b6aa13e7641b9a410309bbc886c295d76cd4",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v78-objective-reservations",
+      "sha": "67057998af456c51e335e0eedde419e5424d97d7",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v79-investigation-route",
+      "sha": "d70cacdee1c911b8ed9bfc0222501bc9f9a4f068",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v80-retreat-route",
+      "sha": "d7d6fe7fa035bee6499eda8d311c870d7d3b0bda",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v81-recovery-ownership",
+      "sha": "5dd0b099874ebde30b51cdc9e614b1e7d79ad814",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v82-heavy-gustav-discipline",
+      "sha": "b3618951508b250c81d1d9bf60551d49902729c6",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v83-fire-readiness",
+      "sha": "be80ead9f1fb8d114dbfeca11652071741345fad",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v84-combat-commitment",
+      "sha": "aa48f149de34be753d265dcf12a737c1327142ec",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v85-uninterrupted-contact",
+      "sha": "3dc335f2f949b09ee52e70da71a373bddbb78f89",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v86-long-range-contact",
+      "sha": "eac2db265abfcff55b83a37e352873feb586034c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v97-active-map-defense",
+      "sha": "c213543e530f75ec5e0888d764c0f6f29be94842",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ai/v98-team-sector-defense",
+      "sha": "92036a9bb1fef243b7f8249bd6476ff497035df5",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-ai-visual01",
+      "sha": "73a8bfbd58a86f9fbf23e134e6cc8100dd5363a9",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-ai-visual02",
+      "sha": "99c59c28e3298e33a15f8266504a6623bebb98af",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-ai-visual03",
+      "sha": "ca641520d7d59f64e4b1b44d7fdf43a78948f0cc",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-ai-visual04",
+      "sha": "6293d752ca066403ac545ce3a4ac80f5ff90ca0a",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-ai-visual05",
+      "sha": "cee05f664d6c5881380a32eeaf2aef7f16b94a72",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-faction01-team-weapons-molotov",
+      "sha": "d3f3bfc2d65790fabf274425698bec3429e7ac95",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-mg01-02-character-fabric",
+      "sha": "4fe2f8789b7ff486d47d52ee13b936e1099593f1",
+      "decision": "not-accepted: MG01–09 visual result rejected 1 December despite technical checks",
+      "archive": "refs/tags/archive/2026-12-02/art/fo-mg01-02-character-fabric"
+    },
+    {
+      "branch": "art/fo-milis02-outfit-refinement",
+      "sha": "95dc858428e240fb5aaaaf968c092346ccbc47b0",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-milis03-weapon-identity",
+      "sha": "85b45fbd8175dbaea6bbecd5fb31dbb71f2f4925",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-milis04-viewmodel-polish",
+      "sha": "75d38c922245826fdd69bfaf753ce12794a9dedf",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-milis05-grip-mechanics",
+      "sha": "93ebde3ad3783380fdce0dc965d8d80295c08dd6",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-milis09-weapon-silhouettes",
+      "sha": "702f69c4b8a78ec929b7eebd4ecbb6a3607e2f56",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/fo-milis10-metal-reload-grip",
+      "sha": "6c96e7edfa42be0196061767280ba00e3485a58b",
+      "decision": "partially-reconciled: cosmetics integrated; two old balance commits excluded",
+      "archive": "refs/tags/archive/2026-12-02/art/fo-milis10-metal-reload-grip"
+    },
+    {
+      "branch": "art/v101-anatomy-textiles",
+      "sha": "00fd68aa7709b0f0845b202b5b71e9024a843a5c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v104-character-production",
+      "sha": "a1b0d829292a9d212f74306b4f11f16c61fb2a0e",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v109-character-fidelity",
+      "sha": "82178a406b51c787355f3432c4179a8994a8e42f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v118-character-combat",
+      "sha": "5bd9a72a41e3e0676906cd51c12322fd85e7ada7",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v127-character-motion",
+      "sha": "683510ee0e2e73a5d507aff6a39d91f8b5b98869",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v135-character-refinement",
+      "sha": "7e7e9ca85bc95b5eb4343f7230e4f597ea9add17",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v145-character-cohesion",
+      "sha": "88ee59c04f687cbb4b13608cbd37ee54a5247407",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v152-character-surface-motion",
+      "sha": "70bfda6fe51ca71b53fcd16b509368f27ce1c3de",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v155-character-continuity",
+      "sha": "5616c88177a7803ab25f39058074d9767fb93e8f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v170-anatomy-textile-head",
+      "sha": "47960bbb6d9a8f5bc5e749be54deff93094abc7d",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v188-equipment-class-rig",
+      "sha": "9657dea4d724e8c2dc05caf88bdc78c4b06a23b9",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v200-character-acceptance",
+      "sha": "43bc8b25ce96cdf11c68ce47c9596a2780c0c974",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v205-rig-acceptance-hardening",
+      "sha": "f04d3ef26e5f3df4ef08ecbd96957ca36028d0bf",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v210-joint-deformation",
+      "sha": "022725bf6eaed7e4482eb0ac39369b6d0dae904f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v216-ring-rig",
+      "sha": "fa12e7309e478501b91823a9df9e843967a481af",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v222-compact-rig",
+      "sha": "bdf7beb4eb71cbe379c089e03058b1d5108c6dfc",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v228-adaptive-rig",
+      "sha": "e9ade799f922bdd8b6138a4da43552265bd13817",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v234-optional-live-rig",
+      "sha": "cb9b3a759fefcf0d9087af4baf6f27bd6ef2e0b9",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v240-character-polish",
+      "sha": "19a0ab256d7e6f4200cb1121f61e7627efeebac0",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v245-anatomy-face-rebuild",
+      "sha": "0c67f85b474d7a574d7c81f772a19e89606548b8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v246-helmet-protection",
+      "sha": "64b891018ee3463c45f4f395f9e70a5b53b044d8",
+      "decision": "equivalent: V246 later main equivalents",
+      "archive": "refs/tags/archive/2026-12-02/art/v246-helmet-protection"
+    },
+    {
+      "branch": "art/v247-tailored-cloth-surfaces",
+      "sha": "76594e1c9496103fb096ccf1772dfa8c67e8d8da",
+      "decision": "equivalent: V247 later main equivalents",
+      "archive": "refs/tags/archive/2026-12-02/art/v247-tailored-cloth-surfaces"
+    },
+    {
+      "branch": "art/v248-equipment-carrier-fit",
+      "sha": "a531a081d8e1b998563884d315ef56bdab70b367",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v249-physical-surface-finish",
+      "sha": "2e30ede3c4af8910f652fbc84a7f742730dbac66",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v250-assault-medic-identity",
+      "sha": "d6db71f18d5698877fa297cafc41bfc8d5449a69",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v251-engineer-sniper-identity",
+      "sha": "a0f48e609edb5e34b4ab58ccb51e0aca7522824e",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v252-heavy-armor-identity",
+      "sha": "6550d567c5f237ba008b9e6928704cc1b2bd433c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v253-grounded-locomotion",
+      "sha": "be05a46a5fb56c62a71a1838e86c41a12155d993",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v254-combat-pose-continuity",
+      "sha": "adf1611b400c88dd1001dc1351b5fe5fb139c51d",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v255-character-integrated-acceptance",
+      "sha": "625c8b0393f76a9a57cf946386bbc5c31d4e1d67",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v256-viewmodel-surface-foundation",
+      "sha": "1374bf6f666b1e1526cbc063427a7ae2b4d3bc0f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v258-weapon-profile-and-finish",
+      "sha": "7435d1b3309caeb02d3bc1fbb976646dff4f5c86",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v260-viewmodel-detail-continuity",
+      "sha": "559a9d5fde258eda06a99134194ece056ae63d3f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v262-optic-worldmodel-refinement",
+      "sha": "83d979c2df509789ad649b3d13cdd2a3bfcf298b",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v264-weapon-visual-cohesion",
+      "sha": "db564b6de5818d67efc4f242e0f2107e7b7b3a9b",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v270-weapon-integrated-release",
+      "sha": "878ceafa642f66bc2275f817224da17d432e219f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v271-muzzle-visual-fx",
+      "sha": "c50efc89420ef0c143289fcc49875366a02c1c6b",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v273-distinct-muzzle-designs",
+      "sha": "5f1c6afbae31e3d1fd20c3c9236133ac78a064c3",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v277-combat-feedback",
+      "sha": "584547344988341c44b46b0fa05d18d03777e55c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v281-combat-acceptance",
+      "sha": "1b99db408570ea48d1dc9652ab582dddf7edfbc6",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v287-weapon-animation",
+      "sha": "a34c2ca958379b0023b0ee0418b40d01daeced61",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v291-directional-gait-draft",
+      "sha": "046cc2d3493246569469f8e08496690ef1c25f04",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v292-crouch-transition",
+      "sha": "088e61317d5de2f8d44cbe772f2c393770a4d61e",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "art/v292-crouch-transition-draft",
+      "sha": "dc7031a89be07f29daa0d23860551c4c183d11b6",
+      "decision": "not-integrated: C5 prototype archived; equivalence not proven",
+      "archive": "refs/tags/archive/2026-12-02/art/v292-crouch-transition-draft"
+    },
+    {
+      "branch": "art/v99-soldier-detail",
+      "sha": "cab88972fcdf4cee59678772b44876489aaae24b",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "backup/main-before-redesign08-20261129",
+      "sha": "0e6adc6b8b58f657c39c77cdc17296c85c1f012f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "export/fo-mg09-html",
+      "sha": "385bc5ad8d828493b84eaaee7ce44ce20de76ad1",
+      "decision": "not-accepted-export: same rejected MG candidate plus export",
+      "archive": "refs/tags/archive/2026-12-02/export/fo-mg09-html"
+    },
+    {
+      "branch": "export/visual05-html-20261130",
+      "sha": "f7dd6ddb691db740ba72a80dcb3b338f2297657e",
+      "decision": "superseded-export: old fixed export replaced",
+      "archive": "refs/tags/archive/2026-12-02/export/visual05-html-20261130"
+    },
+    {
+      "branch": "fix/fo-redesign01-team-consistency",
+      "sha": "90f0274ecf3f791acc267af5890ad1ce4132aaf7",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign02-class-touch",
+      "sha": "a3f7d2d9815823f666cb97f98d6108ad59843e49",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign03-objective-ui",
+      "sha": "be3050ae08dbe192dca1a533b728b6d5c302e925",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign04-world-consistency",
+      "sha": "1eefb047afad1bc92bcbe2c2953971c093a148b6",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign05-hud-clarity",
+      "sha": "499084e6482f6b8c1d42a3a78fcf41f610578355",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign06-menu-feedback",
+      "sha": "416612f62bf22552f166556688a65e79be5e08db",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign07-experience",
+      "sha": "9e235f248611ce8c3cab90273a0d15e233179855",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "fix/fo-redesign08-final",
+      "sha": "e450446d8c1288578789c0153c2591b400be8080",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "gemini/v25-qe-roll-drone-110hp",
+      "sha": "3e6c2093ea10ac5dc752aa0fe5cb22fa1d90952f",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "integration/fo-recovery-20261130",
+      "sha": "7d57c5dd8202cff2d32fba4d49066e8716b47918",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v88-compact-tersane",
+      "sha": "b357ead511cd316d8612a81db4dd0af3c6261782",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v89-tersane-cover",
+      "sha": "fec8c93258855b0188ea2993d18e8e0e9c76cce7",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v90-hostage-rescue",
+      "sha": "87d67a45d5012d998ee965966442f4ce1d4fc9da",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v91-branching-rescue",
+      "sha": "a86c455ad58b992727ae2dc0e37c95c19b6f8f9b",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v92-asymmetric-prison",
+      "sha": "df35649b7efcd8bd2ef051cd977a7dab4c899a9a",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v93-prison-interiors",
+      "sha": "c90f94f0c3bb1c985768d90734aa9de0cf9b39c8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v94-prison-room-expansion",
+      "sha": "250392bd0fb7c9437c65fd3fb31a5dd8a097792c",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v95-cs-style-prison",
+      "sha": "e12a7ea751820647cf3efc71cc8fac5a93dd86f4",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "map/v96-prison-final",
+      "sha": "5d53bada8379ea4a142d9db4a1e27f583a51585e",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "mode/v51-bomb-depot",
+      "sha": "bc494101699e62d7c08b24d68fa0a494b2abbfc8",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "perf/fo-milis06-viewmodel-batching",
+      "sha": "f97aa8772dcaefb18a01fbda41f151c8328e01cb",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "perf/fo-milis08-svd-frame-diagnostics",
+      "sha": "7eec9f88ff9560f5ea58364e469d39a2ff47a529",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "plan/v241-v290-quality-rebuild",
+      "sha": "b68aab427c7f727eb85ee5bdc8279e0a4be90452",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "restore/v25-approved-components-20261122",
+      "sha": "25b3f6efe39ed0a41cafe21941ce9044ed3e7410",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "test/fo-milis07-platform-switch-perf",
+      "sha": "d2c6339031f3136b0bba7308541111a66bd63934",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "ui/v87-pause-map-switch",
+      "sha": "5e46990509df7d34859f39d32db86e9295d63bde",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v26-soldier-detail-pass",
+      "sha": "ac14eb946c24ce377178e7f738c91424e71aed7d",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v27-calm-hud-menu",
+      "sha": "6231c8be4689076a8d4c458b6eee84f1c5b6afdb",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v28-kiss-hud-menu",
+      "sha": "44f719a6675aa0230d790ec56f554fe9ad9947e5",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v29-kiss-pause-scoreboard",
+      "sha": "6a3f79061fa70925f4fe4b3a5f79e713d1fe0b97",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v30-reference-class-menu",
+      "sha": "40e97c3f9869aa7dcb91ec84da4bc3384359f07d",
+      "decision": "reachable-from-main"
+    },
+    {
+      "branch": "visual/v31-horizontal-class-tabs",
+      "sha": "4dd5cf2ca0faa72caf37e5364eb12774b9ee23ba",
+      "decision": "reachable-from-main"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+name: Repository cleanup 2026-12-02 (pinned inventory)
+on:
+  push:
+    branches: [main]
+    paths: ['docs/repository-cleanup-2026-12-02.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: read
+  actions: read
+concurrency:
+  group: repository-cleanup-2026-12-02
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/main' && github.repository == 'zxc28tarik/FRONT-OPERATION'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/repository-cleanup-2026-12-02.mjs
+      - name: Dry run pinned inventory
+        run: node scripts/repository-cleanup-2026-12-02.mjs docs/repository-cleanup-2026-12-02.json
+      - name: Archive unique snapshots and atomically prune audited refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/repository-cleanup-2026-12-02.mjs docs/repository-cleanup-2026-12-02.json --apply
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repository-cleanup-2026-12-02
+          path: test-artifacts/repository-cleanup/
+          if-no-files-found: warn
