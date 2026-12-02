@@ -1,0 +1,160 @@
+            const port1 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.003, 0.014), WEAPON_MATS.metalDark);
+            port1.position.set(0, 0.0385, -0.058);
+            slideGroup.add(port1);
+
+            const selector = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.009, 0.012), WEAPON_MATS.metalSteel);
+            selector.position.set(-0.014, 0.028, 0.064);
+            slideGroup.add(selector);
+          }
+
+          const innerBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0058, 0.022, 10), WEAPON_MATS.metalDark);
+          innerBarrel.rotation.x = Math.PI / 2;
+          innerBarrel.position.set(0, 0.026, -0.088);
+          slideGroup.add(innerBarrel);
+
+          const rearL = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.008, 0.009), WEAPON_MATS.metalDark);
+          rearL.position.set(-0.0065, 0.043, 0.068);
+          slideGroup.add(rearL);
+          const rearR = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.008, 0.009), WEAPON_MATS.metalDark);
+          rearR.position.set(0.0065, 0.043, 0.068);
+          slideGroup.add(rearR);
+
+          const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.008, 0.009), WEAPON_MATS.tritiumGreen);
+          frontPost.position.set(0, 0.043, -0.080);
+          slideGroup.add(frontPost);
+
+          root.add(slideGroup);
+          vmRefs.slideMesh = slideGroup;
+
+          const rightHand = createFirstPersonHandArm('right', 'pistol_grip');
+          rightHand.position.set(0.005, -0.042, 0.042);
+          root.add(rightHand);
+
+          const leftHand = createFirstPersonHandArm('left', 'pistol_grip');
+          leftHand.position.set(-0.012, -0.046, 0.036);
+          leftHand.rotation.y = 0.28;
+          leftHand.userData.v267SupportHand=true;
+          root.add(leftHand);
+
+          vmRefs.muzzlePoint.position.set(0, 0.026, -0.105);
+          vmRefs.ejectPoint.position.set(0.018, 0.028, 0.005);
+          root.position.set(0.140, -0.160, -0.32);
+
+        } else if (weaponId === 'knife') {
+          const blade = createExtrudedProfile([
+            [0.0, -0.012], [0.135, -0.012], [0.175, 0.002], [0.145, 0.014],
+            [0.095, 0.011], [0.0, 0.014]
+          ], 0.004, WEAPON_MATS.chromeSlide);
+          blade.rotation.y = Math.PI / 2;
+          blade.position.set(0, 0.012, -0.042);
+          root.add(blade);
+
+          const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.004, 0.095), WEAPON_MATS.gunmetal);
+          fuller.position.set(0, 0.015, -0.098);
+          root.add(fuller);
+
+          const guard = new THREE.Mesh(createV256ChamferedBox(0.034, 0.042, 0.010, .0015, 'service'), WEAPON_MATS.metalDark);
+          guard.position.set(0, 0.010, -0.038);
+          root.add(guard);
+
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.115, 12), WEAPON_MATS.rubberGrip);
+          handle.rotation.x = Math.PI / 2;
+          handle.position.set(0, 0.010, 0.024);
+          root.add(handle);
+
+          const pommel = new THREE.Mesh(createV256ChamferedBox(0.026, 0.030, 0.016, .0015, 'compact'), WEAPON_MATS.metalSteel);
+          pommel.position.set(0, 0.010, 0.086);
+          root.add(pommel);
+
+          const rightHand = createFirstPersonHandArm('right', 'knife_grip');
+          rightHand.position.set(0.004, 0.004, 0.025);
+          root.add(rightHand);
+
+          root.position.set(0.17, -0.16, -0.28);
+          root.rotation.set(0.16, -0.22, 0.14);
+
+        } else if (weaponId === 'carlgustaf') {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.72, 18), WEAPON_MATS.olivePaint);
+          tube.rotation.x = Math.PI / 2;
+          tube.position.set(0, 0.012, -0.06);
+          root.add(tube);
+
+          [-0.22, -0.08, 0.08].forEach((rz) => {
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.024, 18), WEAPON_MATS.polymerBlack);
+            band.rotation.x = Math.PI / 2;
+            band.position.set(0, 0.012, rz);
+            root.add(band);
+          });
+
+          const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.007, 10, 18), WEAPON_MATS.rubberGrip);
+          muzzleRing.position.set(0, 0.012, -0.42);
+          root.add(muzzleRing);
+
+          const venturi = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.064, 0.125, 18), WEAPON_MATS.metalDark);
+          venturi.rotation.x = Math.PI / 2;
+          venturi.position.set(0, 0.012, 0.355);
+          root.add(venturi);
+
+          const shoulderPad = new THREE.Mesh(createV256ChamferedBox(0.072, 0.024, 0.115, 0.0015, 'pad'), WEAPON_MATS.rubberGrip);
+          shoulderPad.position.set(0, -0.042, 0.115);
+          root.add(shoulderPad);
+
+          const gripRear = new THREE.Mesh(createV256ChamferedBox(0.026, 0.078, 0.036, 0.0023, 'grip'), WEAPON_MATS.polymerBlack);
+          gripRear.position.set(0, -0.062, -0.055);
+          gripRear.rotation.x = 0.22;
+          root.add(gripRear);
+
+          const gripFront = new THREE.Mesh(createV256ChamferedBox(0.024, 0.074, 0.034, 0.0023, 'grip'), WEAPON_MATS.polymerBlack);
+          gripFront.position.set(-0.016, -0.060, -0.225);
+          gripFront.rotation.z = 0.18;
+          root.add(gripFront);
+
+          const sightBracket = new THREE.Mesh(createV256ChamferedBox(0.038, 0.032, 0.044, 0.0015, 'service'), WEAPON_MATS.metalDark);
+          sightBracket.position.set(-0.044, 0.034, -0.105);
+          root.add(sightBracket);
+
+          const sightScope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.115, 14, 1, true), WEAPON_MATS.gunmetal);
+          sightScope.rotation.x = Math.PI / 2;
+          sightScope.position.set(-0.048, 0.052, -0.105);
+          root.add(sightScope);
+
+          const sightLens = new THREE.Mesh(new THREE.CircleGeometry(0.015, 14), WEAPON_MATS.opticGlass);
+          sightLens.position.set(-0.048, 0.052, -0.046);
+          root.add(sightLens);
+
+          const sightDot = new THREE.Mesh(new THREE.CircleGeometry(0.0014, 10), WEAPON_MATS.reticleRed);
+          sightDot.position.set(-0.048, 0.052, -0.045);
+          root.add(sightDot);
+
+          const rightHand = createFirstPersonHandArm('right', 'pistol_grip');
+          rightHand.position.set(0.006, -0.058, -0.052);
+          root.add(rightHand);
+
+          const leftHand = createFirstPersonHandArm('left', 'pistol_grip');
+          leftHand.position.set(-0.022, -0.056, -0.225);
+          leftHand.userData.v267SupportHand=true;
+          root.add(leftHand);
+
+          vmRefs.muzzlePoint.position.set(0, 0.012, -0.44);
+          root.position.set(0.200, -0.150, -0.22);
+
+        } else if (weaponId === 'drone') {
+          const ctrlBody = new THREE.Mesh(createV256ChamferedBox(0.145, 0.024, 0.095, .0015, 'compact'), WEAPON_MATS.polymerBlack);
+          ctrlBody.rotation.x = -0.32;
+          root.add(ctrlBody);
+
+          const screenFrame = new THREE.Mesh(createV256ChamferedBox(0.112, 0.066, 0.010, .0015, 'service'), WEAPON_MATS.metalDark);
+          screenFrame.position.set(0, 0.042, -0.032);
+          screenFrame.rotation.x = -0.18;
+          root.add(screenFrame);
+
+          const screenDisplay = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.054), WEAPON_MATS.opticGlass);
+          screenDisplay.position.set(0, 0.042, -0.026);
+          screenDisplay.rotation.x = -0.18;
+          root.add(screenDisplay);
+
+          const statusBar = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.006), WEAPON_MATS.droneCyan);
+          statusBar.position.set(0, 0.054, -0.025);
+          statusBar.rotation.x = -0.18;
+          root.add(statusBar);
+

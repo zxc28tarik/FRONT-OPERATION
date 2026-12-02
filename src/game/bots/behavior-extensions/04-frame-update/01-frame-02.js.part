@@ -1,0 +1,292 @@
+                    if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) < 1.35 && Math.abs(wp.y - bot.pos.y) < 1.5) {
+                      bot.pathIndex++;
+                    }
+                  } else {
+                    moveTargetPos = new THREE.Vector3(cn.x, cn.y, cn.z);
+                  }
+                }
+              } else {
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+                setBotState(bot, 'ENGAGE', 0.85, distToEnemy < 7.0);
+                // Keep the same short side-step destination until reached
+                // or the situation changes; no per-frame random zig-zag.
+                bot.strafeTimer -= dt;
+                const changedThreat = bot.combatStrafeTargetId !== bot.targetId;
+                // FO_BOT02_BEGIN pressure-cache-strafe
+                if(!pressure){
+                // FO_BOT02_END pressure-cache-strafe
+                  bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';
+                }
+                if (changedThreat || bot.strafeTimer <= 0) {
+                  bot.dodgeMode=chooseBotDodgeMode(bot,bestEnemy,distToEnemy,changedThreat,Math.random());
+                  bot.strafeTimer=changedThreat?.65:(bot.dodgeMode==='STRAFE'?1.1+Math.random()*.45:1.1+Math.random()*1.0)*(bot.personalityTuning?.decisionScale??1);
+                  bot.combatStrafeTargetId = bot.targetId;
+                  if(bot.dodgeMode==='STRAFE'){
+                    if(!changedThreat&&Math.random()<.5)bot.strafeDir *= -1;
+                    const ranged=chooseBotRangeStrafeGoal(bot,bestEnemy,isPositionWalkable,
+                      p=>isBotFireLaneClear(bot,bestEnemy.eye,p),
+                      p=>bots.some(a=>a.alive&&a.team===bot.team&&a.id!==bot.id&&Math.abs(a.pos.y-p.y)<=1.35&&Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<1.2)||
+                        (player.alive&&player.team===bot.team&&Math.abs(player.pos.y-p.y)<=1.35&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<1.2),botWeaponId);
+                    if(ranged){bot.strafeDir=ranged.side;bot.combatStrafeGoal=new THREE.Vector3(ranged.point.x,ranged.point.y,ranged.point.z);}
+                    else bot.combatStrafeGoal = chooseBotCombatStrafeGoal(bot, desiredUpperYaw);
+                  }else bot.combatStrafeGoal=null;
+                }
+                if(holdContact){bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';}
+                const strafeRemaining = bot.combatStrafeGoal ? Math.hypot(bot.combatStrafeGoal.x-bot.pos.x,bot.combatStrafeGoal.z-bot.pos.z) : 0;
+                if (strafeRemaining > 0.48) moveTargetPos = bot.combatStrafeGoal;
+                moveSpeed = moveTargetPos ? (bot.classId === 'sniper' ? 1.8 : 2.7) : 0;
+                targetCrouch = botContactCrouch(bot,bestEnemy,standToFire,isBotFireLaneClear);
+              }
+            }
+
+            // A single squad flanker can approach the same observed enemy
+            // from another navigable lane, without overruling emergency retreat.
+            if (!isWounded && !isSniperTooClose && bot.coverNode < 0 && distToEnemy > 14 && !holdContact && (!initialFireLane || pressure || bot.teamFlankGoalNode>=0)) {
+              const previousFlank = bot.teamFlankGoalNode;
+              const flankWp = getTeamFlankWaypoint(bot, nowSec);
+              if (previousFlank < 0 && bot.teamFlankGoalNode >= 0)
+                recordBotMetric(bot,'flankStarts');
+              if (flankWp) {
+                behaviorHint='FLANK';
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+                moveTargetPos = flankWp;
+                moveSpeed = 4.1;
+                targetCrouch = 0.1;
+              }
+            }
+
+            // A bounded game-objective retry uses only the existing route.
+            // No extra fire, aim, damage, or perception advantage.
+            let objectiveRetry=false;
+            if(isFoBombMode()){
+              const order=foBotPlan.orders.get(bot.id);
+              const allowed=!isWounded&&!isSniperTooClose&&!holdContact&&
+                behaviorHint==='ENGAGE'&&bot.coverNode<0&&bot.teamFlankGoalNode<0&&
+                !bot.activeDroneId&&foBomb.actor!==bot.id&&
+                // FO_BOT02_BEGIN pressure-cache-objective
+                !pressure&&distToEnemy>12;
+                // FO_BOT02_END pressure-cache-objective
+              if(foShouldRetryObjective(bot,order,nowSec,allowed,
+                  moveSpeed<=.2&&Math.hypot(bot.moveVelX||0,bot.moveVelZ||0)<.6)){
+                const retry=getFoBombBotOrder(bot,dt,true);
+                if(retry?.target&&retry.speed>0){
+                  objectiveRetry=true;foMissionOrder=retry;
+                  behaviorHint='MISSION';moveTargetPos=retry.target;moveSpeed=retry.speed;
+                  targetCrouch=retry.crouch||0;coverFire=false;
+                  bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';
+                  recordBotMetric(bot,'objectiveRetryMoves');
+                }
+              }
+            }
+            if (isReactionReady && isAimSettled && bot.abilityCooldown <= 0 && bot.coverPhase!=='CROUCH_HOLD' &&
+                botCombatFireReady(bot,behaviorHint,moveSpeed,coverFire) &&
+                isBotAimAligned(bot, bestEnemy.eye) && isBotFireLaneClear(bot, bestEnemy.eye)) {
+              const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+              const aimDir = new THREE.Vector3().subVectors(bestEnemy.eye, botEye).normalize();
+              if (bot.classId === 'assault' && distToEnemy >= 10 && distToEnemy <= 26) {
+                bot.abilityCooldown = 16 + Math.random() * 6;
+                throwGrenade(botEye.clone().addScaledVector(aimDir, 0.5), aimDir, bot.name, bot.team);
+              } else if (botHeavyGustavReady(bot,bestEnemy,nowSec,distToEnemy)) {
+                bot.gustavUsedThisLife=true;
+                bot.abilityCooldown = 18 + Math.random() * 6;
+                bot.fireTimer=Math.max(bot.fireTimer,0.85);
+                fireRocket(botEye.clone().addScaledVector(aimDir, 0.7), aimDir, bot.name, bot.team);
+              }
+            }
+
+            // V52: no firing during a deliberate cover hold; do not cancel retreat to unblock a shot.
+            const canShootFromStance = bot.coverPhase !== 'CROUCH_HOLD' && botCombatFireReady(bot,behaviorHint,moveSpeed,coverFire);
+            const canAdjustFireLane = !objectiveRetry && !isWounded && !isSniperTooClose && bot.coverNode < 0 && bot.teamFlankGoalNode < 0;
+            const fireLaneClear = isBotFireLaneClear(bot, bestEnemy.eye);
+            const aimAligned = isBotAimAligned(bot, bestEnemy.eye);
+            if (isReactionReady && !fireLaneClear && canAdjustFireLane && !standToFire) {
+              bot.fireLaneBlockTimer = Math.min(3, bot.fireLaneBlockTimer + dt);
+              if (bot.fireLaneBlockTimer > 0.38) {
+                if (!bot.fireLaneRecoveryGoal ||
+                    bot.pos.distanceTo(bot.fireLaneRecoveryGoal) < 0.5) {
+                  bot.fireLaneRecoveryGoal = chooseBotFireLaneStep(bot, bestEnemy.eye);
+                }
+                if (bot.fireLaneRecoveryGoal) {
+                  moveTargetPos = bot.fireLaneRecoveryGoal;
+                  moveSpeed = 3.4;
+                  targetCrouch = 0;
+                }
+              }
+            } else {
+              bot.fireLaneBlockTimer = 0;
+              bot.fireLaneRecoveryGoal = null;
+            }
+            if (isReactionReady && isAimSettled && canShootFromStance && fireLaneClear && aimAligned && bot.fireTimer <= 0 &&
+                botTrySpendRound(bot,botWeaponId)) {
+              const bw = WEAPONS[botWeaponId];
+              bot.fireTimer = (60 / bw.rpm) * (bot.classId === 'sniper' && bw.category === 'sniper' ? 1.35 : 1.75);
+              recordBotContactShot(bot,nowSec);
+              recordBotHeavyGustavRound(bot,bestEnemy);
+              bot.burstCount++;
+              if (bot.burstCount > (bot.classId === 'heavy' ? 9 : 5)) {
+                bot.burstCount = 0;
+                bot.fireTimer += 0.30 + Math.random() * 0.25;
+              }
+
+              bot.muzzleTimer = 0.055;
+              bot.mesh.muzzleFlash.visible = true;
+              triggerV273BotFlash(bot,bw.id,bw.category);
+
+              const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+              const distToPlayer = botEye.distanceTo(camera.position);
+              sound.playGunshot(bw.category, distToPlayer, bw.id);
+              emitBotNoise(bot.team, bot.pos, bw.category === 'sniper' ? 'sniper' :
+                (bw.category === 'pistol' ? 'pistol' : 'gun'), bot.id);
+
+              const distFactor = botInfantryDistanceFactor(distToEnemy);
+              const classAcc = bw.category==='sniper' ? 0.62 : bw.category==='rifle' ? 0.38 : 0.30;
+              const targetEvasion = bestEnemy.rolling ? 0.32 : (bestEnemy.crouching ? 0.82 : 1.0);
+              const trackingFactor = getBotAimTrackingFactor(bot, bestEnemy.eye);
+              const movementFactor = Math.max(0.86,
+                1 - Math.hypot(bot.moveVelX || 0, bot.moveVelZ || 0) * 0.025);
+              const burstFactor = Math.max(0.88, 1 - Math.max(0, bot.burstCount - 3) * 0.025);
+              const hitChance = Math.min(0.75, classAcc * distFactor * targetEvasion *
+                skill.accuracyScale * trackingFactor * movementFactor * burstFactor);
+
+              const aimDir = new THREE.Vector3().subVectors(bestEnemy.eye, botEye).normalize();
+              const hitSuccess = Math.random() < hitChance;
+              recordBotShot(bot, hitSuccess && (bestEnemy.isPlayer ? player.alive :
+                bots.some(other => other.id === bestEnemy.id && other.alive)));
+              // A miss visibly clears the target silhouette rather than
+              // using a near-center tracer that secretly does no damage.
+              const endTracer = hitSuccess
+                ? bestEnemy.eye.clone()
+                : getBotVisibleMissPoint(botEye, bestEnemy.eye, trackedEnemyEye, distToEnemy);
+              spawnTracer(getBotVisibleMuzzlePosition(bot, botEye.clone().addScaledVector(aimDir, 0.55)), endTracer, bw.category);
+
+              if (hitSuccess) {
+                const dmg = Math.round(bw.damage * 0.72);
+                if (bestEnemy.isPlayer) {
+                  applyDamageToPlayer(dmg, bot.name, bw.slotName, bot.pos, false, bot.team);
+                } else {
+                  const victimBot = bots.find((x) => x.id === bestEnemy.id);
+                  if (victimBot) {
+                    spawnCharacterHitFX(new THREE.Vector3(victimBot.pos.x, victimBot.pos.y + 1.15, victimBot.pos.z), false, distToEnemy);
+                    applyDamageToTarget(victimBot, dmg, false, bot.name, bot.team, bw.slotName, bot.pos);
+                  }
+                }
+              }
+            }
+          } else {
+            if(bot.foObjectiveDelay){bot.foObjectiveDelay.since=null;bot.foObjectiveDelay.until=0;}
+            desiredAimPitch=0;
+            bot.burstCount = 0;
+
+            const woundedThreshold = bot.classId === 'heavy' ? 52 : 42;
+            const isWounded = bot.hp < woundedThreshold;
+            const botEyeNoTarget = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+
+            if (isWounded && activeThreatPos) {
+              broadcastRetreatCoverRequest(bot, activeThreatPos, bot.memoryTargetId, nowSec);
+            }
+
+            let visibleEnemyDrone = null;
+            if (!isWounded && droneSystem.activeDrones.length > 0) {
+              let bestDroneDist = 32.0;
+              for (let dIdx = 0; dIdx < droneSystem.activeDrones.length; dIdx++) {
+                const candDrone = droneSystem.activeDrones[dIdx];
+                if (candDrone.resolved || candDrone.team === bot.team) continue;
+                const dDist = botEyeNoTarget.distanceTo(candDrone.pos);
+                if (dDist < bestDroneDist && hasLineOfSight(botEyeNoTarget, candDrone.pos)) {
+                  bestDroneDist = dDist;
+                  visibleEnemyDrone = candDrone;
+                }
+              }
+            }
+
+            if (visibleEnemyDrone) {
+              behaviorHint='ENGAGE';lookOwner='DRONE_TARGET';
+              foPriorityCombat=true;
+              setBotState(bot, 'ENGAGE', 0.7);
+              const dDist = botEyeNoTarget.distanceTo(visibleEnemyDrone.pos);
+              desiredUpperYaw = Math.atan2(visibleEnemyDrone.pos.x - bot.pos.x, visibleEnemyDrone.pos.z - bot.pos.z);
+              const dyDrone = visibleEnemyDrone.pos.y - (bot.pos.y + 1.42);
+              desiredAimPitch = Math.max(-0.85, Math.min(0.85, Math.atan2(dyDrone, Math.max(0.5, dDist))));
+              moveSpeed = 1.8;
+
+              // Drones use the same aim and ally-line rules as infantry.
+              const botWeaponId=botAmmoWeapon(bot,bot.classId === 'assault' ? 'hk416'
+                  : (bot.classId === 'medic' || bot.classId === 'engineer') ? 'mp7'
+                  : (bot.classId === 'sniper' ? 'glock18c' : 'minimi'));
+              if (bot.fireTimer <= 0 &&
+                  isBotAimAligned(bot, visibleEnemyDrone.pos) &&
+                  isBotFireLaneClear(bot, visibleEnemyDrone.pos)&&botTrySpendRound(bot,botWeaponId)) {
+                const bw = WEAPONS[botWeaponId];
+                bot.fireTimer = (60 / bw.rpm) * 2.2;
+                bot.muzzleTimer = 0.055;
+                bot.mesh.muzzleFlash.visible = true;
+                triggerV273BotFlash(bot,bw.id,bw.category);
+                sound.playGunshot(bw.category, botEyeNoTarget.distanceTo(camera.position), bw.id);
+                emitBotNoise(bot.team, bot.pos, bw.category === 'pistol' ? 'pistol' : 'gun', bot.id);
+
+                const aimDir = new THREE.Vector3().subVectors(visibleEnemyDrone.pos, botEyeNoTarget).normalize();
+                const hitChance = Math.max(0.18, 0.52 * (1 - dDist / 40));
+                const hitSuccess = Math.random() < hitChance;
+                recordBotShot(bot, hitSuccess && !visibleEnemyDrone.resolved, true);
+                const endPt = hitSuccess ? visibleEnemyDrone.pos.clone() : botEyeNoTarget.clone().addScaledVector(aimDir, dDist + 3);
+                spawnTracer(getBotVisibleMuzzlePosition(bot, botEyeNoTarget.clone().addScaledVector(aimDir, 0.55)), endPt, bw.category);
+
+                if (hitSuccess) {
+                  spawnImpactFX(visibleEnemyDrone.pos, aimDir.clone().negate(), true, dDist);
+                  droneSystem.damageDrone(visibleEnemyDrone, Math.round(bw.damage * 0.72), bot.name, aimDir);
+                }
+              }
+            } else {
+              const coverOpp = !isWounded
+                ? (findCoveringFireOpportunity(bot, botEyeNoTarget, nowSec) ||
+                   getTeamPinningOpportunity(bot, botEyeNoTarget, nowSec))
+                : null;
+              if (coverOpp) {
+                behaviorHint='ENGAGE';lookOwner='SUPPORT_TARGET';
+                foPriorityCombat=true;
+                setBotState(bot, 'SUPPORT_ALLY', 0.85);
+                bot.suppressTargetPos = coverOpp.threatPos;
+                bot.suppressThreatId = coverOpp.threatId;
+                const distSuppress = Math.hypot(coverOpp.threatPos.x - bot.pos.x, coverOpp.threatPos.z - bot.pos.z);
+                desiredUpperYaw = Math.atan2(coverOpp.threatPos.x - bot.pos.x, coverOpp.threatPos.z - bot.pos.z);
+                const dySup = coverOpp.targetEye.y - (bot.pos.y + 1.42);
+                desiredAimPitch = Math.max(-0.65, Math.min(0.65, Math.atan2(dySup, Math.max(0.5, distSuppress))));
+                moveSpeed = bot.classId === 'heavy' ? 1.4 : 2.4;
+                targetCrouch = bot.classId === 'heavy' ? 0.55 : 0;
+
+                // Suppressive tracers must not pass through teammates or
+                // start while the muzzle is still turning toward the threat.
+                if (isBotAimAligned(bot, coverOpp.targetEye) &&
+                    isBotFireLaneClear(bot, coverOpp.targetEye)) {
+                  bot.suppressFireTimer -= dt;
+                }
+                const supWeaponId=botAmmoWeapon(bot,bot.classId === 'heavy' ? 'minimi'
+                    : (bot.classId === 'medic' || bot.classId === 'engineer') ? 'mp7'
+                    : bot.classId==='sniper'?'mrad':'hk416');
+                if (bot.suppressFireTimer <= 0 &&
+                    isBotAimAligned(bot, coverOpp.targetEye) &&
+                    isBotFireLaneClear(bot, coverOpp.targetEye)&&botTrySpendRound(bot,supWeaponId)) {
+                  const sw = WEAPONS[supWeaponId];
+                  bot.suppressFireTimer = (60 / sw.rpm) * 2.5 + Math.random() * 0.08;
+                  bot.muzzleTimer = 0.055;
+                  bot.mesh.muzzleFlash.visible = true;
+                  triggerV273BotFlash(bot,sw.id,sw.category);
+
+                  sound.playGunshot(sw.category, botEyeNoTarget.distanceTo(camera.position), sw.id);
+                  emitBotNoise(bot.team, bot.pos, 'gun', bot.id);
+                  const aimDir = new THREE.Vector3().subVectors(coverOpp.targetEye, botEyeNoTarget).normalize();
+                  const jitteredDir = aimDir.clone().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.09,
+                    (Math.random() - 0.5) * 0.06,
+                    (Math.random() - 0.5) * 0.09
+                  )).normalize();
+                  spawnTracer(
+                    getBotVisibleMuzzlePosition(bot, botEyeNoTarget.clone().addScaledVector(aimDir, 0.55)),
+                    botEyeNoTarget.clone().addScaledVector(jitteredDir, Math.min(distSuppress + 3, 42)),
+                    sw.category
+                  );
+                }
+              } else if ((bot.state === 'TAKE_COVER' || bot.state === 'RETREAT') && bot.coverNode !== -1 && bot.investigateTimer > 1.2) {
+                behaviorHint=isWounded?'RETREAT':'COVER';lookOwner='LAST_CONTACT';

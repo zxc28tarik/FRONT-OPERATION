@@ -1,0 +1,155 @@
+          const scopeGlass=new THREE.MeshBasicMaterial({
+            color:0x356061,transparent:true,opacity:.39,
+            depthWrite:false,side:THREE.DoubleSide
+          });
+          const scopeTube=part(new THREE.CylinderGeometry(.024,.024,.263,16,1,true),
+            scopeShell,.020,.098,-.105);
+          scopeTube.rotation.x=Math.PI/2;
+          scopeTube.name='FO_MILIS05_scope_open_tube';
+          const scopeObjective=part(new THREE.CylinderGeometry(.035,.035,.034,16,1,true),
+            scopeShell,.020,.098,-.235);
+          scopeObjective.rotation.x=Math.PI/2;
+          const scopeEyepiece=part(new THREE.CylinderGeometry(.028,.028,.034,16,1,true),
+            scopeShell,.020,.098,.015);
+          scopeEyepiece.rotation.x=Math.PI/2;
+          const rearRing=part(new THREE.TorusGeometry(.025,.0035,7,18),
+            wear,.020,.098,.033);
+          rearRing.name='FO_MILIS05_scope_ocular';
+          const frontTrim=part(new THREE.TorusGeometry(.032,.003,6,16),wear,.020,.098,-.252);
+          frontTrim.name='FO_MILIS13_scope_front_trim';
+          const frontLens=part(new THREE.CircleGeometry(.023,18),
+            scopeGlass,.020,.098,-.252);
+          frontLens.name='FO_MILIS05_scope_front_glass';
+          // FO_MILIS13: decorative rings are shells, not opaque filled disks.
+          for(const z of [-.16,-.040]){
+            const trim=part(new THREE.TorusGeometry(.025,.0035,6,16),
+              wear,.020,.098,z);
+            trim.name='FO_MILIS13_scope_trim';
+          }
+          // Side-mounted optic base and light adjustment turrets.
+          rail([.038,.074,.016],[.050,.041,.045],.005,M);
+          shell(.049,.042,-.069,.016,.016,.152,patina);
+          const elevation=part(new THREE.CylinderGeometry(.013,.013,.030,12),
+            steel,.020,.132,-.083);elevation.name='FO_MILIS09_scope_turret';
+          const windage=part(new THREE.CylinderGeometry(.011,.011,.016,10),
+            edge,.052,.099,-.080);windage.rotation.z=Math.PI/2;
+          box(.052,.099,-.080,.005,.010,.011,D);
+          for(const z of [-.088,-.073])box(.020,.147,z,.014,.003,.004,D);
+          sling(-.46,.22);
+          root.userData.foMilis09Art='svd-thumbhole-stock-optic-turrets';
+          refs.muzzlePoint.position.set(0,.012,-.808);
+          refs.ejectPoint.position.set(.043,.031,-.034);
+          root.position.set(.180,-.169,-.282);
+          hands([.008,-.084,.032],[-.020,-.025,-.345]);
+        }else if(id==='pkm'){
+          // Heavy box receiver, belt carrier, folding bipod and wooden butt.
+          shell(0,.013,-.084,.096,.106,.283,steel);
+          shell(0,.082,-.115,.081,.022,.205,patina);
+          // Ribbed feed cover hinge and PKM belt feed gate.
+          box(0,.095,-.111,.056,.011,.172,edge);
+          for(const z of [-.173,-.132,-.091,-.050])box(0,.101,z,.057,.003,.006,D);
+          box(.050,.023,-.088,.004,.061,.191,edge);
+          for(const z of [-.192,-.137,-.082,-.027])box(.054,.038,z,.003,.007,.022,patina);
+          screw(.054,-.011,.013);screw(.054,-.021,-.161);
+          box(.053,.020,-.118,.007,.032,.174,S);
+          shell(0,.015,-.384,.080,.069,.286,steel);
+          // Ventilated jacket with separated front clamping ring and seam.
+          for(const z of [-.485,-.425,-.365,-.305]) {
+            shell(.042,.018,z,.005,.033,.027,patina);
+            box(.046,.020,z,.003,.017,.013,D);
+          }
+          for(const z of [-.48,-.41,-.34,-.27])box(.042,.019,z,.004,.032,.019,patina);
+          rod(0,.025,-.545,.021,.036,patina,12);
+          for(let i=0;i<5;i++)box(.046,.001,-.506+i*.056,.005,.046,.011,M);
+          rod(0,.025,-.621,.016,.244,D,12);
+          rod(0,.025,-.737,.021,.039,M,12);sight(-.661,.087);
+          box(0,-.065,.059,.041,.102,.050,G);
+          const beltBox=shell(.104,-.083,-.095,.114,.111,.141,O);
+          shell(.104,-.020,-.095,.119,.012,.142,M);
+          box(.163,-.054,-.095,.004,.073,.117,patina);
+          box(.165,-.015,-.095,.005,.010,.123,edge);
+          for(const z of [-.149,-.124,-.099,-.074,-.049]){
+            box(.168,-.073,z,.003,.029,.008,wear);
+          }
+          beltBox.name='FO_MILIS03_ammo_box';refs.magazineMesh=beltBox;
+          // Distinct ammunition belt: brass cartridges running into feed tray.
+          for(let i=0;i<7;i++) {
+            const z=-.168+i*.024;
+            pin(.044+i*.004,.051,z,.0055,B);
+            box(.045+i*.004,.065,z,.011,.008,.014,D);
+          }
+          // Frame-shaped rear PKM stock, rather than a solid rectangular block.
+          shell(0,-.003,.219,.061,.023,.205,wood);
+          strut([-.021,-.010,.130],[-.021,-.070,.291],.009,woodEdge);
+          strut([ .021,-.010,.130],[ .021,-.070,.291],.009,woodEdge);
+          shell(0,-.069,.240,.065,.020,.112,wood);
+          shell(0,-.031,.323,.075,.105,.020,woodEdge);
+          box(0,.017,.136,.054,.016,.036,wear);
+          sight(.065,.087);
+          for(const x of [-.03,.03]){
+            strut([x,-.015,-.505],[x*1.80,-.167,-.526],.0055,M);
+            shell(x*1.80,-.169,-.526,.025,.011,.040,D);
+          }
+          sling(-.490,.235,-.067);
+          refs.muzzlePoint.position.set(0,.025,-.763);
+          refs.ejectPoint.position.set(.060,.052,-.064);
+          root.position.set(.19,-.176,-.30);
+          hands([.010,-.088,.061],[-.025,-.046,-.319]);
+          root.userData.foMilis05MechanicalDetail='pkm-feed-belt-bipod';
+        }else if(id==='tt33'){
+          // Narrow Tokarev silhouette, squared steel slide and ribbed wood grip.
+          shell(0,.030,-.060,.053,.053,.214,steel);
+          shell(0,.055,-.064,.054,.028,.206,patina);
+          box(.028,.058,-.055,.003,.018,.150,edge);
+          box(.029,.050,-.043,.002,.024,.077,wear);
+          // FO_MILIS09: shallow engraved rear slide serrations, not a comb
+          // of tall teeth protruding beyond the steel slide silhouette.
+          for(let i=0;i<7;i++){
+            const etch=box(.028,.055,.007+i*.009,.0015,.011,.0035,patina);
+            etch.rotation.x=.18;
+          }
+          rod(0,.033,-.180,.009,.056,D);
+          const grip=box(0,-.068,.051,.043,.153,.060,wood);grip.rotation.x=-.19;
+          // Tokarev slim grip scales, distinct medallion and frontstrap lines.
+          shell(.025,-.082,.052,.004,.104,.050,darkenedWood);
+          shell(-.025,-.082,.052,.004,.104,.050,darkenedWood);
+          for(let i=0;i<5;i++){
+            const y=-.112+i*.017;
+            box(.029,y,.052,.003,.003,.040,wood);
+            box(-.029,y,.052,.003,.003,.040,wood);
+          }
+          frontRivet(.029,-.070,.051,edge);
+          frontRivet(-.029,-.070,.051,edge);
+          const medallion=part(new THREE.CylinderGeometry(.012,.012,.003,12),
+            wear,.029,-.096,.068);medallion.rotation.z=Math.PI/2;
+          const medallionL=part(new THREE.CylinderGeometry(.012,.012,.003,12),
+            wear,-.029,-.096,.068);medallionL.rotation.z=Math.PI/2;
+          refs.magazineMesh=box(0,-.152,.063,.033,.018,.057,D);
+          box(0,-.020,-.005,.011,.006,.080,D);
+          // Actual trigger guard outline and trigger visibly detached from frame.
+          rail([-.023,-.034,.030],[-.023,-.064,-.008],.0035,M);
+          rail([-.023,-.064,-.008],[-.023,-.051,-.050],.0035,M);
+          rail([-.022,-.027,-.025],[-.022,-.051,-.021],.003,steel);
+          box(.028,.010,-.011,.003,.012,.037,edge);
+          sight(-.134,.081);sight(.024,.081);
+          // Animated slide reference stays a single mesh; the cosmetic inset
+          // children follow its movement automatically when firing.
+          refs.slideMesh=box(0,.063,-.060,.042,.010,.198,M);
+          const slideSeam=new THREE.Mesh(new THREE.BoxGeometry(.036,.003,.167),patina);
+          slideSeam.position.set(0,.006,-.002);refs.slideMesh.add(slideSeam);
+          for(let i=0;i<6;i++){
+            const groove=new THREE.Mesh(new THREE.BoxGeometry(.0015,.006,.003),edge);
+            groove.position.set(.0215,-.001,.067-i*.012);
+            groove.rotation.x=.16;
+            refs.slideMesh.add(groove);
+          }
+          root.userData.foMilis09Art='tt33-slim-scales-slide-serrations-trigger';
+          refs.muzzlePoint.position.set(0,.033,-.214);
+          refs.ejectPoint.position.set(.039,.063,-.044);
+          root.position.set(.166,-.176,-.310);
+          hands([.006,-.054,.068],null);
+        }else if(id==='rpg7'){
+          // Distinct rocket silhouette with flared rear, bulbous projectile and wooden grips.
+          rod(0,.014,-.066,.033,.745,O,14);
+          rod(0,.014,-.128,.035,.270,patina,14);
+          for(const z of [-.29,-.03,.20])rod(0,.014,z,.038,.014,steel,12);

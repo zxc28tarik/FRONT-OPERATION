@@ -1,0 +1,69 @@
+  <!-- V29 KISS Pause: one clearly prioritized action, two secondary paths. -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="fo-pause-panel">
+      <div class="fo-pause-eyebrow" id="fo-pause-map-name">FRONT OPERATION · MARIEN</div>
+      <h2 id="pause-title">DURAKLATILDI</h2>
+      <p>Maç beklemede. Hazır olduğunda devam et.</p>
+      <div class="fo-pause-score" aria-label="Geçerli maç bilgileri">
+        <span><b id="pause-blue-score">0</b><small>ASKER</small></span>
+        <span class="fo-pause-clock" id="pause-timer">10:00</span>
+        <span><b id="pause-red-score">0</b><small>MİLİS</small></span>
+      </div>
+      <button type="button" id="btn-pause-resume" class="fo-pause-primary">OYUNA DEVAM ET <span>ESC</span></button>
+      <button type="button" id="btn-pause-class" class="fo-pause-secondary">Sınıf Değiştir <span>B</span></button>
+      <button type="button" id="btn-pause-map" class="fo-pause-secondary">Harita Değiştir</button>
+      <button type="button" id="btn-pause-score" class="fo-pause-secondary">Skor Tablosu <span>TAB</span></button>
+    </div>
+  </div>
+
+  <!-- TAB Scoreboard Modal -->
+  <div id="scoreboard-overlay" class="hidden fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hud-glass rounded-2xl w-full max-w-3xl p-5 border border-slate-600/50">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-black tracking-wide text-white">SKOR TABLOSU</h2>
+          <p id="fo-score-map-name" class="text-xs text-slate-400">MARIEN • 6v6 • HEDEF 50</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="mono text-sm font-semibold text-slate-300" id="sb-timer">10:00</span>
+          <button type="button" id="btn-score-close" class="fo-score-close" aria-label="Skor tablosunu kapat">Kapat</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="fo-team-score fo-team-blue">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+            <span class="fo-team-title">ASKER</span>
+            <span id="sb-blue-score" class="mono text-base font-black text-white">0</span>
+          </div>
+          <div class="fo-score-column"><span>OYUNCU</span><span>EL / ÖL</span></div>
+          <div id="sb-blue-list" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <div class="fo-team-score fo-team-red">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+            <span class="fo-team-title">MİLİS</span>
+            <span id="sb-red-score" class="mono text-base font-black text-white">0</span>
+          </div>
+          <div class="fo-score-column"><span>OYUNCU</span><span>EL / ÖL</span></div>
+          <div id="sb-red-list" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bomb spectator: small read-only HUD, no full-screen death mask. -->
+  <div id="fo-spectator-hud" class="hidden" style="position:fixed;bottom:7%;left:50%;transform:translateX(-50%);z-index:24;pointer-events:none;text-align:center;padding:10px 18px;background:rgba(11,15,20,.78);border-radius:9px;color:#e4e8e9;font-size:12px;">
+    <div id="fo-spectator-name" style="font-size:15px;font-weight:800;">İZLEYİCİ</div>
+    <div style="margin-top:5px;color:#adb8c0;">[C] Serbest / Takım · [Sol/Sağ tık] Önceki / Sonraki · WASD / Space / Ctrl</div>
+  </div>
+  <!-- Respawn Banner -->
+  <div id="respawn-overlay" class="hidden fixed inset-0 z-25 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-4">
+    <div class="hud-glass rounded-2xl px-6 py-5 text-center max-w-md border border-rose-500/40">
+      <div class="mono text-xs font-bold text-rose-400 tracking-widest uppercase mb-1">ELİMİNE EDİLDİN</div>
+      <div id="killer-info" class="text-base font-extrabold text-white mb-3">Vuran: —</div>
+      <div class="mono text-2xl font-black text-amber-400 mb-2" id="respawn-countdown">3.0</div>
+      <div id="fo-death-hint" class="text-xs text-slate-300">Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas</div>
+    </div>
+  </div>
+

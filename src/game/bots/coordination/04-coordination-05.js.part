@@ -1,0 +1,113 @@
+      function respawnBot(bot) {
+        droneSystem.onOperatorInterrupted(bot.id);
+        droneSystem.grantLifeCharge(bot.id);
+        bot.alive = true;
+        bot.dying = false;
+        bot.deathAnimTimer = 0;
+        // Each new life counts as one bot spawn, including respawns.
+        bot.difficulty = chooseBotDifficultyForSpawn();
+        // A new life can change difficulty but retains this actor's personality.
+        bot.personalityTuning=bot.personalityTuning||chooseBotPersonality(bot.id);
+        recordBotMetric(bot, 'spawns');
+        bot.aimSettleTimer = 0;
+        resetBotAimTracking(bot);
+        resetBotHearing(bot);
+        bot.hearingLastNoiseId = 0;
+        bot.telemetryTargetId = null;
+        bot.lastDirectContactAt = -Infinity;
+        bot.behavior=null;bot.behaviorPlan=null;
+        bot.lookControl=null;bot.lookYawVelocity=0;bot.lookPitchVelocity=0;
+        bot.locomotionMode='HOLD';bot.dodgeMode='HOLD';bot.locomotionSpeed=0;
+        bot.routeProgress=null;bot.investigateRetryAt=0;resetBotCoverCycle(bot);bot.contactOpportunity=null;
+        bot.gustavContact=null;bot.gustavUsedThisLife=false;
+        bot.stepDistance = 0;
+        bot.teamRole = 'POINT';
+        bot.teamFlankTargetId = null;
+        bot.teamFlankThreatAnchor = null;
+        bot.teamFlankGoalNode = -1;
+        bot.teamFlankRoute = [];
+        bot.teamFlankPathIndex = 0;
+        bot.teamFlankCommitUntil = 0;
+        bot.teamFlankRestUntil = 0;
+        bot.moveVelX = 0;
+        bot.moveVelZ = 0;
+        bot.combatStrafeGoal = null;
+        bot.combatStrafeTargetId = null;
+        bot.hp = bot.maxHp;
+        bot.state = 'ADVANCE';
+        bot.assignedLane = bot.squadId;
+        bot.burstCount = 0;
+        bot.ammoState={};bot.botReload=null;bot.lastAmmoWeapon=null;bot.foObjectiveDelay=null;bot.retreatRouteRetry=null;
+        if(bot.mesh.resetVisualCombatPose)bot.mesh.resetVisualCombatPose();
+        bot.visualCarry=0;bot.lastVisualLegYaw=null;bot.visualTransition=null;
+        bot.visualAnkleLeft=0;bot.visualAnkleRight=0;bot.visualBob=0;bot.visualGaitPhase=null;
+        bot.visualDirection=null;bot.visualGroundSample=null;bot.visualDeathStart=null;
+        bot.visualFootPlants=null;
+        if(bot.mesh.setVisualSecondary)bot.mesh.setVisualSecondary(0,0);
+        if(bot.mesh.setVisualDetailDistance)bot.mesh.setVisualDetailDistance(0);
+        bot.stuckTimer = 0;
+        bot.stuckFailures = 0;
+        bot.blockedNode = -1;
+        bot.blockedNodeTimer = 0;
+        bot.unstuckTarget = null;
+        bot.unstuckTimer = 0;
+        bot.unstuckSide = 1;
+        bot.investigateGoalNode = -1;
+        bot.supportGoalNode = -1;
+        bot.supportAllyId = null;
+        bot.rallyGoalNode = -1;
+        bot.rallyRetryCooldown = 0;
+        bot.passageStepTarget = null;
+        bot.passageStepTimer = 0;
+        bot.passageWaitTimer = 0;
+        bot.passageRepathCooldown = 0;
+        bot.coverThreatAnchor = null;
+        bot.coverCommitTimer = 0;
+        bot.coverRelocateCooldown = 0;
+        bot.fireLaneBlockTimer = 0;
+        bot.fireLaneRecoveryGoal = null;
+        bot.targetId = null;
+        bot.visibleEnemy = null;
+        bot.lastKnownEnemyPos = null;
+        bot.investigateTimer = 0;
+        bot.memoryTargetId = null;
+        bot.reactionTimer = 0;
+        bot.reactionRequired = 0.24;
+        bot.targetLockTimer = 0;
+        bot.alertPos = null;
+        bot.alertTimer = 0;
+        bot.coverNode = -1;
+        bot.coverIsPartial = false;
+        bot.coverPhase = 'NONE';
+        bot.coverPhaseTimer = 0;
+        bot.coverSearchCooldown = 0;
+        bot.stateLockTimer = 0;
+        bot.suppressTargetPos = null;
+        bot.suppressThreatId = null;
+        bot.suppressFireTimer = 0;
+        bot.activeDroneId = null;
+        bot.perceptionTimer = Math.random() * 0.10;
+        bot.hitFlinchPitch = 0;
+        bot.hitFlinchRoll = 0;
+        const idx = parseInt(bot.id.split('_')[1], 10) || 0;
+        if (bot.team === 'blue') {
+          bot.pos.set(-14 + idx * 5.5 + (Math.random() - 0.5) * 2, 0, 50 + (Math.random() - 0.5) * 3);
+          bot.legYaw = Math.PI;
+          bot.upperYaw = Math.PI;
+        } else {
+          bot.pos.set(-14 + idx * 5.5 + (Math.random() - 0.5) * 2, 0, -50 + (Math.random() - 0.5) * 3);
+          bot.legYaw = 0;
+          bot.upperYaw = 0;
+        }
+        bot.lastCheckPos.copy(bot.pos);
+        bot.mesh.root.visible = true;
+        bot.mesh.root.position.copy(bot.pos);
+        bot.mesh.root.rotation.set(0, bot.legYaw, 0);
+        // V216: clear visual fall/crouch state before a new life, leaving gameplay spawn unchanged.
+        for(const joint of [bot.mesh.leftHip,bot.mesh.rightHip,bot.mesh.leftKnee,bot.mesh.rightKnee]){
+          if(joint?.rotation?.set)joint.rotation.set(0,0,0);
+        }
+        if(bot.mesh.updateVisualJointFit)bot.mesh.updateVisualJointFit();
+        assignBotTacticalGoal(bot);
+      }
+

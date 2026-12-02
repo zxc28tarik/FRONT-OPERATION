@@ -1,0 +1,337 @@
+      function foExperimentalRigRequested(){
+        if(typeof location==='undefined')return false;
+        if(foExperimentalRequested===null)foExperimentalRequested=new URLSearchParams(location.search).get('rig')==='experimental';
+        return foExperimentalRequested;
+      }
+      function prepareFoExperimentalBotRig(bot,index){
+        if(!foExperimentalRigRequested())return;
+        try{
+          const api=getFoExperimentalRigApi();
+          bot.experimentalRig=api.createExperimentalRig(bot.mesh,{radial:12,steps:16});
+          bot.experimentalRigController=api.createAdaptiveRigController(bot.experimentalRig,{offset:index%2});
+        }catch(e){
+          bot.experimentalRig?.dispose();bot.experimentalRig=null;
+          bot.experimentalRigController=null;bot.experimentalRigFailed=true;
+          console.warn('Experimental visual rig preparation fallback',e);
+        }
+      }
+      function updateFoExperimentalBotRigs(){
+        if(!foExperimentalRigRequested())return;
+        const frame=++foExperimentalRigFrame;
+        const opticalScale=Math.tan(74*Math.PI/360)/Math.tan(Math.max(10,Math.min(120,camera.fov||74))*Math.PI/360);
+        const scale=Math.max(.5,Math.min(8,opticalScale*(camera.zoom||1)));
+        for(let i=0;i<bots.length;i++){
+          const bot=bots[i];
+          if(bot.experimentalRigFailed)continue;
+          const distance=Math.hypot(bot.pos.x-camera.position.x,bot.pos.y-camera.position.y,bot.pos.z-camera.position.z)/scale;
+          try{
+            if(!bot.alive&&!bot.dying){bot.experimentalRigController?.reset();continue;}
+            bot.experimentalRigController?.step(distance,frame,true);
+          }catch(e){
+            // The existing visual model is always the fallback. Never affect gameplay.
+            bot.experimentalRigController?.reset();bot.experimentalRig?.dispose();
+            bot.experimentalRig=null;bot.experimentalRigController=null;bot.experimentalRigFailed=true;
+            console.warn('Experimental visual rig fallback',e);
+          }
+        }
+      }
+      // FO_V344_BEGIN soldier-release
+      // Match-reset ownership: keep cached and still-visible assets, release retired private GPU resources.
+      function foV344SoldierResources(root, resources){
+        if(!root)return;
+        root.traverse(node=>{
+          if(node.geometry)resources.add(node.geometry);
+          if(node.material)for(const m of (Array.isArray(node.material)?node.material:[node.material]))if(m)resources.add(m);
+        });
+      }
+      function foV344ReleaseRetiredSoldiers(roots,liveScene){
+        const shared=new Set(),seen=new Set(),retired=new Set();
+        const visit=value=>{
+          if(!value||typeof value!=='object'||seen.has(value))return;
+          seen.add(value);
+          if(value.isBufferGeometry||value.isGeometry||value.isMaterial||value.isTexture){shared.add(value);return;}
+          if(value instanceof Map){for(const [key,item] of value){visit(key);visit(item);}return;}
+          if(value instanceof Set||Array.isArray(value)){for(const item of value)visit(item);return;}
+          const proto=Object.getPrototypeOf(value);
+          if(proto===Object.prototype||proto===null)for(const item of Object.values(value))visit(item);
+        };
+        visit(SOLDIER_SHARED);visit(SOLDIER_V11_DETAIL_GEOMETRIES);visit(V273_MUZZLE_ASSETS);
+        // FO_MILIS16: preserve session-wide art caches even between empty scenes.
+        visit(foMilis11MetalCache);visit(foMilis14WorldFinishCache);
+        visit(FO_MILIS02_ASSETS); // persistent militia outfit and weapon art caches
+        foV344SoldierResources(liveScene,shared);
+        for(const root of roots)foV344SoldierResources(root,retired);
+        let released=0;
+        for(const resource of retired)if(!shared.has(resource)&&typeof resource.dispose==='function'){
+          resource.dispose();released++;
+        }
+        return released;
+      }
+      // FO_V344_END soldier-release
+      function initBots() {
+        resetTeamIntel();
+        resetBotNoiseEvents();
+        resetBotMetrics();
+        bots.forEach((b) => {b.experimentalRigController?.reset();b.experimentalRig?.dispose();scene.remove(b.mesh.root);});
+        // FO_V344_BEGIN reset-hook
+        // Experimental rig teardown and scene removal have already restored original meshes.
+        foV344ReleaseRetiredSoldiers(bots.map(b=>b.mesh.root),scene);
+        // FO_V344_END reset-hook
+        bots.length = 0;
+        // A fresh match starts a fresh per-five/per-fifteen spawn cycle.
+        botLifeSequence = 0;
+
+        for (let i = 0; i < (player.team==='blue'?5:6); i++) {
+          const cls = CLASS_ORDER[i % CLASS_ORDER.length];
+          const mesh = createEnhancedBotSoldierMesh('blue', cls, i%3);
+          scene.add(mesh.root);
+          const bId = 'blue_' + i;
+          droneSystem.grantLifeCharge(bId);
+          bots.push({
+            id: bId,
+            name: BOT_NAMES_BLUE[i],
+            team: 'blue',
+            classId: cls,
+            personalityTuning:chooseBotPersonality(bId),
+            difficulty: chooseBotDifficultyForSpawn(),
+            aimSettleTimer: 0,
+            teamRole: 'POINT',
+            teamFlankTargetId: null,
+            teamFlankThreatAnchor: null,
+            teamFlankGoalNode: -1,
+            teamFlankRoute: [],
+            teamFlankPathIndex: 0,
+            teamFlankCommitUntil: 0,
+            teamFlankRestUntil: 0,
+            hearingPos: null,
+            hearingKind: null,
+            hearingSourceId: null,
+            hearingGoalNode: -1,
+            hearingRoute: [],
+            hearingRouteIndex: 0,
+            hearingTimer: 0,
+            hearingScanCooldown: 0,
+            hearingCommitUntil: 0,
+            hearingLastNoiseId: 0,
+            stepDistance: 0,
+            aimTrackTargetId: null,
+            aimTrackPoint: null,
+            aimTrackSeenEye: null,
+            aimTrackVelocity: null,
+            aimTrackSampleTimer: 0,
+            aimTrackElapsed: 0,
+            moveVelX: 0,
+            moveVelZ: 0,
+            combatStrafeGoal: null,
+            combatStrafeTargetId: null,
+            squadId: i % 3,
+            assignedLane: i % 3,
+            hp: 100,
+            maxHp: 100,
+            alive: true,
+            respawnTimer: 0,
+            kills: 0,
+            deaths: 0,
+            pos: new THREE.Vector3(-12 + i * 6, 0, 50),
+            velY: 0,
+            legYaw: Math.PI,
+            upperYaw: Math.PI,
+            aimPitch: 0,
+            crouchAmt: 0,
+            state: 'ADVANCE',
+            stateTimer: 0,
+            path: [],
+            pathIndex: 0,
+            goalNode: 19,
+            blockedNode: -1,
+            stuckTimer: 0,
+            stuckFailures: 0,
+            blockedNodeTimer: 0,
+            unstuckTarget: null,
+            unstuckTimer: 0,
+            unstuckSide: 1,
+            investigateGoalNode: -1,
+            supportGoalNode: -1,
+            supportAllyId: null,
+            rallyGoalNode: -1,
+            rallyRetryCooldown: 0,
+            passageStepTarget: null,
+            passageStepTimer: 0,
+            passageWaitTimer: 0,
+            passageRepathCooldown: 0,
+            coverThreatAnchor: null,
+            coverCommitTimer: 0,
+            coverRelocateCooldown: 0,
+            fireLaneBlockTimer: 0,
+            fireLaneRecoveryGoal: null,
+            lastCheckPos: new THREE.Vector3(-12 + i * 6, 0, 50),
+            fireTimer: 0.4 + Math.random() * 0.5,
+            burstCount: 0,
+            abilityCooldown: 6 + Math.random() * 6,
+            activeDroneId: null,
+            strafeDir: i % 2 === 0 ? 1 : -1,
+            strafeTimer: 1.2 + Math.random() * 1.4,
+            animPhase: Math.random() * Math.PI * 2,
+            muzzleTimer: 0,
+            hitFlinchPitch: 0,
+            hitFlinchRoll: 0,
+            dying: false,
+            deathAnimTimer: 0,
+            deathFallDir: i % 2 === 0 ? 1 : -1,
+            lastKnownEnemyPos: null,
+            investigateTimer: 0,
+            targetId: null,
+            visibleEnemy: null,
+            perceptionTimer: (i % 4) * 0.03 + Math.random() * 0.015,
+            reactionTimer: 0,
+            reactionRequired: 0.24,
+            targetLockTimer: 0,
+            memoryTargetId: null,
+            alertPos: null,
+            alertTimer: 0,
+            coverNode: -1,
+            coverIsPartial: false,
+            coverPhase: 'NONE',
+            coverPhaseTimer: 0,
+            coverSearchCooldown: 0,
+            stateLockTimer: 0,
+            suppressTargetPos: null,
+            suppressThreatId: null,
+            suppressFireTimer: 0,
+            mesh
+          });
+        }
+
+        for (let i = 0; i < (player.team==='red'?5:6); i++) {
+          const cls = CLASS_ORDER[i % CLASS_ORDER.length];
+          const mesh = createEnhancedBotSoldierMesh('red', cls, (i+1)%3);
+          scene.add(mesh.root);
+          const bId = 'red_' + i;
+          droneSystem.grantLifeCharge(bId);
+          bots.push({
+            id: bId,
+            name: BOT_NAMES_RED[i],
+            team: 'red',
+            classId: cls,
+            personalityTuning:chooseBotPersonality('red_'+i),
+            difficulty: chooseBotDifficultyForSpawn(),
+            aimSettleTimer: 0,
+            teamRole: 'POINT',
+            teamFlankTargetId: null,
+            teamFlankThreatAnchor: null,
+            teamFlankGoalNode: -1,
+            teamFlankRoute: [],
+            teamFlankPathIndex: 0,
+            teamFlankCommitUntil: 0,
+            teamFlankRestUntil: 0,
+            hearingPos: null,
+            hearingKind: null,
+            hearingSourceId: null,
+            hearingGoalNode: -1,
+            hearingRoute: [],
+            hearingRouteIndex: 0,
+            hearingTimer: 0,
+            hearingScanCooldown: 0,
+            hearingCommitUntil: 0,
+            hearingLastNoiseId: 0,
+            stepDistance: 0,
+            aimTrackTargetId: null,
+            aimTrackPoint: null,
+            aimTrackSeenEye: null,
+            aimTrackVelocity: null,
+            aimTrackSampleTimer: 0,
+            aimTrackElapsed: 0,
+            moveVelX: 0,
+            moveVelZ: 0,
+            combatStrafeGoal: null,
+            combatStrafeTargetId: null,
+            squadId: i % 3,
+            assignedLane: i % 3,
+            hp: 100,
+            maxHp: 100,
+            alive: true,
+            respawnTimer: 0,
+            kills: 0,
+            deaths: 0,
+            pos: new THREE.Vector3(-14 + i * 5.6, 0, -50),
+            velY: 0,
+            legYaw: 0,
+            upperYaw: 0,
+            aimPitch: 0,
+            crouchAmt: 0,
+            state: 'ADVANCE',
+            stateTimer: 0,
+            path: [],
+            pathIndex: 0,
+            goalNode: 20,
+            blockedNode: -1,
+            stuckTimer: 0,
+            stuckFailures: 0,
+            blockedNodeTimer: 0,
+            unstuckTarget: null,
+            unstuckTimer: 0,
+            unstuckSide: 1,
+            investigateGoalNode: -1,
+            supportGoalNode: -1,
+            supportAllyId: null,
+            rallyGoalNode: -1,
+            rallyRetryCooldown: 0,
+            passageStepTarget: null,
+            passageStepTimer: 0,
+            passageWaitTimer: 0,
+            passageRepathCooldown: 0,
+            coverThreatAnchor: null,
+            coverCommitTimer: 0,
+            coverRelocateCooldown: 0,
+            fireLaneBlockTimer: 0,
+            fireLaneRecoveryGoal: null,
+            lastCheckPos: new THREE.Vector3(-14 + i * 5.6, 0, -50),
+            fireTimer: 0.4 + Math.random() * 0.5,
+            burstCount: 0,
+            abilityCooldown: 6 + Math.random() * 6,
+            activeDroneId: null,
+            strafeDir: i % 2 === 0 ? 1 : -1,
+            strafeTimer: 1.2 + Math.random() * 1.4,
+            animPhase: Math.random() * Math.PI * 2,
+            muzzleTimer: 0,
+            hitFlinchPitch: 0,
+            hitFlinchRoll: 0,
+            dying: false,
+            deathAnimTimer: 0,
+            deathFallDir: i % 2 === 0 ? 1 : -1,
+            lastKnownEnemyPos: null,
+            investigateTimer: 0,
+            targetId: null,
+            visibleEnemy: null,
+            perceptionTimer: ((i + 2) % 4) * 0.03 + Math.random() * 0.015,
+            reactionTimer: 0,
+            reactionRequired: 0.24,
+            targetLockTimer: 0,
+            memoryTargetId: null,
+            alertPos: null,
+            alertTimer: 0,
+            coverNode: -1,
+            coverIsPartial: false,
+            coverPhase: 'NONE',
+            coverPhaseTimer: 0,
+            coverSearchCooldown: 0,
+            stateLockTimer: 0,
+            suppressTargetPos: null,
+            suppressThreatId: null,
+            suppressFireTimer: 0,
+            mesh
+          });
+        }
+
+        bots.forEach((b,index) => {
+          // Capture a reproducible neutral bind pose at spawn, not during the first combat bend.
+          if(typeof prepareFoExperimentalBotRig==='function')prepareFoExperimentalBotRig(b,index);
+          if(foActiveMap==='bomb'){
+            b.pos.x=foWorldX(b.pos.x);b.pos.z=foWorldZ(b.pos.z);
+            b.lastCheckPos.copy(b.pos);b.mesh.root.position.copy(b.pos);
+          }
+          assignBotTacticalGoal(b);
+          recordBotMetric(b, 'spawns');
+        });
+      }
+

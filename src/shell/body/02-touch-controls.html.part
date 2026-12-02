@@ -1,0 +1,26 @@
+  <!-- Mobile / Tablet Touch Controls -->
+  <div id="touch-controls" class="hidden fixed inset-0 pointer-events-none z-20">
+    <div id="touch-move-zone" class="pointer-events-auto fixed bottom-28 left-4 w-28 h-28 rounded-full bg-slate-900/55 border border-slate-500/40 flex items-center justify-center">
+      <div id="touch-move-knob" class="w-11 h-11 rounded-full bg-sky-400/60 border border-white/50"></div>
+    </div>
+    <div class="pointer-events-auto fixed bottom-28 right-4 flex flex-col gap-2 items-end">
+      <div id="touch-drone-alt-row" class="hidden flex gap-2">
+        <button id="btn-touch-drone-down" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-cyan-400/50 text-xs font-bold text-cyan-300">ALÇAL</button>
+        <button id="btn-touch-drone-up" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-cyan-400/50 text-xs font-bold text-cyan-300">YÜKSEL</button>
+        <button id="btn-touch-drone-spot" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-amber-400/50 text-xs font-bold text-amber-300">İŞARET</button>
+      </div>
+      <button id="btn-touch-objective" aria-label="Görev etkileşimi, basılı tut" class="hidden px-4 py-2 rounded-lg bg-slate-900/85 border border-amber-400/60 text-xs font-bold text-amber-300">GÖREV · BASILI TUT</button>
+      <div class="flex gap-2">
+        <button id="btn-touch-pause" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-white">DURAKLAT</button>
+        <button id="btn-touch-class" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-amber-300">SINIF</button>
+        <button id="btn-touch-roll" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-sky-400/50 text-xs font-bold text-sky-300">TAKLA</button>
+        <button id="btn-touch-jump" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-white">ZIPLA</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-touch-reload" class="px-3.5 py-2.5 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-slate-200">R</button>
+        <button id="btn-touch-ads" class="px-3.5 py-2.5 rounded-lg bg-slate-900/80 border border-amber-400/50 text-xs font-bold text-amber-300">NİŞAN</button>
+        <button id="btn-touch-fire" class="px-5 py-3 rounded-xl bg-rose-600/85 border border-rose-300/60 text-sm font-black text-white shadow-lg">ATEŞ</button>
+      </div>
+    </div>
+  </div>
+

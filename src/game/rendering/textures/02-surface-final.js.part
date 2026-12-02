@@ -1,0 +1,131 @@
+        const sy = 60 + rand() * 390;
+        const sx = rand() * 260;
+        const sw = 80 + rand() * 180;
+        ctx.fillStyle = 'rgba(210, 216, 224, 0.16)';
+        ctx.fillRect(sx, sy, sw, 2.5);
+      }
+
+      // Crisp Weathered Military Stencils
+      ctx.fillStyle = 'rgba(238, 242, 246, 0.68)';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('MIL-LOG // 40HC', 36, 72);
+      ctx.font = 'bold 15px monospace';
+      ctx.fillText('MAX GROSS 30,480 KG', 36, 98);
+      ctx.fillText(type === 'container_blue' ? 'SEC-A // ASKER' : type === 'container_red' ? 'SEC-B // MİLİS' : 'ORD-DEPOT // 07', 36, 122);
+    } else if (type === 'wood') {
+      // 6 Plank Horizontal Seams & Staggered Vertical Joints
+      for (let p = 0; p < 6; p++) {
+        const py = Math.round(p * 85.34);
+        ctx.fillStyle = 'rgba(34, 20, 8, 0.68)';
+        ctx.fillRect(0, py, size, 3);
+        ctx.fillStyle = 'rgba(225, 185, 140, 0.16)';
+        ctx.fillRect(0, py + 3, size, 1.5);
+        bctx.fillStyle = '#242424';
+        bctx.fillRect(0, py, size, 3.5);
+
+        const jointX = ((p * 173 + 96) % 420) + 46;
+        ctx.fillStyle = 'rgba(34, 20, 8, 0.58)';
+        ctx.fillRect(jointX, py, 2.5, 85);
+        bctx.fillStyle = '#2a2a2a';
+        bctx.fillRect(jointX, py, 3, 85);
+
+        // Natural Wood Knot
+        if (p % 2 === 1) {
+          const kx = ((p * 131 + 140) % 380) + 60;
+          const ky = py + 42;
+          ctx.fillStyle = 'rgba(54, 32, 14, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(kx, ky, 14, 7, 0.12, 0, twoPi);
+          ctx.fill();
+          bctx.fillStyle = '#525252';
+          bctx.beginPath();
+          bctx.ellipse(kx, ky, 14, 7, 0.12, 0, twoPi);
+          bctx.fill();
+        }
+      }
+
+      // Crate Edge Reinforcement Battens & Nail Heads
+      [18, size - 18].forEach(nx => {
+        for (let ny = 42; ny < size; ny += 85) {
+          ctx.fillStyle = '#2b2623';
+          ctx.beginPath();
+          ctx.arc(nx, ny, 3.2, 0, twoPi);
+          ctx.fill();
+          bctx.fillStyle = '#404040';
+          bctx.beginPath();
+          bctx.arc(nx, ny, 3.5, 0, twoPi);
+          bctx.fill();
+        }
+      });
+    } else if (type === 'sandbag') {
+      // Stitched Bag Ends & Crevice Seam Lines
+      for (let c = 0; c < 4; c++) {
+        const yTop = c * 128;
+        const offsetX = (c & 1) ? 128 : 0;
+
+        ctx.strokeStyle = 'rgba(42, 34, 22, 0.58)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, yTop);
+        ctx.lineTo(size, yTop);
+        ctx.stroke();
+
+        for (let b = -1; b < 3; b++) {
+          const bx = b * 256 + offsetX;
+          // Vertical bag-to-bag seam
+          ctx.strokeStyle = 'rgba(38, 30, 20, 0.62)';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(bx, yTop + 4);
+          ctx.lineTo(bx, yTop + 124);
+          ctx.stroke();
+
+          // Stitched burlap end-hem dashes
+          ctx.strokeStyle = 'rgba(65, 54, 38, 0.55)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(bx + 14, yTop + 12);
+          ctx.lineTo(bx + 14, yTop + 116);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+    } else if (type === 'hazard') {
+      // Top & Bottom Metallic Trim Borders & Restrained Scuffs
+      ctx.fillStyle = 'rgba(18, 22, 27, 0.72)';
+      ctx.fillRect(0, 0, size, 12);
+      ctx.fillRect(0, size - 12, size, 12);
+      bctx.fillStyle = '#5a5a5a';
+      bctx.fillRect(0, 0, size, 12);
+      bctx.fillRect(0, size - 12, size, 12);
+
+      for (let s = 0; s < 14; s++) {
+        const sx = rand() * size;
+        const sy = 16 + rand() * (size - 32);
+        ctx.fillStyle = 'rgba(55, 62, 70, 0.32)';
+        ctx.fillRect(sx, sy, 8 + rand() * 18, 2 + rand() * 4);
+      }
+    }
+
+    const maxAniso = (typeof renderer !== 'undefined' && renderer.capabilities)
+      ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      : 4;
+
+    const map = new THREE.CanvasTexture(diffCanvas);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(repeatX, repeatY);
+    map.anisotropy = maxAniso;
+    map.needsUpdate = true;
+
+    const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.repeat.set(repeatX, repeatY);
+    bumpMap.anisotropy = maxAniso;
+    bumpMap.needsUpdate = true;
+
+    return { map, bumpMap };
+  }
+
