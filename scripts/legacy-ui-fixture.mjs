@@ -11,7 +11,9 @@ const uiModules=[
   "src/game/ui/hud-context.mjs",
   "src/game/player/class-menu-presentation.mjs",
   "src/game/player/class-menu-controller.mjs",
-  "src/game/core/boot-status.mjs"
+  "src/game/core/boot-status.mjs",
+  "src/game/ui/equipment-view.mjs",
+  "src/game/rendering/equipment-presentation.mjs"
 ];
 export function legacyUiFixture(html){
   const m=readManifest(root);

@@ -47,3 +47,5 @@ MOD05D-1: pause-view.mjs menü/scoreboard/duraklatma görünürlüğünü ve dur
 MOD05D-2–5: input-buttons.mjs paylaşılan düğme alanlarının tek sahibi; match-state.mjs ve player-state.mjs ilk durum nesnesini oluşturur, çağıranlar mevcut referansları kullanır. scoreboard-view.mjs açık DOM ve durum bağımlılıklarıyla skor sunumunu yönetir. Kopya durum veya yeniden başlatma davranışı ekleme. Test çalıştırma talimatı değişmedi.
 
 MOD05D-6: touch-state reset/resetMovement ve input-buttons clear sahiplik API'lerini kullan; viewport resize olayını bindViewportResize üzerinden bağla. Dinamik model getter'ını koru.
+
+MOD05E-1–5: scene-setup.mjs grafik başlangıcı; equipment-view.mjs ekipman HUD; equipment-presentation.mjs ve character-presentation.mjs geçici render durumu ile geri yükleme; game-startup.mjs mevcut başlatma sırası. Render cache ve restore listelerini dışarı taşıma; başlatma sırası ve hata yolunu koru.

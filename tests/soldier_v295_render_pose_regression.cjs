@@ -1,9 +1,10 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
-const a=html.indexOf('      // V289/V290/V293/V294/V295:'),b=html.indexOf('      function animate(now)',a);
-assert(a>=0&&b>a);
-const api=new Function(html.slice(a,b)+';return {pose:foC295Pose,detail:foC295Detail,begin:beginFoC295Render,restore:restoreFoC295Render};')();
+const poseSource=fs.readFileSync(require('node:path').join(__dirname,'..','src','game','rendering','character-presentation.mjs'),'utf8');
+const footer='export { foC295Pose, foC295Detail, beginFoC295Render, restoreFoC295Render };\n';
+assert(poseSource.endsWith(footer));
+const api=new Function(poseSource.slice(0,-footer.length)+';return {pose:foC295Pose,detail:foC295Detail,begin:beginFoC295Render,restore:restoreFoC295Render};')();
 const roles=['assault','medic','engineer','sniper','heavy'];let n=0;
 const ok=(v,m)=>{assert(v,m);n++;};
 for(const role of roles)for(const speed of [0,.4,.8,1.2,2.1,2.8,3.5,4.5,5.1,6.8])for(const c of [0,.5,1])for(const turn of [-1,0,1])for(const death of [0,.25,.5,.75,1])for(let i=0;i<32;i++){

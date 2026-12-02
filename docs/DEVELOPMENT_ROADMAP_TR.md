@@ -532,3 +532,7 @@ MOD05D-2: input-buttons.mjs fare/dokunmatik tarafından paylaşılan iki düğme
 
 ### MOD05D-6 — Giriş sıfırlama ve platform olay bağlantısı
 Dokunmatik durum reset/resetMovement işlemlerini kendi sahibinde gerçekleştirir; vektör kimliği korunur, DOM knob sıfırlaması tüketicide kalır. Paylaşılan düğme durumu clear işlemini kendi sahibinde gerçekleştirir. Viewport resize listener, geçerli model referansını her olayda getter üzerinden alan açık bağımlılıklı servis API'sine taşındı. Mevcut kayıt sırası ve başlangıç değerleri korunur. Test/CI çalıştırılmadı; tarihsel fixture ve runtime kabulü açık.
+
+
+### MOD05E-1–5 — Grafik başlangıcı, sunum ve başlatma servisleri
+MOD05E-1 scene-setup.mjs: mevcut renderer ayarları, scene graph ve anizotropi oluşturma açık THREE/window/renderer bağımlılıklarıyla ayrıştırıldı; mevcut dış referanslar korunur. MOD05E-2 equipment-view.mjs: ekipman HUD sunumu. MOD05E-3 equipment-presentation.mjs: geçici render durumunun kendi özel restore listesi. MOD05E-4 character-presentation.mjs: mevcut görsel pose fonksiyonları, rig cache ve restore listesi izole edildi. MOD05E-5 game-startup.mjs: mevcut başlatma sırası açık bağımlılıklarla bir servise taşındı; onload ve hata yakalama bağlantısı korunur. Oyun değerleri, görsel hesaplar ve başlatma sırası değiştirilmedi. Önceden var olan iki kaynak okuyucu yeni modül sınırlarına uyarlandı; assert/expected değerleri değişmedi. Tarihsel tam HTML kıyasları, config izolasyonu ve kalan ortak erişimler açık. Kullanıcı isteği gereği test/CI çalıştırılmadı; runtime kabulü doğrulanmadı.

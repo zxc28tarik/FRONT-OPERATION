@@ -26,6 +26,7 @@
     "src/game/audio/engine/02-engine-playback-a.js.part",
     "src/game/audio/engine/03-engine-playback-b.js.part",
     "src/game/audio/engine/04-engine-final.js.part",
+    "src/game/rendering/scene-setup.mjs",
     "src/game/rendering/scene.js.part",
     "src/game/rendering/textures.js.part",
     "src/game/rendering/textures/01-surface-details.js.part",
@@ -117,6 +118,8 @@
     "src/game/bots/behavior-extensions/04-frame-update/03-frame-04.js.part",
     "src/game/bots/behavior-extensions/04-frame-update/04-frame-05.js.part",
     "src/game/equipment/update.js.part",
+    "src/game/ui/equipment-view.mjs",
+    "src/game/rendering/equipment-presentation.mjs",
     "src/game/ui/hud.js.part",
     "src/game/ui/mode-presentation.mjs",
     "src/game/ui/dom-write.mjs",
@@ -150,6 +153,8 @@
     "src/game/core/frame-service.mjs",
     "src/game/core/frame-clock.mjs",
     "src/game/core/frame-service-wiring.js.part",
+    "src/game/rendering/character-presentation.mjs",
+    "src/game/core/game-startup.mjs",
     "src/game/core/loop-render.js.part",
     "src/shell/end.html.part"
   ],
@@ -248,6 +253,28 @@
     ],
     "src/game/ui/scoreboard-view.mjs": [
       "renderScoreboard"
+    ],
+    "src/game/rendering/scene-setup.mjs": [
+      "configureRenderer",
+      "createSceneGraph",
+      "getRendererAnisotropy"
+    ],
+    "src/game/ui/equipment-view.mjs": [
+      "foF316EquipmentStatus",
+      "foF316ApplyHud"
+    ],
+    "src/game/rendering/equipment-presentation.mjs": [
+      "foF316BeginEquipmentRender",
+      "foF316RestoreEquipmentRender"
+    ],
+    "src/game/rendering/character-presentation.mjs": [
+      "foC295Pose",
+      "foC295Detail",
+      "beginFoC295Render",
+      "restoreFoC295Render"
+    ],
+    "src/game/core/game-startup.mjs": [
+      "initializeGame"
     ]
   },
   "isolatedModules": [
@@ -273,7 +300,12 @@
     "src/game/core/match-state.mjs",
     "src/game/player/player-state.mjs",
     "src/game/player/input-buttons.mjs",
-    "src/game/ui/scoreboard-view.mjs"
+    "src/game/ui/scoreboard-view.mjs",
+    "src/game/rendering/scene-setup.mjs",
+    "src/game/ui/equipment-view.mjs",
+    "src/game/rendering/equipment-presentation.mjs",
+    "src/game/rendering/character-presentation.mjs",
+    "src/game/core/game-startup.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [

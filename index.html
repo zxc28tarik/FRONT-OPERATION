@@ -2501,6 +2501,80 @@
 
       const sound = new SoundEngine();
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { configureRenderer, createSceneGraph, getRendererAnisotropy } = (() => {
+      function configureRenderer(renderer,THREE,window){
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        // V26F: restrained exposure to preserve bright concrete and metal details.
+        renderer.toneMappingExposure = 1.04;
+
+      }
+
+      function createSceneGraph(THREE,window){
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x78838c);
+        // V26F: slightly cleaner long-range silhouettes, no changes to geometry or view distance.
+        scene.fog = new THREE.FogExp2(0x78838c, 0.0077);
+
+        const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.03, 280);
+        camera.rotation.order = 'YXZ';
+        scene.add(camera);
+
+        // Viewmodel Group attached to camera
+        const viewmodelGroup = new THREE.Group();
+        camera.add(viewmodelGroup);
+
+        // Muzzle Flash Point Light (brief illumination on shot)
+        const muzzleLight = new THREE.PointLight(0xffb74d, 0, 8.5, 2);
+        viewmodelGroup.add(muzzleLight);
+
+        // Overcast War Rock Industrial Lighting
+        const hemiLight = new THREE.HemisphereLight(0xcdd8e1, 0x454348, 1.00);
+        hemiLight.position.set(0, 50, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffefdc, 1.12);
+        dirLight.position.set(42, 68, 34);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 180;
+        const d = 66;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // Warehouse interior warm industrial lights
+        const warehouseLight1 = new THREE.PointLight(0xffc28b, 1.18, 31, 1.7);
+        warehouseLight1.position.set(-28, 7.6, -18);
+        scene.add(warehouseLight1);
+
+        const warehouseLight2 = new THREE.PointLight(0xffc28b, 1.18, 31, 1.7);
+        warehouseLight2.position.set(-28, 7.6, 18);
+        scene.add(warehouseLight2);
+
+        return { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 };
+      }
+
+      function getRendererAnisotropy(renderer){
+        const maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
+          ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
+          : 4;
+
+        return maxAniso;
+      }
+
+      return { configureRenderer, createSceneGraph, getRendererAnisotropy };
+      })();
+      // FO_MODULE_SCOPE_END
       // =========================================================================
       // 3. THREE.JS SCENE, RENDERER & LIGHTING
       // =========================================================================
@@ -2508,63 +2582,9 @@
       let renderer;
       try{renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });}
       catch(error){console.error('WebGL initialization failed',error);foShowBootFailure('3B grafik motoru başlatılamadı. Tarayıcı veya cihaz desteğini kontrol et.');return;}
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      // V26F: restrained exposure to preserve bright concrete and metal details.
-      renderer.toneMappingExposure = 1.04;
-
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x78838c);
-      // V26F: slightly cleaner long-range silhouettes, no changes to geometry or view distance.
-      scene.fog = new THREE.FogExp2(0x78838c, 0.0077);
-
-      const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.03, 280);
-      camera.rotation.order = 'YXZ';
-      scene.add(camera);
-
-      // Viewmodel Group attached to camera
-      const viewmodelGroup = new THREE.Group();
-      camera.add(viewmodelGroup);
-
-      // Muzzle Flash Point Light (brief illumination on shot)
-      const muzzleLight = new THREE.PointLight(0xffb74d, 0, 8.5, 2);
-      viewmodelGroup.add(muzzleLight);
-
-      // Overcast War Rock Industrial Lighting
-      const hemiLight = new THREE.HemisphereLight(0xcdd8e1, 0x454348, 1.00);
-      hemiLight.position.set(0, 50, 0);
-      scene.add(hemiLight);
-
-      const dirLight = new THREE.DirectionalLight(0xffefdc, 1.12);
-      dirLight.position.set(42, 68, 34);
-      dirLight.castShadow = true;
-      dirLight.shadow.mapSize.width = 2048;
-      dirLight.shadow.mapSize.height = 2048;
-      dirLight.shadow.camera.near = 10;
-      dirLight.shadow.camera.far = 180;
-      const d = 66;
-      dirLight.shadow.camera.left = -d;
-      dirLight.shadow.camera.right = d;
-      dirLight.shadow.camera.top = d;
-      dirLight.shadow.camera.bottom = -d;
-      dirLight.shadow.bias = -0.0005;
-      scene.add(dirLight);
-
-      // Warehouse interior warm industrial lights
-      const warehouseLight1 = new THREE.PointLight(0xffc28b, 1.18, 31, 1.7);
-      warehouseLight1.position.set(-28, 7.6, -18);
-      scene.add(warehouseLight1);
-
-      const warehouseLight2 = new THREE.PointLight(0xffc28b, 1.18, 31, 1.7);
-      warehouseLight2.position.set(-28, 7.6, 18);
-      scene.add(warehouseLight2);
-
-      const maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
-        ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
-        : 4;
+      configureRenderer(renderer,THREE,window);
+      const { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 }=createSceneGraph(THREE,window);
+      const maxAniso=getRendererAnisotropy(renderer);
 
       // =========================================================================
       // 4. PROCEDURAL TEXTURES 1C (512x512 MULTI-LAYER + BUMP MAPS)
@@ -20773,14 +20793,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
       }
       // FO_H332_END expiry
-      // =========================================================================
-      // 16. HUD, 2D RADAR, SCOREBOARD, INPUTS & MAIN ANIMATION LOOP
-      // =========================================================================
-      const radarCanvas = document.getElementById('radar-canvas');
-      const rctx = radarCanvas.getContext('2d');
-
-      // FO_F316_BEGIN helper
-      // V313–V314: presentation-only class identity and equipment state.
+      // FO_MODULE_SCOPE_BEGIN
+      const { foF316EquipmentStatus, foF316ApplyHud } = (() => {
       const FO_F316_IDENTITIES=Object.freeze({
         assault:Object.freeze({label:'Hücum',color:'#c4c9b1'}),
         medic:Object.freeze({label:'Sıhhiye',color:'#c3b4a9'}),
@@ -20829,6 +20843,11 @@ return {createExperimentalRig,createAdaptiveRigController};
         }else sub.style.color='';
         box.title=status.hint;
       }
+      return { foF316EquipmentStatus, foF316ApplyHud };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foF316BeginEquipmentRender, foF316RestoreEquipmentRender } = (() => {
       const foF316RenderRestore=[];
       function foF316BeginEquipmentRender(actor,refs,medkits,drone){
         if(foF316RenderRestore.length)foF316RestoreEquipmentRender();
@@ -20855,6 +20874,17 @@ return {createExperimentalRig,createAdaptiveRigController};
         foF316RenderRestore.length=0;
       }
 
+      return { foF316BeginEquipmentRender, foF316RestoreEquipmentRender };
+      })();
+      // FO_MODULE_SCOPE_END
+      // =========================================================================
+      // 16. HUD, 2D RADAR, SCOREBOARD, INPUTS & MAIN ANIMATION LOOP
+      // =========================================================================
+      const radarCanvas = document.getElementById('radar-canvas');
+      const rctx = radarCanvas.getContext('2d');
+
+      // FO_F316_BEGIN helper
+      // V313–V314: presentation-only class identity and equipment state.
       // FO_F316_END helper
       // FO_G320_BEGIN helper
       // V317–V320: mode-specific presentation, never an objective state transition.
@@ -22350,6 +22380,8 @@ return {createExperimentalRig,createAdaptiveRigController};
       const foFrameClock=createFrameClock({now:()=>performance.now(),prepare:foFrameTimingService.prepare,initialTime:foInitialFrameTime});
       document.addEventListener('visibilitychange',()=>foFrameClock.markVisibilityChanged());
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { foC295Pose, foC295Detail, beginFoC295Render, restoreFoC295Render } = (() => {
       // V289/V290/V293/V294/V295: render-only local pose layer. No simulation
       // writes, no new geometry and no change to the established rig factory.
       const FO_C295_VISUAL_PROFILES=Object.freeze({
@@ -22440,6 +22472,29 @@ return {createExperimentalRig,createAdaptiveRigController};
         foC295Restore.length=0;
       }
 
+      return { foC295Pose, foC295Detail, beginFoC295Render, restoreFoC295Render };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { initializeGame } = (() => {
+      function initializeGame({scene,buildMarienCQCMap,validateGroundNavEdges,FO_MAPS,captureFoMap,refreshFoModeUi,droneSystem,initPlayerLoadout,initBots,updateHUD,renderRadar,foFrameClock,scheduleFrame}){
+        const foMapBefore=new Set(scene.children);
+        buildMarienCQCMap();
+        validateGroundNavEdges();
+        FO_MAPS.deathmatch=captureFoMap(foMapBefore);
+        refreshFoModeUi();
+        droneSystem.grantLifeCharge('player');
+        initPlayerLoadout('assault');
+        initBots();
+        updateHUD();
+        renderRadar();
+        foFrameClock.resetTimestamp();
+        scheduleFrame();
+      }
+
+      return { initializeGame };
+      })();
+      // FO_MODULE_SCOPE_END
       function animate(now) {
         requestAnimationFrame(animate);
         const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{
@@ -22515,18 +22570,7 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       window.onload = function () {
         try{
-        const foMapBefore=new Set(scene.children);
-        buildMarienCQCMap();
-        validateGroundNavEdges();
-        FO_MAPS.deathmatch=captureFoMap(foMapBefore);
-        refreshFoModeUi();
-        droneSystem.grantLifeCharge('player');
-        initPlayerLoadout('assault');
-        initBots();
-        updateHUD();
-        renderRadar();
-        foFrameClock.resetTimestamp();
-        requestAnimationFrame(animate);
+        initializeGame({scene,buildMarienCQCMap,validateGroundNavEdges,FO_MAPS,captureFoMap,refreshFoModeUi,droneSystem,initPlayerLoadout,initBots,updateHUD,renderRadar,foFrameClock,scheduleFrame:()=>requestAnimationFrame(animate)});
         }catch(error){console.error('Game initialization failed',error);foShowBootFailure('Oyun başlatılırken hata oluştu. Tekrar dene.');}
       };
     })();
