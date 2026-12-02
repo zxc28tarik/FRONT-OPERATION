@@ -45,3 +45,6 @@
 - Kurtarma uygulaması ve dal incelemesi tamamlandı; yeniden koşulan son matris için durum yukarıdaki gerçek sonuçla sınırlı. Oyun blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2 değişmedi. HTML için RECOVERY05 artifact 15392292148 kullanılabilir.
 - Açık işler: sekiz tarihsel testin modern işlevsel kabulü; C5 prototipinin görsel karşılaştırması; iki eski denge değişikliği için ayrı ürün kararı. İnsan gözüyle hareket/görsel kalite kabulü ve fiziksel cihaz FPS kanıtı ayrıca gereklidir. Bunların hiçbiri tamamlandı olarak işaretlenmez.
 - Yeni çalışmalar güncel main tabanından başlatılır. Eski dallar silinmez; farklı head'ler envanterde tekrar inceleme gerektirir. Kaynak oyun kodu bu kapanışta değiştirilmedi.
+
+## 2 Aralık 2026 — İdari kural güncellemesi
+Eski dalları koruma kuralı, kullanıcının yeni açık dal kapatma/silme kararıyla değiştirilmiştir. Tarihsel bulgular korunur. Yeni yaşam döngüsü AGENTS.md ve FO_GITHUB_STRUCTURE_AUDIT_2026-12-02_TR.md'dedir. Geçmiş commit'ler main geçmişinde veya benzersiz kaynak için arşiv etiketiyle korunur. Bu not uzaktaki silme sonucu değildir.

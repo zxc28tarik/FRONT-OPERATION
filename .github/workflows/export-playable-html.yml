@@ -6,6 +6,7 @@ on:
       - 'index.html'
       - '.github/workflows/export-playable-html.yml'
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - 'index.html'
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
 jobs:
   playable-html:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'art/v292-crouch-transition'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

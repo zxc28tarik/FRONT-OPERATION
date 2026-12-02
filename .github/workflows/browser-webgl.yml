@@ -101,63 +101,63 @@ jobs:
       - name: V246 compare V245 helmet and protection fit
         if: github.ref_name == 'art/v246-helmet-protection'
         run: |
-          git fetch --depth=1 origin art/v245-anatomy-face-rebuild
+          git fetch --depth=1 origin 0c67f85b474d7a574d7c81f772a19e89606548b8
           git show FETCH_HEAD:index.html > /tmp/fo-v245.html
           FO_CHARACTER_BASELINE=/tmp/fo-v245.html node scripts/check-v246-helmet.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v245.html FO_CHARACTER_BASELINE_LABEL=V245 FO_CHARACTER_CANDIDATE_LABEL=V246 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V247 textile construction and 30-model LOD regression
         if: github.ref_name == 'art/v247-tailored-cloth-surfaces'
         run: |
-          git fetch --depth=1 origin art/v246-helmet-protection
+          git fetch --depth=1 origin 64b891018ee3463c45f4f395f9e70a5b53b044d8
           git show FETCH_HEAD:index.html > /tmp/fo-v246.html
           FO_CHARACTER_BASELINE=/tmp/fo-v246.html node scripts/check-v247-textiles.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v246.html FO_CHARACTER_BASELINE_LABEL=V246 FO_CHARACTER_CANDIDATE_LABEL=V247 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V248 equipment fit and 30-model anchor regression
         if: github.ref_name == 'art/v248-equipment-carrier-fit'
         run: |
-          git fetch --depth=1 origin art/v247-tailored-cloth-surfaces
+          git fetch --depth=1 origin 76594e1c9496103fb096ccf1772dfa8c67e8d8da
           git show FETCH_HEAD:index.html > /tmp/fo-v247.html
           FO_CHARACTER_BASELINE=/tmp/fo-v247.html node scripts/check-v248-equipment-fit.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v247.html FO_CHARACTER_BASELINE_LABEL=V247 FO_CHARACTER_CANDIDATE_LABEL=V248 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V249 compare V248 physical materials and 30-model regression
         if: github.ref_name == 'art/v249-physical-surface-finish'
         run: |
-          git fetch --depth=1 origin art/v248-equipment-carrier-fit
+          git fetch --depth=1 origin a531a081d8e1b998563884d315ef56bdab70b367
           git show FETCH_HEAD:index.html > /tmp/fo-v248.html
           FO_CHARACTER_BASELINE=/tmp/fo-v248.html node scripts/check-v249-surface-finish.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v248.html FO_CHARACTER_BASELINE_LABEL=V248 FO_CHARACTER_CANDIDATE_LABEL=V249 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V250 Assault Medic silhouette and unchanged-class 30-model QA
         if: github.ref_name == 'art/v250-assault-medic-identity'
         run: |
-          git fetch --depth=1 origin art/v249-physical-surface-finish
+          git fetch --depth=1 origin 2e30ede3c4af8910f652fbc84a7f742730dbac66
           git show FETCH_HEAD:index.html > /tmp/fo-v249.html
           FO_CHARACTER_BASELINE=/tmp/fo-v249.html node scripts/check-v250-assault-medic.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v249.html FO_CHARACTER_BASELINE_LABEL=V249 FO_CHARACTER_CANDIDATE_LABEL=V250 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V251 Engineer Sniper surface and 30-model comparison
         if: github.ref_name == 'art/v251-engineer-sniper-identity'
         run: |
-          git fetch --depth=1 origin art/v250-assault-medic-identity
+          git fetch --depth=1 origin d6db71f18d5698877fa297cafc41bfc8d5449a69
           git show FETCH_HEAD:index.html > /tmp/fo-v250.html
           FO_CHARACTER_BASELINE=/tmp/fo-v250.html node scripts/check-v251-engineer-sniper.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v250.html FO_CHARACTER_BASELINE_LABEL=V250 FO_CHARACTER_CANDIDATE_LABEL=V251 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V252 Heavy armor and 30-model untouched-class QA
         if: github.ref_name == 'art/v252-heavy-armor-identity'
         run: |
-          git fetch --depth=1 origin art/v251-engineer-sniper-identity
+          git fetch --depth=1 origin a0f48e609edb5e34b4ab58ccb51e0aca7522824e
           git show FETCH_HEAD:index.html > /tmp/fo-v251.html
           FO_CHARACTER_BASELINE=/tmp/fo-v251.html node scripts/check-v252-heavy-armor.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v251.html FO_CHARACTER_BASELINE_LABEL=V251 FO_CHARACTER_CANDIDATE_LABEL=V252 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V253 grounded locomotion and 30-model preservation
         if: github.ref_name == 'art/v253-grounded-locomotion'
         run: |
-          git fetch --depth=1 origin art/v252-heavy-armor-identity
+          git fetch --depth=1 origin 6550d567c5f237ba008b9e6928704cc1b2bd433c
           git show FETCH_HEAD:index.html > /tmp/fo-v252.html
           FO_CHARACTER_BASELINE=/tmp/fo-v252.html node scripts/check-v253-grounded-locomotion.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v252.html FO_CHARACTER_BASELINE_LABEL=V252 FO_CHARACTER_CANDIDATE_LABEL=V253 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs
       - name: V254 combat poses reload IK and death transition QA
         if: github.ref_name == 'art/v254-combat-pose-continuity'
         run: |
-          git fetch --depth=1 origin art/v253-grounded-locomotion
+          git fetch --depth=1 origin be05a46a5fb56c62a71a1838e86c41a12155d993
           git show FETCH_HEAD:index.html > /tmp/fo-v253.html
           FO_CHARACTER_BASELINE=/tmp/fo-v253.html node scripts/check-v254-combat-pose.mjs
           FO_CHARACTER_BASELINE=/tmp/fo-v253.html FO_CHARACTER_BASELINE_LABEL=V253 FO_CHARACTER_CANDIDATE_LABEL=V254 FO_CHARACTER_EXPANDED=1 node scripts/character-turntable.mjs

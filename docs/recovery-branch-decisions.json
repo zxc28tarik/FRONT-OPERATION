@@ -22,5 +22,13 @@
   "f7dd6ddb691db740ba72a80dcb3b338f2297657e": {
     "status": "superseded-export",
     "reason": "VISUAL05 content integrated; old fixed-version exporter replaced by main export."
+  },
+  "4fe2f8789b7ff486d47d52ee13b936e1099593f1": {
+    "status": "not-accepted",
+    "reason": "not-accepted: MG01–09 visual result rejected 1 December despite technical checks"
+  },
+  "385bc5ad8d828493b84eaaee7ce44ce20de76ad1": {
+    "status": "not-accepted-export",
+    "reason": "not-accepted-export: same rejected MG candidate plus export"
   }
 }
