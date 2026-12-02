@@ -15740,28 +15740,23 @@ return {createExperimentalRig,createAdaptiveRigController};
 
         badge.classList.remove('hidden');
         if (winnerTeam === 'blue') {
-          resTxt.textContent = `ASKER KAZANDI (${matchState.scoreBlue} - ${matchState.scoreRed})`;
           resTxt.className = 'text-lg font-black text-sky-400';
         } else if (winnerTeam === 'red') {
-          resTxt.textContent = `MİLİS KAZANDI (${matchState.scoreRed} - ${matchState.scoreBlue})`;
           resTxt.className = 'text-lg font-black text-rose-400';
         } else {
-          resTxt.textContent = `BERABERE (${matchState.scoreBlue} - ${matchState.scoreRed})`;
           resTxt.className = 'text-lg font-black text-amber-400';
         }
 
         if (matchState.mode==='bomb') {
-          resTxt.textContent += ' • '+foBomb.reason;
           document.getElementById('respawn-overlay').classList.add('hidden');
           stopFoSpectator();
         }
-        if(isFoRescueMode()){resTxt.textContent+=' • '+foRescue.reason;document.getElementById('respawn-overlay').classList.add('hidden');stopFoSpectator();}
+        if(isFoRescueMode()){document.getElementById('respawn-overlay').classList.add('hidden');stopFoSpectator();}
         document.getElementById('fo-mode-picker').style.display='flex';
         foFactionPickerVisible(true);
-        titleEl.textContent = 'MAÇ TAMAMLANDI';
-        subEl.textContent = `Senin skorun: ${player.kills} eleme / ${player.deaths} ölüm • Yeni maç için sınıfını seç.`;
         subEl.classList.remove('hidden');
       // FO_G324_BEGIN result
+        // The result presenter is the single owner of title, result and summary text.
         const presentation=foG324ResultPresentation(matchState,winnerTeam,foBomb,foRescue,player,MATCH_TARGET_SCORE);
         titleEl.textContent=presentation.title;resTxt.textContent=presentation.result;subEl.textContent=presentation.summary;
         foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
@@ -21804,7 +21799,6 @@ return {createExperimentalRig,createAdaptiveRigController};
         droneSystem.onOperatorInterrupted('player');
         foPauseView.hide('pause-overlay');
         foPauseView.hide('scoreboard-overlay');
-        const menuEl = document.getElementById('menu-overlay');
         document.getElementById('menu-title').textContent = 'SINIF SEÇ';
         document.getElementById('menu-subtitle').textContent = 'Seçimin bir sonraki doğuşta geçerli olur. Mevcut can ve mühimmat değişmez.';
         document.getElementById('menu-subtitle').classList.remove('hidden');
@@ -21812,7 +21806,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         selectMenuClass(document.querySelector('.class-card[data-class="'+(player.nextClassId||player.classId)+'"]'));
         document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
         foFactionPickerVisible(false);updateClassMenuPreview();
-        menuEl.classList.remove('hidden');
+        foPauseView.show('menu-overlay');
         if (document.pointerLockElement === canvas) document.exitPointerLock();
       }
       // RD-047: only a real class menu can confirm a class selection.
@@ -21820,7 +21814,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         return state.started&&!state.ended&&state.mode==='deathmatch'&&!mapPending&&paused&&!menuHidden;
       }
       function foConfirmClassMenu(){
-        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,document.getElementById('menu-overlay').classList.contains('hidden')))return false;
+        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,foPauseView.hidden('menu-overlay')))return false;
         if(!foQueueNextClass(player,foMenuState.selectedClass,CLASSES))return false;
         resumeFromPause();
         return true;

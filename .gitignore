@@ -7,3 +7,4 @@ Thumbs.db
 dist/
 coverage/
 test-artifacts/
+.fo-build-*/

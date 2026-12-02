@@ -122,28 +122,23 @@
 
         badge.classList.remove('hidden');
         if (winnerTeam === 'blue') {
-          resTxt.textContent = `ASKER KAZANDI (${matchState.scoreBlue} - ${matchState.scoreRed})`;
           resTxt.className = 'text-lg font-black text-sky-400';
         } else if (winnerTeam === 'red') {
-          resTxt.textContent = `MİLİS KAZANDI (${matchState.scoreRed} - ${matchState.scoreBlue})`;
           resTxt.className = 'text-lg font-black text-rose-400';
         } else {
-          resTxt.textContent = `BERABERE (${matchState.scoreBlue} - ${matchState.scoreRed})`;
           resTxt.className = 'text-lg font-black text-amber-400';
         }
 
         if (matchState.mode==='bomb') {
-          resTxt.textContent += ' • '+foBomb.reason;
           document.getElementById('respawn-overlay').classList.add('hidden');
           stopFoSpectator();
         }
-        if(isFoRescueMode()){resTxt.textContent+=' • '+foRescue.reason;document.getElementById('respawn-overlay').classList.add('hidden');stopFoSpectator();}
+        if(isFoRescueMode()){document.getElementById('respawn-overlay').classList.add('hidden');stopFoSpectator();}
         document.getElementById('fo-mode-picker').style.display='flex';
         foFactionPickerVisible(true);
-        titleEl.textContent = 'MAÇ TAMAMLANDI';
-        subEl.textContent = `Senin skorun: ${player.kills} eleme / ${player.deaths} ölüm • Yeni maç için sınıfını seç.`;
         subEl.classList.remove('hidden');
       // FO_G324_BEGIN result
+        // The result presenter is the single owner of title, result and summary text.
         const presentation=foG324ResultPresentation(matchState,winnerTeam,foBomb,foRescue,player,MATCH_TARGET_SCORE);
         titleEl.textContent=presentation.title;resTxt.textContent=presentation.result;subEl.textContent=presentation.summary;
         foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());

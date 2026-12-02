@@ -90,7 +90,6 @@
         droneSystem.onOperatorInterrupted('player');
         foPauseView.hide('pause-overlay');
         foPauseView.hide('scoreboard-overlay');
-        const menuEl = document.getElementById('menu-overlay');
         document.getElementById('menu-title').textContent = 'SINIF SEÇ';
         document.getElementById('menu-subtitle').textContent = 'Seçimin bir sonraki doğuşta geçerli olur. Mevcut can ve mühimmat değişmez.';
         document.getElementById('menu-subtitle').classList.remove('hidden');
@@ -98,7 +97,7 @@
         selectMenuClass(document.querySelector('.class-card[data-class="'+(player.nextClassId||player.classId)+'"]'));
         document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
         foFactionPickerVisible(false);updateClassMenuPreview();
-        menuEl.classList.remove('hidden');
+        foPauseView.show('menu-overlay');
         if (document.pointerLockElement === canvas) document.exitPointerLock();
       }
       // RD-047: only a real class menu can confirm a class selection.
@@ -106,7 +105,7 @@
         return state.started&&!state.ended&&state.mode==='deathmatch'&&!mapPending&&paused&&!menuHidden;
       }
       function foConfirmClassMenu(){
-        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,document.getElementById('menu-overlay').classList.contains('hidden')))return false;
+        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,foPauseView.hidden('menu-overlay')))return false;
         if(!foQueueNextClass(player,foMenuState.selectedClass,CLASSES))return false;
         resumeFromPause();
         return true;
