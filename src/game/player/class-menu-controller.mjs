@@ -1,3 +1,4 @@
+import { isNewMatchRequested } from '../core/match-state.mjs';
 import { CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote } from './class-menu-presentation.mjs';
 import { foG320Write } from '../ui/ui-helpers.mjs';
       function createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel}){
@@ -8,7 +9,7 @@ import { foG320Write } from '../ui/ui-helpers.mjs';
         if (!description || !slotsByTeam) return;
         document.getElementById('selected-class-title').textContent = description[0];
         const mode=document.getElementById('fo-game-mode').value;
-        const newMatch=!matchState.started||matchState.ended||foMenuState.mapSwitchPending;
+        const newMatch=isNewMatchRequested(matchState,foMenuState);
         const activeMode=newMatch?mode:matchState.mode;
         document.getElementById('selected-class-description').textContent=foClassModeText(foMenuState.selectedClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(foMenuState.selectedClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
         const slots = document.getElementById('selected-class-loadout');

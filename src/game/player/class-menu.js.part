@@ -29,29 +29,20 @@
         foPauseView.hide('scoreboard-overlay');
         document.getElementById('menu-subtitle').classList.add('hidden');
         const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
-        const isNewMatch = foMenuState.mapSwitchPending || matchState.ended || !matchState.started;
+        const isNewMatch = isNewMatchRequested(matchState,foMenuState);
         foMenuState.mapSwitchPending=false;
         document.getElementById('btn-map-cancel').classList.add('hidden');
         if (isNewMatch) {
           const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
           player.team=requestedTeam==='red'?'red':'blue';
           if(foExperienceQaEnabled){foExperienceSample=foNewExperienceSample(selectedMode,player.team,foExperienceEndedAt===null?null:performance.now()-foExperienceEndedAt);foExperienceEndedAt=null;}
-          matchState.ended = false;
-          matchState.scoreBlue = 0;
-          matchState.scoreRed = 0;
-          matchState.mode=selectedMode;
-          matchState.timeRemaining = selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC;
+          prepareNewMatchState(matchState,selectedMode,
+            selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC);
           resetFoBomb();resetFoRescue();
           stopFoSpectator();
           resetPausedInputs();
-          matchState.killStreak = 0;
-          player.kills = 0;
-          player.deaths = 0;
-          document.getElementById('score-blue').textContent = '0';
-          document.getElementById('score-red').textContent = '0';
-          document.getElementById('match-result-badge').classList.add('hidden');
-          document.getElementById('killfeed').innerHTML = '';
-          document.getElementById('low-hp-warning').classList.add('hidden');
+          resetMatchPersonalCounters(matchState,player);
+          resetNewMatchHud(document);
           clearAllMatchEntities();
           droneSystem.resetAll();
           selectFoMap(selectedMode);

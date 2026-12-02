@@ -228,7 +228,10 @@
       "createPauseView"
     ],
     "src/game/core/match-state.mjs": [
-      "createMatchState"
+      "createMatchState",
+      "isNewMatchRequested",
+      "prepareNewMatchState",
+      "resetMatchPersonalCounters"
     ],
     "src/game/player/player-state.mjs": [
       "createPlayerState"
@@ -258,7 +261,8 @@
       "restoreFoC295Render"
     ],
     "src/game/core/game-startup.mjs": [
-      "initializeGame"
+      "initializeGame",
+      "resetNewMatchHud"
     ],
     "src/game/audio/sound-engine.mjs": [
       "createSoundEngine"
@@ -440,6 +444,12 @@
       }
     ],
     "src/game/player/class-menu-controller.mjs": [
+      {
+        "from": "src/game/core/match-state.mjs",
+        "names": [
+          "isNewMatchRequested"
+        ]
+      },
       {
         "from": "src/game/player/class-menu-presentation.mjs",
         "names": [

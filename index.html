@@ -10914,7 +10914,7 @@
       }
 
       // FO_MODULE_SCOPE_BEGIN
-      const { createMatchState } = (() => {
+      const { createMatchState, isNewMatchRequested, prepareNewMatchState, resetMatchPersonalCounters } = (() => {
       function createMatchState(MATCH_DURATION_SEC){
         return {
           started: false,
@@ -10927,7 +10927,25 @@
         };
       }
 
-      return { createMatchState };
+      function isNewMatchRequested(state,menuState){
+        return menuState.mapSwitchPending||state.ended||!state.started;
+      }
+
+      function prepareNewMatchState(state,mode,duration){
+        state.ended=false;
+        state.scoreBlue=0;
+        state.scoreRed=0;
+        state.mode=mode;
+        state.timeRemaining=duration;
+      }
+
+      function resetMatchPersonalCounters(state,actor){
+        state.killStreak=0;
+        actor.kills=0;
+        actor.deaths=0;
+      }
+
+      return { createMatchState, isNewMatchRequested, prepareNewMatchState, resetMatchPersonalCounters };
       })();
       // FO_MODULE_SCOPE_END
       // =========================================================================
@@ -21879,7 +21897,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { createClassMenuController } = ((CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write) => {
+      const { createClassMenuController } = ((isNewMatchRequested, CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write) => {
       function createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel}){
       function renderPreview() {
         const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];
@@ -21888,7 +21906,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (!description || !slotsByTeam) return;
         document.getElementById('selected-class-title').textContent = description[0];
         const mode=document.getElementById('fo-game-mode').value;
-        const newMatch=!matchState.started||matchState.ended||foMenuState.mapSwitchPending;
+        const newMatch=isNewMatchRequested(matchState,foMenuState);
         const activeMode=newMatch?mode:matchState.mode;
         document.getElementById('selected-class-description').textContent=foClassModeText(foMenuState.selectedClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(foMenuState.selectedClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
         const slots = document.getElementById('selected-class-loadout');
@@ -21964,7 +21982,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { createClassMenuController };
-      })(CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write);
+      })(isNewMatchRequested, CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write);
       // FO_MODULE_SCOPE_END
       function updateClassMenuPreview() {
         return foClassMenuController.renderPreview();
@@ -21997,29 +22015,20 @@ return {createExperimentalRig,createAdaptiveRigController};
         foPauseView.hide('scoreboard-overlay');
         document.getElementById('menu-subtitle').classList.add('hidden');
         const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
-        const isNewMatch = foMenuState.mapSwitchPending || matchState.ended || !matchState.started;
+        const isNewMatch = isNewMatchRequested(matchState,foMenuState);
         foMenuState.mapSwitchPending=false;
         document.getElementById('btn-map-cancel').classList.add('hidden');
         if (isNewMatch) {
           const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
           player.team=requestedTeam==='red'?'red':'blue';
           if(foExperienceQaEnabled){foExperienceSample=foNewExperienceSample(selectedMode,player.team,foExperienceEndedAt===null?null:performance.now()-foExperienceEndedAt);foExperienceEndedAt=null;}
-          matchState.ended = false;
-          matchState.scoreBlue = 0;
-          matchState.scoreRed = 0;
-          matchState.mode=selectedMode;
-          matchState.timeRemaining = selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC;
+          prepareNewMatchState(matchState,selectedMode,
+            selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC);
           resetFoBomb();resetFoRescue();
           stopFoSpectator();
           resetPausedInputs();
-          matchState.killStreak = 0;
-          player.kills = 0;
-          player.deaths = 0;
-          document.getElementById('score-blue').textContent = '0';
-          document.getElementById('score-red').textContent = '0';
-          document.getElementById('match-result-badge').classList.add('hidden');
-          document.getElementById('killfeed').innerHTML = '';
-          document.getElementById('low-hp-warning').classList.add('hidden');
+          resetMatchPersonalCounters(matchState,player);
+          resetNewMatchHud(document);
           clearAllMatchEntities();
           droneSystem.resetAll();
           selectFoMap(selectedMode);
@@ -22648,7 +22657,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { initializeGame } = (() => {
+      const { initializeGame, resetNewMatchHud } = (() => {
       function initializeGame({scene,buildMarienCQCMap,validateGroundNavEdges,FO_MAPS,captureFoMap,refreshFoModeUi,droneSystem,initPlayerLoadout,initBots,updateHUD,renderRadar,foFrameClock,scheduleFrame}){
         const foMapBefore=new Set(scene.children);
         buildMarienCQCMap();
@@ -22664,7 +22673,16 @@ return {createExperimentalRig,createAdaptiveRigController};
         scheduleFrame();
       }
 
-      return { initializeGame };
+      // The new-round HUD is reset in one place, independent of menu selection.
+      function resetNewMatchHud(document){
+        document.getElementById('score-blue').textContent = '0';
+        document.getElementById('score-red').textContent = '0';
+        document.getElementById('match-result-badge').classList.add('hidden');
+        document.getElementById('killfeed').innerHTML = '';
+        document.getElementById('low-hp-warning').classList.add('hidden');
+      }
+
+      return { initializeGame, resetNewMatchHud };
       })();
       // FO_MODULE_SCOPE_END
       function animate(now) {
