@@ -253,7 +253,9 @@
     ],
     "src/game/rendering/scene-setup.mjs": [
       "configureRenderer",
-      "createSceneGraph"
+      "createSceneGraph",
+      "rendererViewportAspect",
+      "resizeRendererSurface"
     ],
     "src/game/ui/equipment-view.mjs": [
       "foF316EquipmentStatus",
@@ -575,6 +577,15 @@
         "from": "src/game/rendering/textures/texture-maps.mjs",
         "names": [
           "cloneSurfaceResources"
+        ]
+      }
+    ],
+    "src/game/rendering/viewport.mjs": [
+      {
+        "from": "src/game/rendering/scene-setup.mjs",
+        "names": [
+          "rendererViewportAspect",
+          "resizeRendererSurface"
         ]
       }
     ]

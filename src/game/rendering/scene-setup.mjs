@@ -1,6 +1,13 @@
+      function rendererViewportAspect(window){
+        return window.innerWidth / window.innerHeight;
+      }
+      function resizeRendererSurface(renderer,window){
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
       function configureRenderer(renderer,THREE,window){
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRendererSurface(renderer,window);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -15,7 +22,7 @@
         // V26F: slightly cleaner long-range silhouettes, no changes to geometry or view distance.
         scene.fog = new THREE.FogExp2(0x78838c, 0.0077);
 
-        const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.03, 280);
+        const camera = new THREE.PerspectiveCamera(74, rendererViewportAspect(window), 0.03, 280);
         camera.rotation.order = 'YXZ';
         scene.add(camera);
 
@@ -59,4 +66,4 @@
         return { scene, camera, viewmodelGroup, muzzleLight, dirLight, d };
       }
 
-export { configureRenderer, createSceneGraph };
+export { configureRenderer, createSceneGraph, rendererViewportAspect, resizeRendererSurface };

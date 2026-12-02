@@ -1,7 +1,8 @@
+import { rendererViewportAspect, resizeRendererSurface } from './scene-setup.mjs';
       function resizeViewport(window,camera,renderer,currentViewmodelMesh,foMilis07ApplyPortraitFit){
-        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.aspect = rendererViewportAspect(window);
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRendererSurface(renderer,window);
         // FO_MILIS07: recompute the art-only offset on portrait rotation.
         if(currentViewmodelMesh?.userData?.foMilisModelId)
           foMilis07ApplyPortraitFit(

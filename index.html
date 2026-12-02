@@ -2520,10 +2520,17 @@
       const sound=createSoundEngine(window,()=>player);
 
       // FO_MODULE_SCOPE_BEGIN
-      const { configureRenderer, createSceneGraph } = (() => {
+      const { configureRenderer, createSceneGraph, rendererViewportAspect, resizeRendererSurface } = (() => {
+      function rendererViewportAspect(window){
+        return window.innerWidth / window.innerHeight;
+      }
+      function resizeRendererSurface(renderer,window){
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
       function configureRenderer(renderer,THREE,window){
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRendererSurface(renderer,window);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2538,7 +2545,7 @@
         // V26F: slightly cleaner long-range silhouettes, no changes to geometry or view distance.
         scene.fog = new THREE.FogExp2(0x78838c, 0.0077);
 
-        const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.03, 280);
+        const camera = new THREE.PerspectiveCamera(74, rendererViewportAspect(window), 0.03, 280);
         camera.rotation.order = 'YXZ';
         scene.add(camera);
 
@@ -2582,7 +2589,7 @@
         return { scene, camera, viewmodelGroup, muzzleLight, dirLight, d };
       }
 
-      return { configureRenderer, createSceneGraph };
+      return { configureRenderer, createSceneGraph, rendererViewportAspect, resizeRendererSurface };
       })();
       // FO_MODULE_SCOPE_END
       // =========================================================================
@@ -4289,10 +4296,13 @@
         for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;
         return true;
       }
-      function foH328SameGeometry(a,b){
-        if(foH328GeometryKey(a)!==foH328GeometryKey(b)||!foH328SameAttribute(a.index,b.index))return false;
+      function foH328SameGeometryAttributes(a,b){
+        if(!foH328SameAttribute(a.index,b.index))return false;
         const keys=Object.keys(a.attributes),other=Object.keys(b.attributes);
         return keys.length===other.length&&keys.every(k=>foH328SameAttribute(a.attributes[k],b.attributes[k]));
+      }
+      function foH328SameGeometry(a,b){
+        return foH328GeometryKey(a)===foH328GeometryKey(b)&&foH328SameGeometryAttributes(a,b);
       }
       function createMapGeometryCache(FO_MAPS){
       const foH328GeometryCache=new Map();
@@ -4307,7 +4317,9 @@
             if(!replacement.has(original)){
               let pool=foH328GeometryCache.get(key);
               if(!pool){pool=[];foH328GeometryCache.set(key,pool);}
-              const known=pool.find(g=>foH328SameGeometry(g,original));
+              // The pool is already keyed by the original geometry signature.
+              // Recheck the cached candidate in case external code changed it.
+              const known=pool.find(g=>foH328GeometryKey(g)===key&&foH328SameGeometryAttributes(g,original));
               if(known){replacement.set(original,known);if(known!==original)discard.add(original);}
               else{pool.push(original);replacement.set(original,original);}
             }
@@ -22497,11 +22509,11 @@ return {createExperimentalRig,createAdaptiveRigController};
       });
 
       // FO_MODULE_SCOPE_BEGIN
-      const { resizeViewport, bindViewportResize } = (() => {
+      const { resizeViewport, bindViewportResize } = ((rendererViewportAspect, resizeRendererSurface) => {
       function resizeViewport(window,camera,renderer,currentViewmodelMesh,foMilis07ApplyPortraitFit){
-        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.aspect = rendererViewportAspect(window);
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeRendererSurface(renderer,window);
         // FO_MILIS07: recompute the art-only offset on portrait rotation.
         if(currentViewmodelMesh?.userData?.foMilisModelId)
           foMilis07ApplyPortraitFit(
@@ -22515,7 +22527,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { resizeViewport, bindViewportResize };
-      })();
+      })(rendererViewportAspect, resizeRendererSurface);
       // FO_MODULE_SCOPE_END
       bindViewportResize({window,camera,renderer,getCurrentViewmodel:()=>currentViewmodelMesh,applyPortraitFit:foMilis07ApplyPortraitFit});
 

@@ -16,10 +16,13 @@
         for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;
         return true;
       }
-      function foH328SameGeometry(a,b){
-        if(foH328GeometryKey(a)!==foH328GeometryKey(b)||!foH328SameAttribute(a.index,b.index))return false;
+      function foH328SameGeometryAttributes(a,b){
+        if(!foH328SameAttribute(a.index,b.index))return false;
         const keys=Object.keys(a.attributes),other=Object.keys(b.attributes);
         return keys.length===other.length&&keys.every(k=>foH328SameAttribute(a.attributes[k],b.attributes[k]));
+      }
+      function foH328SameGeometry(a,b){
+        return foH328GeometryKey(a)===foH328GeometryKey(b)&&foH328SameGeometryAttributes(a,b);
       }
       function createMapGeometryCache(FO_MAPS){
       const foH328GeometryCache=new Map();
@@ -34,7 +37,9 @@
             if(!replacement.has(original)){
               let pool=foH328GeometryCache.get(key);
               if(!pool){pool=[];foH328GeometryCache.set(key,pool);}
-              const known=pool.find(g=>foH328SameGeometry(g,original));
+              // The pool is already keyed by the original geometry signature.
+              // Recheck the cached candidate in case external code changed it.
+              const known=pool.find(g=>foH328GeometryKey(g)===key&&foH328SameGeometryAttributes(g,original));
               if(known){replacement.set(original,known);if(known!==original)discard.add(original);}
               else{pool.push(original);replacement.set(original,original);}
             }
