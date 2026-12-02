@@ -43,3 +43,26 @@ Güncel main'den tek kısa ömürlü dal; main hedefli PR; kesin SHA ve test + k
 
 ## 5. Kapsam
 İdari değişiklikler; index.html, oyun mekanikleri, denge, bot davranışı, görsel kaynak ve test assertion'ları değiştirilmez. Eski sekiz testin modern kabulü, fiziksel cihaz FPS ve görsel kabul açık. GitHub yönetim ayarları bu araçla değiştirilemedi. Aktif #73 yeni main tabanı ile uyumlu hâle getirilmeli; başka çalışmanın koduna müdahale edilmedi.
+
+## 6. Kapanış — canlı doğrulama, 2 Aralık 2026
+- Cleanup [46836053014](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836053014) tamamlandı ve SUCCESS. API ile doğrulanan 151 eski dal silindi, 8 arşiv etiketi birebir beklenen SHA'ları gösteriyor. Başlangıç 152 dal, eşzamanlı açılan MOD01 ile 153; kapanış 2 dal: main ve refactor/fo-modular-architecture.
+- 68 eski PR (#3–#70) kapalı; tek açık PR #73, aktif MOD01. Onay ve test olmadan merge edilmez. Terk edilmiş açık PR 0, eski dal 0.
+- İdari commit `775a0e9e2118136a7800c42b3eeec2313f15d988` üzerinde index.html blob `56fc7f4f3d187bfd8d7a29192782e658b0b232b2` öncekiyle aynı; oyun kodu değiştirilmedi.
+- İdari commit koşuları:
+  - [46836053014](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836053014) — Repository cleanup 2026-12-02 (pinned inventory): success
+  - [46836053190](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836053190) — FO MILIS02 isolated real WebGL visual and mesh acceptance: success
+  - [46836052846](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836052846) — Inline JavaScript syntax check: success
+  - [46836052858](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836052858) — REDESIGN final browser matrix: in_progress
+  - [46836052852](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836052852) — FO FACTION01 team choice and Molotov real Chromium acceptance: in_progress
+  - [46836052887](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836052887) — FRONT OPERATION downloadable HTML: success
+  - [46836052954](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46836052954) — RECOVERY branch inventory: success
+- Bekleyen koşular PASS sayılmaz. Arşiv kayıtları ve kapanışta doğrulanan dallar: 
+  - `refs/tags/archive/2026-12-02/ai/v75-objective-continuity`: `8ab8c6fc39ca7b84c0364dfed733ad7d1d977c54`
+  - `refs/tags/archive/2026-12-02/art/fo-mg01-02-character-fabric`: `4fe2f8789b7ff486d47d52ee13b936e1099593f1`
+  - `refs/tags/archive/2026-12-02/art/fo-milis10-metal-reload-grip`: `6c96e7edfa42be0196061767280ba00e3485a58b`
+  - `refs/tags/archive/2026-12-02/art/v246-helmet-protection`: `64b891018ee3463c45f4f395f9e70a5b53b044d8`
+  - `refs/tags/archive/2026-12-02/art/v247-tailored-cloth-surfaces`: `76594e1c9496103fb096ccf1772dfa8c67e8d8da`
+  - `refs/tags/archive/2026-12-02/art/v292-crouch-transition-draft`: `dc7031a89be07f29daa0d23860551c4c183d11b6`
+  - `refs/tags/archive/2026-12-02/export/fo-mg09-html`: `385bc5ad8d828493b84eaaee7ce44ce20de76ad1`
+  - `refs/tags/archive/2026-12-02/export/visual05-html-20261130`: `f7dd6ddb691db740ba72a80dcb3b338f2297657e`
+- Yönetim ayarlarına erişim sınırı sürüyor; zorunlu PR onayı, ruleset/branch protection ve otomatik head silme gerçek Settings ayarları olarak ayrıca etkinleştirilmelidir. Eski 8 test borcu, fiziksel cihaz FPS ve görsel kabul ayrıca açık. Yeni aktif PR #73 idari değişiklikleri de içeren güncel main ile uyumlu hale getirilmelidir.
