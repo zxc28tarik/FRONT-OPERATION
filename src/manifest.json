@@ -30,11 +30,16 @@
     "src/game/rendering/textures/texture-maps.mjs",
     "src/game/rendering/textures/procedural-textures.mjs",
     "src/game/rendering/textures-wiring.js.part",
+    "src/game/rendering/textures/map-decorations.mjs",
+    "src/game/rendering/textures/map-surface-finish.mjs",
+    "src/game/rendering/textures/bump-map-cache.mjs",
+    "src/game/rendering/textures/secondary-surface-finish.mjs",
     "src/game/maps/environment.js.part",
     "src/game/maps/environment/01-marien.js.part",
     "src/game/maps/environment/01-marien/01-marien-02.js.part",
     "src/game/maps/environment/01-marien/02-marien-03.js.part",
     "src/game/maps/environment/01-marien/03-marien-04.js.part",
+    "src/game/rendering/map-geometry-cache.mjs",
     "src/game/maps/environment/02-map-registry.js.part",
     "src/game/maps/environment/03-depot.js.part",
     "src/game/maps/environment/04-prison-layout.js.part",
@@ -290,6 +295,24 @@
     ],
     "src/game/rendering/textures/procedural-textures.mjs": [
       "createProceduralTextureFactory"
+    ],
+    "src/game/rendering/textures/map-decorations.mjs": [
+      "createMapDecorations"
+    ],
+    "src/game/rendering/textures/map-surface-finish.mjs": [
+      "createMapSurfaceFinish"
+    ],
+    "src/game/rendering/textures/bump-map-cache.mjs": [
+      "createBumpMapCache"
+    ],
+    "src/game/rendering/textures/secondary-surface-finish.mjs": [
+      "createSecondarySurfaceFinish"
+    ],
+    "src/game/rendering/map-geometry-cache.mjs": [
+      "foH328GeometryKey",
+      "foH328SameAttribute",
+      "foH328SameGeometry",
+      "createMapGeometryCache"
     ]
   },
   "isolatedModules": [
@@ -325,7 +348,12 @@
     "src/game/rendering/textures/texture-random.mjs",
     "src/game/rendering/textures/surface-details.mjs",
     "src/game/rendering/textures/texture-maps.mjs",
-    "src/game/rendering/textures/procedural-textures.mjs"
+    "src/game/rendering/textures/procedural-textures.mjs",
+    "src/game/rendering/textures/map-decorations.mjs",
+    "src/game/rendering/textures/map-surface-finish.mjs",
+    "src/game/rendering/textures/bump-map-cache.mjs",
+    "src/game/rendering/textures/secondary-surface-finish.mjs",
+    "src/game/rendering/map-geometry-cache.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [

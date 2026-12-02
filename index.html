@@ -3232,73 +3232,9 @@
       // FO_MODULE_SCOPE_END
       const makeProceduralTextureSet=createProceduralTextureFactory({document,THREE,renderer});
 
-      // =========================================================================
-      // 5. MARIEN-CQC MAP 3.0 (3-LANE ARCHITECTURAL & INDUSTRIAL ENVIRONMENT)
-      // =========================================================================
-      const mapColliders = [];
-      const mapRamps = [];
-      const mapEnvironmentMeshes = [];
-      let dustParticles = null;
-
-      function addSolidBox(x, y, z, w, h, d, material, castShadow = true, receiveShadow = true, isMetalSurface = false) {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = castShadow;
-        mesh.receiveShadow = receiveShadow;
-        mesh.userData.isMetal = isMetalSurface;
-        scene.add(mesh);
-        mapEnvironmentMeshes.push(mesh);
-
-        mapColliders.push({
-          minX: x - w / 2,
-          maxX: x + w / 2,
-          minY: y - h / 2,
-          maxY: y + h / 2,
-          minZ: z - d / 2,
-          maxZ: z + d / 2
-        });
-        return mesh;
-      }
-
-      function addDecoMesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, castShadow = false, receiveShadow = true, isMetal = false) {
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(x, y, z);
-        if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
-        mesh.castShadow = castShadow;
-        mesh.receiveShadow = receiveShadow;
-        mesh.userData.isMetal = isMetal;
-        scene.add(mesh);
-        mapEnvironmentMeshes.push(mesh);
-        return mesh;
-      }
-
-      function addWalkableRamp(x, zStart, zEnd, yStart, yEnd, width, material) {
-        const dz = zEnd - zStart;
-        const dy = yEnd - yStart;
-        const length = Math.hypot(dz, dy);
-        const angle = Math.atan2(dy, dz);
-
-        const geo = new THREE.BoxGeometry(width, 0.35, length);
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.position.set(x, (yStart + yEnd) / 2 - 0.15, (zStart + zEnd) / 2);
-        mesh.rotation.x = -angle;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.userData.isMetal = true;
-        scene.add(mesh);
-        mapEnvironmentMeshes.push(mesh);
-
-        mapRamps.push({
-          minX: x - width / 2,
-          maxX: x + width / 2,
-          zStart,
-          zEnd,
-          yStart,
-          yEnd
-        });
-      }
-
+      // FO_MODULE_SCOPE_BEGIN
+      const { createMapDecorations } = (() => {
+      function createMapDecorations({document,THREE,scene}){
       function createCorridorSign(text, bgColor, borderColor, x, y, z, rotY = 0) {
         const c = document.createElement('canvas');
         c.width = 256;
@@ -3343,6 +3279,15 @@
     return tex;
   }
 
+      return { createCorridorSign, makeFenceAlphaTexture };
+      }
+
+      return { createMapDecorations };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createMapSurfaceFinish } = (() => {
+      function createMapSurfaceFinish({document}){
       // FO_E306_BEGIN helper
       // V303–V306: bake detail into existing UV maps; no geometry, lights or random draws.
       function foE306PaintSurface(tex, style) {
@@ -3458,8 +3403,15 @@
       }
 
       // FO_E306_END helper
-      // FO_E311_BEGIN helper
-      // V307–V310: static surface detailing, shared identical bump maps.
+      return { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior };
+      }
+
+      return { createMapSurfaceFinish };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createBumpMapCache } = (() => {
+      function createBumpMapCache(){
       const foE311Bumps=new Map();
       function foE311ShareBumps(entries){
         for(const [key,set] of entries){
@@ -3474,6 +3426,15 @@
           set.bumpMap=known;t.dispose();
         }
       }
+      return { foE311ShareBumps };
+      }
+
+      return { createBumpMapCache };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createSecondarySurfaceFinish } = (() => {
+      function createSecondarySurfaceFinish({document}){
       function foE311Paint(tex,style){
         const c=tex.image,ctx=c.getContext('2d'),w=c.width,h=c.height;
         let seed=0x311;
@@ -3544,6 +3505,87 @@
         if(style==='prison-interior-slab')tex.repeat.set(2,3);
         mat.name='FO_E311:'+style;mat.map=tex;mat.needsUpdate=true;return mat;
       }
+      return { foE311Paint, foE311PrisonFinish, foE311PrisonVariant };
+      }
+
+      return { createSecondarySurfaceFinish };
+      })();
+      // FO_MODULE_SCOPE_END
+      // =========================================================================
+      // 5. MARIEN-CQC MAP 3.0 (3-LANE ARCHITECTURAL & INDUSTRIAL ENVIRONMENT)
+      // =========================================================================
+      const mapColliders = [];
+      const mapRamps = [];
+      const mapEnvironmentMeshes = [];
+      let dustParticles = null;
+
+      function addSolidBox(x, y, z, w, h, d, material, castShadow = true, receiveShadow = true, isMetalSurface = false) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        mesh.userData.isMetal = isMetalSurface;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+
+        mapColliders.push({
+          minX: x - w / 2,
+          maxX: x + w / 2,
+          minY: y - h / 2,
+          maxY: y + h / 2,
+          minZ: z - d / 2,
+          maxZ: z + d / 2
+        });
+        return mesh;
+      }
+
+      function addDecoMesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, castShadow = false, receiveShadow = true, isMetal = false) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        mesh.userData.isMetal = isMetal;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+        return mesh;
+      }
+
+      function addWalkableRamp(x, zStart, zEnd, yStart, yEnd, width, material) {
+        const dz = zEnd - zStart;
+        const dy = yEnd - yStart;
+        const length = Math.hypot(dz, dy);
+        const angle = Math.atan2(dy, dz);
+
+        const geo = new THREE.BoxGeometry(width, 0.35, length);
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.position.set(x, (yStart + yEnd) / 2 - 0.15, (zStart + zEnd) / 2);
+        mesh.rotation.x = -angle;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.isMetal = true;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+
+        mapRamps.push({
+          minX: x - width / 2,
+          maxX: x + width / 2,
+          zStart,
+          zEnd,
+          yStart,
+          yEnd
+        });
+      }
+
+      const { createCorridorSign, makeFenceAlphaTexture }=createMapDecorations({document,THREE,scene});
+
+      const { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
+
+      // FO_E311_BEGIN helper
+      // V307–V310: static surface detailing, shared identical bump maps.
+      const { foE311ShareBumps }=createBumpMapCache();
+      const { foE311Paint, foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
       function foE311PrisonInterior(wall,metal,dark){
         const wallFinish=foE311PrisonVariant(wall,'prison-interior-wall');
         const crateFinish=foE311PrisonVariant(metal,'prison-interior-crate');
@@ -4235,12 +4277,11 @@
 
       // DEPOT 17: isolated second arena. Marien assets, colliders and nav
       // graph are captured on startup and restored without reconstruction.
-      const FO_MAPS = {};
-      let foActiveMap = 'deathmatch';
+      // FO_MODULE_SCOPE_BEGIN
+      const { foH328GeometryKey, foH328SameAttribute, foH328SameGeometry, createMapGeometryCache } = (() => {
       // FO_H328_BEGIN helper
       // V326–V328: immutable map geometry reuse; do not change construction RNG,
       // object identity, material, raycast flags, draw order or gameplay colliders.
-      const foH328GeometryCache=new Map(),foH328MapStats=new Map();
       function foH328GeometryKey(g){
         if(!g||!['BoxGeometry','PlaneGeometry','CylinderGeometry','CircleGeometry','SphereGeometry','RingGeometry','OctahedronGeometry'].includes(g.type)||
           !g.parameters||g.isInstancedBufferGeometry||Object.keys(g.morphAttributes||{}).length||g.userData&&Object.keys(g.userData).length)return null;
@@ -4261,6 +4302,8 @@
         const keys=Object.keys(a.attributes),other=Object.keys(b.attributes);
         return keys.length===other.length&&keys.every(k=>foH328SameAttribute(a.attributes[k],b.attributes[k]));
       }
+      function createMapGeometryCache(FO_MAPS){
+      const foH328GeometryCache=new Map(),foH328MapStats=new Map();
       function foH328OptimizeMap(meshes,dust,bombSites,rescuePoints,world,mode){
         const dynamic=new Set([dust,...bombSites.map(s=>s.beacon),...rescuePoints.flatMap(p=>(p.parts||[]).map(q=>q.mesh))]);
         const before=new Set(meshes.map(m=>m.geometry).filter(Boolean)),replacement=new Map(),discard=new Set();
@@ -4296,7 +4339,18 @@
         foH328MapStats.set(mode,stats);return stats;
       }
 
+      return { foH328OptimizeMap };
+      }
+
       // FO_H328_END helper
+
+      return { foH328GeometryKey, foH328SameAttribute, foH328SameGeometry, createMapGeometryCache };
+      })();
+      // FO_MODULE_SCOPE_END
+      const FO_MAPS = {};
+      let foActiveMap = 'deathmatch';
+      const { foH328OptimizeMap }=createMapGeometryCache(FO_MAPS);
+
       function captureFoMap(before) {
       // FO_H328_BEGIN capture
         foH328OptimizeMap(mapEnvironmentMeshes,dustParticles,FO_BOMB_SITES,FO_RESCUE_POINTS,scene,foActiveMap);
