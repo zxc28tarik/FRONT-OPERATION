@@ -56,9 +56,9 @@ paused=true;fire.touchstart(e(3));look.touchstart(e(3));move.touchstart(e(3));up
 ok(fires===2&&api.state().fireTouchId===null&&api.state().lookTouchId===null&&api.state().moveTouchId===null&&api.state().touchDroneAlt===0&&rolls===0&&spots===0,'blocked menu controls');
 const mouseCode=cut("window.addEventListener('mousedown'","      window.addEventListener('mouseup'");
 let mouseFire=0,mouseAllowed=true;
-new Function('window','canvas','document','gameplayInputAllowed','sound','isFoSpectating','playerPrimaryAction','player','droneSystem','getCurrentWeapon',
- 'let mouseDownLeft=false,mouseDownRight=false,isDraggingLook=false,prevDragX=0,prevDragY=0;\n'+mouseCode)(
- window,canvas,document,()=>mouseAllowed,{init(){}},()=>false,()=>mouseFire++,player,droneSystem,()=>({}));
+new Function('window','canvas','document','gameplayInputAllowed','sound','isFoSpectating','playerPrimaryAction','player','droneSystem','getCurrentWeapon','createPointerDragState',
+ 'let mouseDownLeft=false,mouseDownRight=false;const foPointerDrag=createPointerDragState();\n'+mouseCode)(
+ window,canvas,document,()=>mouseAllowed,{init(){}},()=>false,()=>mouseFire++,player,droneSystem,()=>({}),require('../src/game/player/pointer-state.mjs').createPointerDragState);
 window.handlers.mousedown({button:0,target:element('btn-score-close')});ok(mouseFire===0,'UI click not fire');
 mouseAllowed=false;document.pointerLockElement=canvas;window.handlers.mousedown({button:0,target:canvas});ok(mouseFire===0,'scoreboard blocks locked mouse');
 mouseAllowed=true;window.handlers.mousedown({button:0,target:canvas});ok(mouseFire===1,'normal fire retained');

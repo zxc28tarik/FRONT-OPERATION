@@ -23,3 +23,5 @@ MOD04A: frame-clock.mjs dört zaman durumunun tek sahibidir. Pause ve loop yaln�
 MOD04B: menu-state.mjs menü ve duraklatma durumunun tek sahibidir. Tüketiciler foMenuState API kullanır; ortak değişkenleri yeniden tanımlama.
 
 MOD04B-R1: REDESIGN fixture'ları gerçek createMenuState API kullanır. CI kabulü açık.
+
+MOD04C-1: input.js.part menü kontrolü; class-menu.js.part sınıf menüsü; keyboard.js.part klavye; pointer.js.part fare; touch.js.part dokunmatik/resize. Pointer drag state tek sahibi pointer-state.mjs.

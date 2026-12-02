@@ -492,3 +492,7 @@ MOD04A genel CI ve AST PASS (46845585198, 46845585116), full browser baseline/ca
 
 
 MOD04B-R1: 46846250036 tam WebGL, 46846250004 arayüz ve 46846250037 AST PASS. Genel CI 46846250166 REDESIGN02 fixture eski global isimleri nedeniyle FAIL. REDESIGN02 gerçek menu-state factory enjeksiyonu ile çalışır; REDESIGN02/03 kaynak guard kontrolleri yeni erişim yoluna taşındı. Senaryolar, eşikler ve üretim HTML değişmedi. CI yeniden kabulü açık.
+
+
+### MOD04C-1 — Giriş kaynaklarının ayrıştırılması
+MOD04B-R1 genel CI PASS (46848291910), AST PASS (46848291827); önceki MOD04B browser PASS ve R1 üretim kodu aynı. input.js.part menü kontrolü, class-menu, keyboard, pointer, touch olarak orijinal sıra korunarak beş parçaya ayrıldı. Pointer drag state 3 değişkeni bağımsız pointer-state.mjs modülüne taşındı; test fixture gerçek factory ile güncellendi. Dokunmatik state ve ortak klavye/fare tuş durumları sonraki adımdadır. Yeni CI kabulü açık.

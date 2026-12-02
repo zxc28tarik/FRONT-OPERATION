@@ -10,6 +10,7 @@ import * as timing from '../src/game/core/timing.mjs';
 import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
 import { createFrameClock } from '../src/game/core/frame-clock.mjs';
 import { createMenuState } from '../src/game/ui/menu-state.mjs';
+import { createPointerDragState } from '../src/game/player/pointer-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -187,4 +188,24 @@ test('Menu state has a single runtime owner and explicit access from each consum
   assert(!/\b(?:selectedMenuClass|gamePaused|scoreboardReturnToPause|mapSwitchPending|suppressUnlockPauseUntil)\b/.test(outside));
   for(const p of ['src/game/bots/coordination.js.part','src/game/combat/feedback.js.part','src/game/player/input.js.part','src/game/core/loop-render.js.part'])
     assert(readPart(root,m,p).toString('utf8').includes('foMenuState.'),p);
+});
+
+test('Pointer drag state is independent in native and generated runtime modules',()=>{
+  for(const factory of [createPointerDragState,legacy('src/game/player/pointer-state.mjs').createPointerDragState]){
+    const a=factory(),b=factory();assert(Object.isFrozen(a));
+    assert.deepEqual([a.active,a.x,a.y],[false,0,0]);
+    a.active=true;a.x=10;a.y=20;
+    assert.deepEqual([a.active,a.x,a.y],[true,10,20]);
+    assert.deepEqual([b.active,b.x,b.y],[false,0,0]);
+    a.active=false;assert.equal(a.active,false);
+  }
+});
+test('Input files retain explicit ordered responsibilities and one pointer state owner',()=>{
+  const files=['input','class-menu','keyboard','pointer','touch'].map(n=>'src/game/player/'+n+'.js.part');
+  const first=m.parts.indexOf(files[0]);assert.deepEqual(m.parts.slice(first,first+files.length),files);
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  assert(!/\b(?:isDraggingLook|prevDragX|prevDragY)\b/.test(html));
+  assert(html.includes('const foPointerDrag=createPointerDragState();'));
+  assert(readPart(root,m,files[0]).toString('utf8').includes('foPointerDrag.active=false;'));
+  assert(readPart(root,m,files[3]).toString('utf8').includes('foPointerDrag.x'));
 });

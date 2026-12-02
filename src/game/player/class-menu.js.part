@@ -1,0 +1,182 @@
+      // V28 KISS: one shared class description, driven by the REAL game loadout.
+      // Visual labels only; weapon IDs and gameplay stats stay unchanged.
+      const CLASS_MENU_DESCRIPTIONS = Object.freeze({
+        assault: ['Hücum Piyadesi', 'ÇOK YÖNLÜ'],
+        medic: ['Sıhhiye', 'DESTEK'],
+        engineer: ['Drone Operatörü', 'KEŞİF / FPV'],
+        sniper: ['Keskin Nişancı', 'UZAK MESAFE'],
+        heavy: ['Ağır Piyade', 'AĞIR ATEŞ']
+      });
+      const CLASS_MENU_WEAPON_LABELS = Object.freeze({
+        hk416: 'HK416A5', p320: 'P320', knife: 'Bıçak', m67: 'M67',
+        mp7: 'MP7A1', medkit: 'Medkit', drone: 'FPV Drone',
+        mrad: 'MRAD', glock18c: 'Glock 18C',
+        minimi: 'Minimi', carlgustaf: 'Carl Gustaf',
+        akm:'AKM',uzi:'Uzi',svd:'SVD Dragunov',pkm:'PKM',tt33:'TT-33',
+        rpg7:'RPG-7',molotov:'Molotof Kokteyli'
+      });
+      function foFactionRoleText(mode,team){
+        if(mode==='bomb')return team==='blue'?'Bombayı kur ve koru':'Bölgeleri savun / bombayı çöz';
+        if(mode==='rescue')return team==='blue'?'Esirleri tahliye et':'Esirleri koru';
+        return 'Rakibi yen';
+      }
+      function foClassModeText(classId,mode){
+        const roles={
+          deathmatch:{assault:'ÇOK YÖNLÜ',medic:'YAKIN TAKIM DESTEĞİ',engineer:'KEŞİF · CAN BAŞINA 1 DRONE',sniper:'UZAK MESAFE',heavy:'AĞIR ATEŞ'},
+          bomb:{assault:'BÖLGE ÇATIŞMASI',medic:'TEK CAN · TAKIM DESTEĞİ',engineer:'KEŞİF · TUR BAŞINA 1 DRONE',sniper:'UZAK MESAFE DESTEĞİ',heavy:'AĞIR ATEŞ DESTEĞİ'},
+          rescue:{assault:'GÖREV EKİBİ DESTEĞİ',medic:'TEK CAN · TAKIM DESTEĞİ',engineer:'KEŞİF · TUR BAŞINA 1 DRONE',sniper:'UZAK MESAFE DESTEĞİ',heavy:'AĞIR ATEŞ DESTEĞİ'}
+        };
+        return (roles[mode]||roles.deathmatch)[classId]||'';
+      }
+      function foPreviewRoleCount(classId,order,botCount){
+        if(!order.length)return 1;
+        let count=1;for(let i=0;i<botCount;i++)if(order[i%order.length]===classId)count++;
+        return count;
+      }
+      function foDroneUsedHint(mode){return mode==='deathmatch'?'YENİ CANDA HAZIR':'BU TUR TÜKENDİ';}
+      function foFactionLoadoutNote(classId,team,slotsFor,weapons){
+        const own=slotsFor(team,classId),other=slotsFor(team==='blue'?'red':'blue',classId);
+        if(!own||!other)return '';
+        const a=own[1],b=other[1],special=own[4],alt=other[4];
+        return [a!==b&&weapons[a]&&weapons[b]?'ANA SİLAH TAKIMA ÖZEL':'',special!==alt?'ÖZEL EKİPMAN FARKLI':''].filter(Boolean).join(' · ');
+      }
+      function updateClassMenuPreview() {
+        const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];
+        const previewTeam=document.querySelector('input[name="fo-faction"]:checked')?.value||player.team;
+        const slotsByTeam=foFactionSlots(previewTeam,foMenuState.selectedClass);
+        if (!description || !slotsByTeam) return;
+        document.getElementById('selected-class-title').textContent = description[0];
+        const mode=document.getElementById('fo-game-mode').value;
+        const newMatch=!matchState.started||matchState.ended||foMenuState.mapSwitchPending;
+        const activeMode=newMatch?mode:matchState.mode;
+        document.getElementById('selected-class-description').textContent=foClassModeText(foMenuState.selectedClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(foMenuState.selectedClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
+        const slots = document.getElementById('selected-class-loadout');
+        const factionNote=foFactionLoadoutNote(foMenuState.selectedClass,previewTeam,foFactionSlots,WEAPONS);
+        slots.title=factionNote;
+        foG320Write(document.getElementById('fo-class-faction-note'),'textContent',factionNote);
+        slots.replaceChildren();
+        for (const slot of [1, 2, 3, 4]) {
+          const item = document.createElement('span');
+          const key = document.createElement('b');
+          key.textContent = slot + '.';
+          const weaponId = slotsByTeam[slot];
+          const weapon = weaponId && WEAPONS[weaponId];
+          if(!weaponId){item.dataset.empty='1';item.title='Bu yuvada ekipman yok';}
+          const weaponName = !weaponId ? '—'
+            : (CLASS_MENU_WEAPON_LABELS[weaponId] || (weapon ? weapon.slotName : weaponId.toUpperCase()));
+          item.append(key, document.createTextNode(weaponName));
+          slots.appendChild(item);
+        }
+      }
+      function selectMenuClass(card) {
+        if (!card || !CLASS_MENU_DESCRIPTIONS[card.dataset.class]) return;
+        document.querySelectorAll('.class-card').forEach((other) => {
+          const active = other === card;
+          other.classList.toggle('selected', active);
+          other.setAttribute('aria-selected', active ? 'true' : 'false');
+          other.tabIndex = active ? 0 : -1;
+        });
+        foMenuState.selectedClass = card.dataset.class;
+        document.getElementById('class-detail').setAttribute('aria-labelledby', card.id);
+        updateClassMenuPreview();
+      }
+
+      const classTabs = Array.from(document.querySelectorAll('.class-card'));
+      classTabs.forEach((card, index) => {
+        card.addEventListener('click', () => selectMenuClass(card));
+        card.addEventListener('keydown', (e) => {
+          if (e.code === 'Enter' || e.code === 'Space') {
+            e.preventDefault();
+            selectMenuClass(card);
+          } else if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.code)) {
+            e.preventDefault();
+            const nextIndex = e.code === 'Home' ? 0 : e.code === 'End' ? classTabs.length - 1
+              : (index + (e.code === 'ArrowRight' ? 1 : -1) + classTabs.length) % classTabs.length;
+            selectMenuClass(classTabs[nextIndex]);
+            classTabs[nextIndex].focus();
+          }
+        });
+      });
+      updateClassMenuPreview();
+
+      // FO_FACTION01 team preview; changing factions is allowed only before a new round.
+      const foFactionPicker=document.getElementById('fo-faction-picker');
+      function foFactionPickerVisible(show){
+        foFactionPicker.style.display=show?'flex':'none';
+        const current=document.querySelector('input[name="fo-faction"]:checked')?.value;
+        document.getElementById('fo-faction-blue-label').style.borderColor=current==='blue'?'#81b8d3':'#4e5961';
+        document.getElementById('fo-faction-red-label').style.borderColor=current==='red'?'#dba17f':'#4e4944';
+      }
+      document.querySelectorAll('input[name="fo-faction"]').forEach(input=>
+        input.addEventListener('change',()=>{foFactionPickerVisible(true);updateClassMenuPreview();if(matchState.ended)foRefreshRematchLabel();}));
+      foFactionPickerVisible(true);
+      const foModeSelect=document.getElementById('fo-game-mode');
+      function refreshMapMenuCaption(){
+        document.querySelector('.fo-map-caption').textContent=foMapName(foModeSelect.value)+' • 6V6';
+        for(const team of ['blue','red'])foG320Write(document.getElementById('fo-role-'+team),'textContent',foFactionRoleText(foModeSelect.value,team));
+        updateClassMenuPreview();
+        if(matchState.ended)foRefreshRematchLabel();
+      }
+      foModeSelect.addEventListener('change',refreshMapMenuCaption);
+      refreshMapMenuCaption();
+      document.getElementById('btn-deploy').addEventListener('click', (e) => {
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
+          resumeFromPause();return;
+        }
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended){
+          foConfirmClassMenu();return;
+        }
+        if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
+          e.currentTarget.blur();
+        }
+        sound.init();
+        foMenuState.paused = false;
+        foMenuState.scoreboardReturnToPause = false;
+        document.getElementById('pause-overlay').classList.add('hidden');
+        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        document.getElementById('menu-subtitle').classList.add('hidden');
+        const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
+        const isNewMatch = foMenuState.mapSwitchPending || matchState.ended || !matchState.started;
+        foMenuState.mapSwitchPending=false;
+        document.getElementById('btn-map-cancel').classList.add('hidden');
+        if (isNewMatch) {
+          const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
+          player.team=requestedTeam==='red'?'red':'blue';
+          if(foExperienceQaEnabled){foExperienceSample=foNewExperienceSample(selectedMode,player.team,foExperienceEndedAt===null?null:performance.now()-foExperienceEndedAt);foExperienceEndedAt=null;}
+          matchState.ended = false;
+          matchState.scoreBlue = 0;
+          matchState.scoreRed = 0;
+          matchState.mode=selectedMode;
+          matchState.timeRemaining = selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC;
+          resetFoBomb();resetFoRescue();
+          stopFoSpectator();
+          resetPausedInputs();
+          matchState.killStreak = 0;
+          player.kills = 0;
+          player.deaths = 0;
+          document.getElementById('score-blue').textContent = '0';
+          document.getElementById('score-red').textContent = '0';
+          document.getElementById('match-result-badge').classList.add('hidden');
+          document.getElementById('killfeed').innerHTML = '';
+          document.getElementById('low-hp-warning').classList.add('hidden');
+          clearAllMatchEntities();
+          droneSystem.resetAll();
+          selectFoMap(selectedMode);
+          if(isFoRescueMode())syncFoRescueMarkers();
+          initBots();
+        }
+        matchState.started = true;
+        refreshFoModeUi();
+        document.getElementById('fo-mode-picker').style.display='none';
+        foFactionPickerVisible(false);
+        if (isNewMatch) {
+          player.nextClassId = null;
+          player.classId = foMenuState.selectedClass;
+          respawnPlayer();
+        }
+        document.getElementById('menu-overlay').classList.add('hidden');
+        if (canvas.requestPointerLock) {
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
+      });
+

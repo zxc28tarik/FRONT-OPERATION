@@ -1,0 +1,132 @@
+      canvas.addEventListener('click', () => {
+        sound.init();
+        if (gameplayInputAllowed()) {
+          if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+            try { canvas.requestPointerLock(); } catch (e) {}
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const menuHidden = document.getElementById('menu-overlay').classList.contains('hidden');
+        if (matchState.started && !matchState.ended && menuHidden) {
+          if (e.code === 'Space' ||
+              (e.code === 'KeyF' && (isFoBombMode()||isFoRescueMode())) ||
+              (droneSystem.isPlayerControlling() && (e.code === 'ControlLeft' || e.code === 'ControlRight'))) {
+            e.preventDefault();
+          }
+        }
+        const wasKeyDown = !!keys[e.code];
+        keys[e.code] = true;
+
+        // Keep ESC's original drone-recall shortcut; P always pauses.
+        const pauseVisible = !document.getElementById('pause-overlay').classList.contains('hidden');
+        const scoreboardVisible = !document.getElementById('scoreboard-overlay').classList.contains('hidden');
+        if(foMenuState.mapSwitchPending&&(e.code==='Escape'||e.code==='KeyP')){
+          e.preventDefault();if(!e.repeat)cancelPauseMapMenu();keys[e.code]=false;return;
+        }
+        if(foMenuState.mapSwitchPending&&e.code==='KeyB'){keys[e.code]=false;return;}
+        if (e.code === 'Escape' && scoreboardVisible) {
+          e.preventDefault();
+          closeScoreboard();
+          keys[e.code] = false;
+          return;
+        }
+        if (e.code === 'Tab') {
+          e.preventDefault();
+          if (matchState.started && !matchState.ended && menuHidden && !e.repeat) {
+            if (foMenuState.paused) openPauseScoreboard();
+            else {
+              clearGameplayInputs();
+              updateScoreboardUI();
+              document.getElementById('scoreboard-overlay').classList.remove('hidden');
+            }
+          }
+          keys[e.code] = false;
+          return;
+        }
+        if ((e.code === 'Escape' || e.code === 'KeyP') &&
+            matchState.started && !matchState.ended && !e.repeat) {
+          e.preventDefault();
+          if (pauseVisible) resumeFromPause();
+          else if (!menuHidden) resumeFromPause();
+          else if (e.code === 'Escape' && droneSystem.isPlayerControlling()) {
+            foMenuState.suppressUnlockPauseUntil = performance.now() + 450;
+            droneSystem.handlePlayerRecall();
+          } else showPauseMenu();
+          keys[e.code] = false;
+          return;
+        }
+
+        if(scoreboardVisible){keys[e.code]=false;return;}
+        if (e.code === 'KeyB' && matchState.started && !matchState.ended && !e.repeat) {
+          if(foSingleLife()){keys[e.code]=false;return;}
+          if (menuHidden) openClassMenu();
+          else foConfirmClassMenu();
+          keys[e.code] = false;
+          return;
+        }
+
+        const classHotkeys = {
+          Digit1: 'assault', Digit2: 'medic', Digit3: 'engineer',
+          Digit4: 'sniper', Digit5: 'heavy'
+        };
+        if (!menuHidden) {
+          // Keys are class choices when the menu is visible, never weapon slots.
+          const classId = classHotkeys[e.code];
+          if (classId && !e.repeat) {
+            e.preventDefault();
+            selectMenuClass(document.querySelector('.class-card[data-class="' + classId + '"]'));
+          }
+          keys[e.code] = false;
+          return;
+        }
+        if (foMenuState.paused) {
+          keys[e.code] = false;
+          return;
+        }
+
+        if(isFoSpectating()){
+          if(!e.repeat&&e.code==='KeyC'){
+            setFoSpectatorMode(foSpectator.mode==='follow'?'free':'follow');e.preventDefault();
+          }else if(!e.repeat&&(e.code==='ArrowRight'||e.code==='ArrowLeft')){
+            setFoSpectatorMode('follow');selectFoSpectatorTarget(e.code==='ArrowRight'?1:-1);e.preventDefault();
+          }
+          if(e.code==='Space'||e.code.startsWith('Control'))e.preventDefault();
+          return;
+        }
+        if (!player.alive) {
+          const classId = classHotkeys[e.code];
+          if (classId) {
+            selectMenuClass(document.querySelector('.class-card[data-class="' + classId + '"]'));
+            foQueueNextClass(player,foMenuState.selectedClass,CLASSES);
+          }
+          return;
+        }
+
+        if (droneSystem.isPlayerControlling()) {
+          if (e.code === 'KeyF') {
+            droneSystem.handlePlayerSpotKey();
+          } else if (e.code === 'KeyR' || e.code === 'Escape') {
+            droneSystem.handlePlayerRecall();
+          }
+          return;
+        }
+
+        if (e.code === 'Digit1') switchSlot(1);
+        else if (e.code === 'Digit2') switchSlot(2);
+        else if (e.code === 'Digit3') switchSlot(3);
+        else if (e.code === 'Digit4') switchSlot(4);
+        else if (e.code === 'KeyR') startReload();
+        else if (e.code === 'KeyQ' && !e.repeat && !wasKeyDown) triggerCombatRoll(-1);
+        else if (e.code === 'KeyE' && !e.repeat && !wasKeyDown) triggerCombatRoll(1);
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'Tab') closeScoreboard();
+      });
+
+      window.addEventListener('blur',clearGameplayInputs);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameplayInputs();});
+

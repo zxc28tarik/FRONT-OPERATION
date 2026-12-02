@@ -32,7 +32,13 @@
     "src/game/bots/behavior-extensions.js.part",
     "src/game/equipment/update.js.part",
     "src/game/ui/hud.js.part",
+    "src/game/player/pointer-state.mjs",
+    "src/game/player/pointer-state-wiring.js.part",
     "src/game/player/input.js.part",
+    "src/game/player/class-menu.js.part",
+    "src/game/player/keyboard.js.part",
+    "src/game/player/pointer.js.part",
+    "src/game/player/touch.js.part",
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
     "src/game/core/frame-service.mjs",
@@ -64,12 +70,16 @@
     ],
     "src/game/ui/menu-state.mjs": [
       "createMenuState"
+    ],
+    "src/game/player/pointer-state.mjs": [
+      "createPointerDragState"
     ]
   },
   "isolatedModules": [
     "src/game/core/timing.mjs",
     "src/game/core/frame-service.mjs",
     "src/game/core/frame-clock.mjs",
-    "src/game/ui/menu-state.mjs"
+    "src/game/ui/menu-state.mjs",
+    "src/game/player/pointer-state.mjs"
   ]
 }
