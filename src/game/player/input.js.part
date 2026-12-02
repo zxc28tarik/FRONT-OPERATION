@@ -1,17 +1,12 @@
       // =========================================================================
       // 17. INPUT HANDLERS (MOUSE, KEYBOARD & MOBILE TOUCH)
       // =========================================================================
-      let selectedMenuClass = 'assault';
       // V29: local single-player simulation pause; rendering continues at idle.
-      let gamePaused = false;
-      let scoreboardReturnToPause = false;
-      let mapSwitchPending = false;
-      let suppressUnlockPauseUntil = 0;
       function foGameplayInputAllowed(state,paused,menuHidden,scoreHidden){
        return state.started&&!state.ended&&!paused&&menuHidden&&scoreHidden;
       }
       function gameplayInputAllowed(){
-        return foGameplayInputAllowed(matchState,gamePaused,
+        return foGameplayInputAllowed(matchState,foMenuState.paused,
           document.getElementById('menu-overlay').classList.contains('hidden'),
           document.getElementById('scoreboard-overlay').classList.contains('hidden'));
       }
@@ -35,11 +30,11 @@
       function showPauseMenu() {
         if (!matchState.started || matchState.ended) return;
         if (!document.getElementById('menu-overlay').classList.contains('hidden')) return;
-        gamePaused = true;
+        foMenuState.paused = true;
         resetPausedInputs();
         updatePauseSummary();
         document.getElementById('scoreboard-overlay').classList.add('hidden');
-        scoreboardReturnToPause = false;
+        foMenuState.scoreboardReturnToPause = false;
         document.getElementById('pause-overlay').classList.remove('hidden');
         if (document.pointerLockElement === canvas) document.exitPointerLock();
       }
@@ -47,8 +42,8 @@
         document.getElementById('pause-overlay').classList.add('hidden');
         document.getElementById('scoreboard-overlay').classList.add('hidden');
         document.getElementById('menu-overlay').classList.add('hidden');
-        scoreboardReturnToPause = false;
-        gamePaused = false;
+        foMenuState.scoreboardReturnToPause = false;
+        foMenuState.paused = false;
         resetPausedInputs();
         if (matchState.started && !matchState.ended && canvas.requestPointerLock) {
           try { canvas.requestPointerLock(); } catch (err) {}
@@ -56,9 +51,9 @@
       }
       // V87: select a map while paused; no world or score changes before confirmation.
       function openPauseMapMenu(){
-        if(!gamePaused||!matchState.started||matchState.ended)return;
-        mapSwitchPending=true;
-        scoreboardReturnToPause=false;
+        if(!foMenuState.paused||!matchState.started||matchState.ended)return;
+        foMenuState.mapSwitchPending=true;
+        foMenuState.scoreboardReturnToPause=false;
         resetPausedInputs();
         document.getElementById('pause-overlay').classList.add('hidden');
         document.getElementById('scoreboard-overlay').classList.add('hidden');
@@ -78,8 +73,8 @@
         foModeSelect.focus();
       }
       function cancelPauseMapMenu(){
-        if(!mapSwitchPending)return;
-        mapSwitchPending=false;
+        if(!foMenuState.mapSwitchPending)return;
+        foMenuState.mapSwitchPending=false;
         foModeSelect.value=matchState.mode;
         refreshMapMenuCaption();
         document.getElementById('fo-mode-picker').style.display='none';
@@ -90,9 +85,9 @@
         showPauseMenu();
       }
       function openClassMenu() {
-        if (mapSwitchPending || !matchState.started || matchState.ended || foSingleLife()) return;
-        gamePaused = true;
-        scoreboardReturnToPause = false;
+        if (foMenuState.mapSwitchPending || !matchState.started || matchState.ended || foSingleLife()) return;
+        foMenuState.paused = true;
+        foMenuState.scoreboardReturnToPause = false;
         resetPausedInputs();
         // The original drone-to-infantry handoff is retained for class switching.
         droneSystem.onOperatorInterrupted('player');
@@ -114,25 +109,25 @@
         return state.started&&!state.ended&&state.mode==='deathmatch'&&!mapPending&&paused&&!menuHidden;
       }
       function foConfirmClassMenu(){
-        if(!foClassConfirmAllowed(matchState,mapSwitchPending,gamePaused,document.getElementById('menu-overlay').classList.contains('hidden')))return false;
-        if(!foQueueNextClass(player,selectedMenuClass,CLASSES))return false;
+        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,document.getElementById('menu-overlay').classList.contains('hidden')))return false;
+        if(!foQueueNextClass(player,foMenuState.selectedClass,CLASSES))return false;
         resumeFromPause();
         return true;
       }
       function openPauseScoreboard() {
-        if (!gamePaused) return;
+        if (!foMenuState.paused) return;
         updateScoreboardUI();
-        scoreboardReturnToPause = true;
+        foMenuState.scoreboardReturnToPause = true;
         document.getElementById('pause-overlay').classList.add('hidden');
         document.getElementById('scoreboard-overlay').classList.remove('hidden');
       }
       function closeScoreboard() {
         document.getElementById('scoreboard-overlay').classList.add('hidden');
-        if (scoreboardReturnToPause && gamePaused && matchState.started && !matchState.ended) {
+        if (foMenuState.scoreboardReturnToPause && foMenuState.paused && matchState.started && !matchState.ended) {
           updatePauseSummary();
           document.getElementById('pause-overlay').classList.remove('hidden');
         }
-        scoreboardReturnToPause = false;
+        foMenuState.scoreboardReturnToPause = false;
       }
       document.getElementById('btn-pause-resume').addEventListener('click', resumeFromPause);
       document.getElementById('btn-pause-class').addEventListener('click', openClassMenu);
@@ -186,17 +181,17 @@
         return [a!==b&&weapons[a]&&weapons[b]?'ANA SİLAH TAKIMA ÖZEL':'',special!==alt?'ÖZEL EKİPMAN FARKLI':''].filter(Boolean).join(' · ');
       }
       function updateClassMenuPreview() {
-        const description = CLASS_MENU_DESCRIPTIONS[selectedMenuClass];
+        const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];
         const previewTeam=document.querySelector('input[name="fo-faction"]:checked')?.value||player.team;
-        const slotsByTeam=foFactionSlots(previewTeam,selectedMenuClass);
+        const slotsByTeam=foFactionSlots(previewTeam,foMenuState.selectedClass);
         if (!description || !slotsByTeam) return;
         document.getElementById('selected-class-title').textContent = description[0];
         const mode=document.getElementById('fo-game-mode').value;
-        const newMatch=!matchState.started||matchState.ended||mapSwitchPending;
+        const newMatch=!matchState.started||matchState.ended||foMenuState.mapSwitchPending;
         const activeMode=newMatch?mode:matchState.mode;
-        document.getElementById('selected-class-description').textContent=foClassModeText(selectedMenuClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(selectedMenuClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
+        document.getElementById('selected-class-description').textContent=foClassModeText(foMenuState.selectedClass,activeMode)+(newMatch?' · BAŞLANGIÇTA '+foPreviewRoleCount(foMenuState.selectedClass,CLASS_ORDER,5)+' '+description[0].toLocaleUpperCase('tr-TR'):'');
         const slots = document.getElementById('selected-class-loadout');
-        const factionNote=foFactionLoadoutNote(selectedMenuClass,previewTeam,foFactionSlots,WEAPONS);
+        const factionNote=foFactionLoadoutNote(foMenuState.selectedClass,previewTeam,foFactionSlots,WEAPONS);
         slots.title=factionNote;
         foG320Write(document.getElementById('fo-class-faction-note'),'textContent',factionNote);
         slots.replaceChildren();
@@ -221,7 +216,7 @@
           other.setAttribute('aria-selected', active ? 'true' : 'false');
           other.tabIndex = active ? 0 : -1;
         });
-        selectedMenuClass = card.dataset.class;
+        foMenuState.selectedClass = card.dataset.class;
         document.getElementById('class-detail').setAttribute('aria-labelledby', card.id);
         updateClassMenuPreview();
       }
@@ -265,24 +260,24 @@
       foModeSelect.addEventListener('change',refreshMapMenuCaption);
       refreshMapMenuCaption();
       document.getElementById('btn-deploy').addEventListener('click', (e) => {
-        if(!mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
           resumeFromPause();return;
         }
-        if(!mapSwitchPending&&matchState.started&&!matchState.ended){
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended){
           foConfirmClassMenu();return;
         }
         if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
           e.currentTarget.blur();
         }
         sound.init();
-        gamePaused = false;
-        scoreboardReturnToPause = false;
+        foMenuState.paused = false;
+        foMenuState.scoreboardReturnToPause = false;
         document.getElementById('pause-overlay').classList.add('hidden');
         document.getElementById('scoreboard-overlay').classList.add('hidden');
         document.getElementById('menu-subtitle').classList.add('hidden');
         const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
-        const isNewMatch = mapSwitchPending || matchState.ended || !matchState.started;
-        mapSwitchPending=false;
+        const isNewMatch = foMenuState.mapSwitchPending || matchState.ended || !matchState.started;
+        foMenuState.mapSwitchPending=false;
         document.getElementById('btn-map-cancel').classList.add('hidden');
         if (isNewMatch) {
           const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
@@ -316,7 +311,7 @@
         foFactionPickerVisible(false);
         if (isNewMatch) {
           player.nextClassId = null;
-          player.classId = selectedMenuClass;
+          player.classId = foMenuState.selectedClass;
           respawnPlayer();
         }
         document.getElementById('menu-overlay').classList.add('hidden');
@@ -349,10 +344,10 @@
         // Keep ESC's original drone-recall shortcut; P always pauses.
         const pauseVisible = !document.getElementById('pause-overlay').classList.contains('hidden');
         const scoreboardVisible = !document.getElementById('scoreboard-overlay').classList.contains('hidden');
-        if(mapSwitchPending&&(e.code==='Escape'||e.code==='KeyP')){
+        if(foMenuState.mapSwitchPending&&(e.code==='Escape'||e.code==='KeyP')){
           e.preventDefault();if(!e.repeat)cancelPauseMapMenu();keys[e.code]=false;return;
         }
-        if(mapSwitchPending&&e.code==='KeyB'){keys[e.code]=false;return;}
+        if(foMenuState.mapSwitchPending&&e.code==='KeyB'){keys[e.code]=false;return;}
         if (e.code === 'Escape' && scoreboardVisible) {
           e.preventDefault();
           closeScoreboard();
@@ -362,7 +357,7 @@
         if (e.code === 'Tab') {
           e.preventDefault();
           if (matchState.started && !matchState.ended && menuHidden && !e.repeat) {
-            if (gamePaused) openPauseScoreboard();
+            if (foMenuState.paused) openPauseScoreboard();
             else {
               clearGameplayInputs();
               updateScoreboardUI();
@@ -378,7 +373,7 @@
           if (pauseVisible) resumeFromPause();
           else if (!menuHidden) resumeFromPause();
           else if (e.code === 'Escape' && droneSystem.isPlayerControlling()) {
-            suppressUnlockPauseUntil = performance.now() + 450;
+            foMenuState.suppressUnlockPauseUntil = performance.now() + 450;
             droneSystem.handlePlayerRecall();
           } else showPauseMenu();
           keys[e.code] = false;
@@ -408,7 +403,7 @@
           keys[e.code] = false;
           return;
         }
-        if (gamePaused) {
+        if (foMenuState.paused) {
           keys[e.code] = false;
           return;
         }
@@ -426,7 +421,7 @@
           const classId = classHotkeys[e.code];
           if (classId) {
             selectMenuClass(document.querySelector('.class-card[data-class="' + classId + '"]'));
-            foQueueNextClass(player,selectedMenuClass,CLASSES);
+            foQueueNextClass(player,foMenuState.selectedClass,CLASSES);
           }
           return;
         }
@@ -464,11 +459,11 @@
           isDraggingLook = false;
           // Browser ESC may release Pointer Lock without sending a usable keydown.
           // A true unlock pauses infantry; avoid interrupting a drone recall.
-          if (matchState.started && !matchState.ended && !gamePaused &&
+          if (matchState.started && !matchState.ended && !foMenuState.paused &&
               document.getElementById('menu-overlay').classList.contains('hidden') &&
               document.getElementById('scoreboard-overlay').classList.contains('hidden') &&
               !droneSystem.isPlayerControlling() &&
-              performance.now() > suppressUnlockPauseUntil) {
+              performance.now() > foMenuState.suppressUnlockPauseUntil) {
             showPauseMenu();
           }
         }
@@ -533,7 +528,7 @@
       window.addEventListener('mousemove', (e) => {
         if(!gameplayInputAllowed())return;
         if(isFoSpectating()){
-          if(gamePaused||foSpectator.mode!=='free')return;
+          if(foMenuState.paused||foSpectator.mode!=='free')return;
           let dx=0,dy=0;
           if(document.pointerLockElement===canvas){dx=e.movementX||0;dy=e.movementY||0;}
           else if(isDraggingLook){dx=e.clientX-prevDragX;dy=e.clientY-prevDragY;prevDragX=e.clientX;prevDragY=e.clientY;}

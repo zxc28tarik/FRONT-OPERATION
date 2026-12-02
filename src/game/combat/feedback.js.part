@@ -106,8 +106,8 @@
       function endMatch(winnerTeam) {
         if(foExperienceQaEnabled&&!matchState.ended)foExperienceEndedAt=performance.now();
         matchState.ended = true;
-        gamePaused = false;
-        scoreboardReturnToPause = false;
+        foMenuState.paused = false;
+        foMenuState.scoreboardReturnToPause = false;
         document.getElementById('pause-overlay').classList.add('hidden');
         document.getElementById('scoreboard-overlay').classList.add('hidden');
         droneSystem.onOperatorInterrupted('player');

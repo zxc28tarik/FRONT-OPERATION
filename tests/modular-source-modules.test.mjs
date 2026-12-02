@@ -9,6 +9,7 @@ import * as config from '../src/game/config/definitions.mjs';
 import * as timing from '../src/game/core/timing.mjs';
 import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
 import { createFrameClock } from '../src/game/core/frame-clock.mjs';
+import { createMenuState } from '../src/game/ui/menu-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -164,4 +165,26 @@ test('Frame clock wiring owns state and exposes only explicit operations',()=>{
   const outside=html.replace(block,'');
   assert(!/\b(?:lastFrameTime|foTimeDebt|foClockVisibilityChanged|hudSyncTimer)\b/.test(outside));
   for(const call of ['foFrameClock.resetTiming();','foFrameClock.resetTimestamp();','foFrameClock.clearDebt();','foFrameClock.advanceHud(dt);','foFrameClock.consumeHudSync()','foFrameClock.markVisibilityChanged()'])assert(outside.includes(call),call);
+});
+
+test('Menu state instances isolate pause, class selection and pending transitions',()=>{
+  for(const factory of [createMenuState,legacy('src/game/ui/menu-state.mjs').createMenuState]){
+    const first=factory(),second=factory();
+    const keys=['selectedClass','paused','scoreboardReturnToPause','mapSwitchPending','suppressUnlockPauseUntil'];
+    const defaults=['assault',false,false,false,0],next=['medic',true,true,true,450];
+    assert(Object.isFrozen(first));
+    assert.deepEqual(Object.keys(first).sort(),[...keys].sort());
+    for(let i=0;i<keys.length;i++){assert.equal(first[keys[i]],defaults[i]);first[keys[i]]=next[i];}
+    for(let i=0;i<keys.length;i++){assert.equal(first[keys[i]],next[i]);assert.equal(second[keys[i]],defaults[i]);first[keys[i]]=defaults[i];}
+    for(let i=0;i<keys.length;i++)assert.equal(first[keys[i]],defaults[i]);
+  }
+});
+test('Menu state has a single runtime owner and explicit access from each consumer',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const block=readPart(root,m,'src/game/ui/menu-state.mjs').toString('utf8');
+  assert(html.includes(block));
+  const outside=html.replace(block,'').replace(/\bfoMenuState\.(?:selectedClass|paused|scoreboardReturnToPause|mapSwitchPending|suppressUnlockPauseUntil)\b/g,'');
+  assert(!/\b(?:selectedMenuClass|gamePaused|scoreboardReturnToPause|mapSwitchPending|suppressUnlockPauseUntil)\b/.test(outside));
+  for(const p of ['src/game/bots/coordination.js.part','src/game/combat/feedback.js.part','src/game/player/input.js.part','src/game/core/loop-render.js.part'])
+    assert(readPart(root,m,p).toString('utf8').includes('foMenuState.'),p);
 });

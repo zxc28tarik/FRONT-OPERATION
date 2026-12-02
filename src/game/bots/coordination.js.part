@@ -413,12 +413,12 @@
           if (!matchState.started) throw Error('Start a match before AI stress');
           const step = 0.05;
           const ticks = Math.max(0, Math.min(12000, Math.floor(seconds / step)));
-          const wasPaused = gamePaused;
+          const wasPaused = foMenuState.paused;
           const oldGunshot = sound.playGunshot;
           const oldExplosion = sound.playExplosion;
           const oldStep = sound.playStep;
           let scoreRestarts = 0;
-          gamePaused = true;
+          foMenuState.paused = true;
           // Synthetic-time shots do not need thousands of simultaneous
           // WebAudio voices. The V39 noise emitters remain fully active.
           sound.playGunshot = () => {};
@@ -440,7 +440,7 @@
             sound.playGunshot = oldGunshot;
             sound.playExplosion = oldExplosion;
             sound.playStep = oldStep;
-            gamePaused = wasPaused;
+            foMenuState.paused = wasPaused;
           }
           return {
             simulatedSec: Math.round(ticks * step * 100) / 100,

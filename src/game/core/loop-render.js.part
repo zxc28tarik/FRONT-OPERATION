@@ -91,12 +91,12 @@
       function animate(now) {
         requestAnimationFrame(animate);
         const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{
-          hidden:document.hidden,started:matchState.started,ended:matchState.ended,paused:gamePaused
+          hidden:document.hidden,started:matchState.started,ended:matchState.ended,paused:foMenuState.paused
         });
         if(!active||!player.alive)clearV271PlayerFlash();
         if(active){
           recordBotFrameTiming(rawDt);
-          for(let sub=0;sub<budget.count&&!matchState.ended&&!gamePaused;sub++){
+          for(let sub=0;sub<budget.count&&!matchState.ended&&!foMenuState.paused;sub++){
             const dt=budget.dt,clockDt=dt;
             const sampleBefore=foExperienceSample?{alive:player.alive,drone:droneSystem.isPlayerControlling(),hp:player.hp,kills:player.kills,deaths:player.deaths}:null;
             if(player.alive)updateV273PlayerFlash(dt);
@@ -119,7 +119,7 @@
             }
             foFrameClock.advanceHud(dt);
           }
-          if(matchState.ended||gamePaused)foFrameClock.clearDebt();
+          if(matchState.ended||foMenuState.paused)foFrameClock.clearDebt();
           const displayedTime=matchState.mode==='bomb'&&foBomb.phase==='planted'?foBomb.seconds:matchState.timeRemaining;
           const mins=Math.floor(displayedTime/60),secs=Math.floor(displayedTime%60);
           document.getElementById('match-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -136,9 +136,9 @@
         // V287: isolate presentation transforms from simulation and all aim queries.
         try{
           // FO_V339_BEGIN pre-render
-          if(!active||matchState.ended||gamePaused||!player.alive)clearV271PlayerFlash();
+          if(!active||matchState.ended||foMenuState.paused||!player.alive)clearV271PlayerFlash();
           // FO_V339_END pre-render
-          if(matchState.started&&!matchState.ended&&!gamePaused&&!droneSystem.isPlayerControlling())
+          if(matchState.started&&!matchState.ended&&!foMenuState.paused&&!droneSystem.isPlayerControlling())
             beginV287RenderPose(vmRefs,player,renderDt,!!v271PlayerFlash?.visible);
           else if(vmRefs.v287Pose)vmRefs.v287Pose.sprint=0;
           if(matchState.started)beginFoC295Render(bots,camera);
@@ -146,7 +146,7 @@
           if(matchState.started)foF316BeginEquipmentRender(player,vmRefs,activeMedkits,droneSystem);
       // FO_F316_END render
           // FO_V343_BEGIN blast-render
-          if(!document.hidden)foV343RenderBlasts(gamePaused?0:renderDt);
+          if(!document.hidden)foV343RenderBlasts(foMenuState.paused?0:renderDt);
           // FO_V343_END blast-render
           renderer.render(scene, camera);
         // FO_V339_BEGIN render-ack

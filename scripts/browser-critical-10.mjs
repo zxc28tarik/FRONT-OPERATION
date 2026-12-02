@@ -11,9 +11,9 @@ assert(source.includes(anchor));
 const hook=`
       // Only the test server injects this fixture; production source is untouched.
       window.__foCriticalQA={
-        freeze(){gamePaused=true;canvas.requestPointerLock=()=>{};clearGameplayInputs();},
+        freeze(){foMenuState.paused=true;canvas.requestPointerLock=()=>{};clearGameplayInputs();},
         sample(){
-          gamePaused=true;
+          foMenuState.paused=true;
           const mode=matchState.mode,roster=bots.length,colliderCount=mapColliders.length;
           const v=(x,y,z)=>new THREE.Vector3(x,y,z);
           const wall={minX:0,maxX:.08,minY:0,maxY:5,minZ:-10,maxZ:10};
@@ -57,7 +57,7 @@ const hook=`
             budget:foFrameBudget(.2,0),before,cycles,released,expected,sharedDisposed,cacheDisposed,cacheSize:cacheSeen.size,calls:counts.calls,triangles:counts.triangles};
         },
         inputs(){
-          gamePaused=false;clearGameplayInputs();
+          foMenuState.paused=false;clearGameplayInputs();
           const score=document.getElementById('scoreboard-overlay');
           const weapon=getCurrentWeapon(),ammo=()=>player.ammoState[weapon.id].mag;
           const initial=ammo();score.classList.remove('hidden');
@@ -76,8 +76,8 @@ const hook=`
           const fresh=player.fireCooldown===0&&player.knifeSwingTimer===0&&player.slideKick===0&&player.grounded&&player.kills===kills&&player.deaths===deaths;
           const mobile=document.getElementById('btn-touch-class');mobile.click();
           const menu=document.getElementById('menu-overlay');
-          const classGate=foSingleLife()?menu.classList.contains('hidden')&&!gamePaused:!menu.classList.contains('hidden')&&gamePaused;
-          menu.classList.add('hidden');gamePaused=true;clearGameplayInputs();
+          const classGate=foSingleLife()?menu.classList.contains('hidden')&&!foMenuState.paused:!menu.classList.contains('hidden')&&foMenuState.paused;
+          menu.classList.add('hidden');foMenuState.paused=true;clearGameplayInputs();
           return {noFire,started,cancelled,lookStarted,lookCancelled,fresh,classGate};
         }
       };
