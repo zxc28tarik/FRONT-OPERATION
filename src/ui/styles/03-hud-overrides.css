@@ -1,0 +1,40 @@
+    #hud .fo-top-shortcuts { display: none !important; }
+    #hud #slot-bar > div { opacity: .83; }
+    #hud #slot-bar > div.border-amber-400\/80 { opacity: 1; border-color: #b7a988 !important; }
+    #hud .fo-scoreboard { border-color: rgba(151,166,175,.17); }
+    /* REDESIGN05: existing HUD, mode-specific information weight. */
+    #hud .fo-scoreboard[data-objective="1"] #fo-bomb-status {
+      font-size: 12px; font-weight: 700; line-height: 1.25;
+      max-width: 210px; overflow-wrap: anywhere;
+    }
+    #hud .fo-scoreboard[data-objective="1"] #match-timer { font-size: 21px; font-weight: 800; }
+    #hud .fo-scoreboard[data-objective="1"] #score-blue,
+    #hud .fo-scoreboard[data-objective="1"] #score-red { font-size: 13px; font-weight: 600; color: #aebbc5; }
+    #hud .fo-scoreboard[data-objective="1"] #fo-score-rule { color: #aebbc5; font-weight: 600; }
+    #hud .fo-radar-legend { display:flex; justify-content:center; gap:6px; font-size:9px; line-height:1.2; white-space:nowrap; margin-top:3px; }
+    #hud .fo-radar-legend span:first-child { color:#7dd3fc; }
+    #hud .fo-radar-legend span:last-child { color:#fda4af; }
+    #hud #slot-box-4[data-empty="1"] #slot-sub-4 { visibility:hidden; }
+    #hud #slot-box-4[data-empty="1"] #slot-name-4 { color:var(--fo-muted); font-weight:500; }
+    #menu-overlay .fo-slot-list [data-empty="1"] { color:var(--fo-muted); opacity:.6; }
+    @media(max-width:520px){
+      #hud .fo-scoreboard[data-objective="1"] #fo-bomb-status { font-size:10px; max-width:112px; }
+      #hud .fo-scoreboard[data-objective="1"] #match-timer { font-size:18px; }
+      #hud .fo-scoreboard[data-objective="1"] #score-blue,
+      #hud .fo-scoreboard[data-objective="1"] #score-red { font-size:12px; }
+      #hud .fo-radar-legend { font-size:8px; gap:3px; }
+    }
+    /* Secondary HUD labels recede; primary combat readouts remain visible. */
+    #hud #radar-canvas + div { display: none; }
+    #hud #zone-indicator { margin-top: 5px; font-weight: 600; letter-spacing: .01em; }
+    #hud .fo-inventory > div:not(:last-child) > div:first-child span:last-child { display: none; }
+    #hud .fo-inventory > div:not(:last-child) > div:first-child { margin-bottom: 2px; }
+    #hud #killfeed .hud-glass { background: rgba(21,29,36,.78); box-shadow: none; }
+    #drone-hud .drone-corner { display: none; }
+    #drone-controls-hint {
+      font-size: 10px; line-height: 1.5; letter-spacing: 0;
+      background: rgba(20,28,35,.86); border-color: rgba(151,173,181,.22);
+    }
+    /* Red remains reserved for actual danger, rather than permanent neon UI. */
+    #hp-bar.from-rose-600 { background: #b86e72 !important; }
+
