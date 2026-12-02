@@ -454,3 +454,7 @@ A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, ç
 
 ### MOD03B — İlk runtime izolasyonu (2 Aralık 2026)
 - MOD03A genel CI ve AST PASS (46837797262, 46837797428). Config ve timing closure izolasyonu, manifest v3, açık export bağları, bağımsız runtime parity testleri eklendi. HTML yalnız wrapper ekleriyle değişti; CI ve gerçek WebGL kabulü açık. [Rapor](MOD03B_RUNTIME_TR.md).
+
+
+### MOD03B-R1 — Geriye uyumluluk düzeltmesi
+Önceki MOD03B genel CI FAIL (46838131675), V73 tarihsel HTML kaynak çıkarma sınırı config closure sonunu da içerdiğinden SyntaxError. Test silinmedi, eşikleri ve test gövdesi değiştirilmedi. Config native ESM kaynak API olarak korunur, HTML çıktısında önceki düz kapsamına döndürülür; timing closure korunur. Yeni uyumluluk testi eklendi. CI tekrar kabulü açık. MOD03C servis enjeksiyonu bu kapı geçilmeden başlamaz.

@@ -53,3 +53,12 @@ test('Runtime closure creates independent instances without exposing browser glo
     assert.deepEqual(json(t.foFrameBudget(x,.01)),json(timing.foFrameBudget(x,.01)));
   }
 });
+
+test('Historical HTML extraction boundaries remain compatible',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const configBody=readPart(root,m,cp).toString('utf8');
+  assert(!m.isolatedModules.includes(cp),'Config must remain in legacy scope until historical extractors are migrated');
+  assert(html.includes(configBody));
+  assert(!configBody.includes('FO_MODULE_SCOPE_BEGIN'));
+  assert(m.isolatedModules.includes(tp),'Timing remains runtime-isolated');
+});

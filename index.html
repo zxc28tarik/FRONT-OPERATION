@@ -1095,8 +1095,6 @@
       const foBootReason=foBootFailureReason(typeof THREE!=='undefined',!!window.foBootStyleFailed);
       if(foBootReason){foShowBootFailure(foBootReason);return;}
 
-      // FO_MODULE_SCOPE_BEGIN
-      const { DRONE_CONFIG, WEAPONS, FO_FACTION_WEAPON_LIST, FO_FACTION_WEAPON_BASE, FO_MILIS_LOADOUTS, foFactionSlots, foFactionWeapon, CLASSES } = (() => {
       // =========================================================================
       // 1. WEAPON & CLASS DEFINITIONS (EXACT REFERENCE STATS + DRONE OPERATOR V25)
       // =========================================================================
@@ -1628,9 +1626,6 @@
         }
       };
 
-      return { DRONE_CONFIG, WEAPONS, FO_FACTION_WEAPON_LIST, FO_FACTION_WEAPON_BASE, FO_MILIS_LOADOUTS, foFactionSlots, foFactionWeapon, CLASSES };
-      })();
-      // FO_MODULE_SCOPE_END
       // =========================================================================
       // 2. PROCEDURAL WEB AUDIO SOUND ENGINE 3.0 (2C + DRONE TELEMETRY AUDIO)
       // =========================================================================

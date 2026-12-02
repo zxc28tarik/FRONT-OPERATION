@@ -5,3 +5,5 @@
 MOD03A: kayıtlı .mjs dosyaları native bağımsız modüllerdir. Export footer sözleşmesini koru. Genel ESM import dönüşümü yoktur. `node --test tests/modular-source-modules.test.mjs` çalıştır.
 
 MOD03B: manifest v3 isolatedModules kayıtları açık export sınırı olan closure üretir. Linker tarafından eklenen scope dışında elle HTML düzenleme yok; kaynak nesne kimliğini/başlatma sırasını ve test sözleşmelerini koru.
+
+MOD03B-R1: config native ESM kaynak modülüdür; tarihsel HTML çıkarıcıları nedeniyle runtime closure devre dışıdır. Timing closure aktiftir. Genel CI kabulü olmadan yeni servis ayrıştırma yok.

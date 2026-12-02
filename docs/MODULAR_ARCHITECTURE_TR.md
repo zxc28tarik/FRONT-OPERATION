@@ -44,3 +44,7 @@ MOD03A: [Bağımsız kaynak modülleri](MOD03A_MODULES_TR.md). Manifest v2 kayı
 
 
 MOD03B: [Çalışma zamanı izolasyonu](MOD03B_RUNTIME_TR.md). Manifest v3 kayıtlı iki modülü closure ile izole eder; üretilen HTML kaynakla eşleşmelidir ancak MOD01 blob'u artık tarihsel referanstır.
+
+
+### MOD03B-R1 — Geriye uyumluluk düzeltmesi
+Önceki MOD03B genel CI FAIL (46838131675), V73 tarihsel HTML kaynak çıkarma sınırı config closure sonunu da içerdiğinden SyntaxError. Test silinmedi, eşikleri ve test gövdesi değiştirilmedi. Config native ESM kaynak API olarak korunur, HTML çıktısında önceki düz kapsamına döndürülür; timing closure korunur. Yeni uyumluluk testi eklendi. CI tekrar kabulü açık. MOD03C servis enjeksiyonu bu kapı geçilmeden başlamaz.
