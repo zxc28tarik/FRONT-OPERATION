@@ -12,6 +12,11 @@
           foPauseView.hidden('menu-overlay'),
           foPauseView.hidden('scoreboard-overlay'));
       }
+      function requestCanvasPointerLock(){
+        if(canvas.requestPointerLock){
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
+      }
       function clearGameplayInputs(){
         foKeyboardState.clear();
         foInputButtons.clear();foPointerDrag.active=false;
@@ -42,9 +47,7 @@
         foMenuState.scoreboardReturnToPause = false;
         foMenuState.paused = false;
         resetPausedInputs();
-        if (matchState.started && !matchState.ended && canvas.requestPointerLock) {
-          try { canvas.requestPointerLock(); } catch (err) {}
-        }
+        if (matchState.started && !matchState.ended) requestCanvasPointerLock();
       }
       // V87: select a map while paused; no world or score changes before confirmation.
       function openPauseMapMenu(){

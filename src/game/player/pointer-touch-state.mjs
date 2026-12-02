@@ -14,9 +14,9 @@
           moveTouchId=null;touchMoveVec.x=0;touchMoveVec.y=0;
         }
         function reset(){
-          moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
+          resetMovement();
+          lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
           lastLookTouchX=0;lastLookTouchY=0;touchDroneAlt=0;
-          touchMoveVec.x=0;touchMoveVec.y=0;
         }
         return Object.freeze({
           reset,resetMovement,

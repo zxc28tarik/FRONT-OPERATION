@@ -21671,9 +21671,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           moveTouchId=null;touchMoveVec.x=0;touchMoveVec.y=0;
         }
         function reset(){
-          moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
+          resetMovement();
+          lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
           lastLookTouchX=0;lastLookTouchY=0;touchDroneAlt=0;
-          touchMoveVec.x=0;touchMoveVec.y=0;
         }
         return Object.freeze({
           reset,resetMovement,
@@ -21728,6 +21728,11 @@ return {createExperimentalRig,createAdaptiveRigController};
           foPauseView.hidden('menu-overlay'),
           foPauseView.hidden('scoreboard-overlay'));
       }
+      function requestCanvasPointerLock(){
+        if(canvas.requestPointerLock){
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
+      }
       function clearGameplayInputs(){
         foKeyboardState.clear();
         foInputButtons.clear();foPointerDrag.active=false;
@@ -21758,9 +21763,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         foMenuState.scoreboardReturnToPause = false;
         foMenuState.paused = false;
         resetPausedInputs();
-        if (matchState.started && !matchState.ended && canvas.requestPointerLock) {
-          try { canvas.requestPointerLock(); } catch (err) {}
-        }
+        if (matchState.started && !matchState.ended) requestCanvasPointerLock();
       }
       // V87: select a map while paused; no world or score changes before confirmation.
       function openPauseMapMenu(){
@@ -22046,22 +22049,18 @@ return {createExperimentalRig,createAdaptiveRigController};
           respawnPlayer();
         }
         foPauseView.hide('menu-overlay');
-        if (canvas.requestPointerLock) {
-          try { canvas.requestPointerLock(); } catch (err) {}
-        }
+        requestCanvasPointerLock();
       });
 
       canvas.addEventListener('click', () => {
         sound.init();
         if (gameplayInputAllowed()) {
-          if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-            try { canvas.requestPointerLock(); } catch (e) {}
-          }
+          if (document.pointerLockElement !== canvas) requestCanvasPointerLock();
         }
       });
 
       window.addEventListener('keydown', (e) => {
-        const menuHidden = document.getElementById('menu-overlay').classList.contains('hidden');
+        const menuHidden = foPauseView.hidden('menu-overlay');
         if (matchState.started && !matchState.ended && menuHidden) {
           if (e.code === 'Space' ||
               (e.code === 'KeyF' && (isFoBombMode()||isFoRescueMode())) ||
@@ -22073,8 +22072,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         keys[e.code] = true;
 
         // Keep ESC's original drone-recall shortcut; P always pauses.
-        const pauseVisible = !document.getElementById('pause-overlay').classList.contains('hidden');
-        const scoreboardVisible = !document.getElementById('scoreboard-overlay').classList.contains('hidden');
+        const pauseVisible = !foPauseView.hidden('pause-overlay');
+        const scoreboardVisible = !foPauseView.hidden('scoreboard-overlay');
         if(foMenuState.mapSwitchPending&&(e.code==='Escape'||e.code==='KeyP')){
           e.preventDefault();if(!e.repeat)cancelPauseMapMenu();keys[e.code]=false;return;
         }
@@ -22092,7 +22091,7 @@ return {createExperimentalRig,createAdaptiveRigController};
             else {
               clearGameplayInputs();
               updateScoreboardUI();
-              document.getElementById('scoreboard-overlay').classList.remove('hidden');
+              foPauseView.show('scoreboard-overlay');
             }
           }
           keys[e.code] = false;
@@ -22185,14 +22184,13 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       document.addEventListener('pointerlockchange', () => {
         if (document.pointerLockElement !== canvas) {
-          foInputButtons.left = false;
-          foInputButtons.right = false;
+          foInputButtons.clear();
           foPointerDrag.active = false;
           // Browser ESC may release Pointer Lock without sending a usable keydown.
           // A true unlock pauses infantry; avoid interrupting a drone recall.
           if (matchState.started && !matchState.ended && !foMenuState.paused &&
-              document.getElementById('menu-overlay').classList.contains('hidden') &&
-              document.getElementById('scoreboard-overlay').classList.contains('hidden') &&
+              foPauseView.hidden('menu-overlay') &&
+              foPauseView.hidden('scoreboard-overlay') &&
               !droneSystem.isPlayerControlling() &&
               performance.now() > foMenuState.suppressUnlockPauseUntil) {
             showPauseMenu();
@@ -22319,9 +22317,12 @@ return {createExperimentalRig,createAdaptiveRigController};
        return id!==null&&Array.from(event.changedTouches||[]).some(t=>t.identifier===id);
       }
       function foTouchAltitude(up,down){return (up!==null?1:0)-(down!==null?1:0);}
+      function resetTouchKnob(){
+        touchKnob.style.transform='translate(0px, 0px)';
+      }
       function resetTouchControls(){
         foTouchState.reset();
-        touchKnob.style.transform='translate(0px, 0px)';
+        resetTouchKnob();
       }
 
       touchZone.addEventListener('touchstart', (e) => {
@@ -22358,7 +22359,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === foTouchState.moveTouchId) {
             foTouchState.resetMovement();
-            touchKnob.style.transform = 'translate(0px, 0px)';
+            resetTouchKnob();
           }
         }
       };

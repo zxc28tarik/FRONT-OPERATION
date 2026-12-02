@@ -14,9 +14,12 @@
        return id!==null&&Array.from(event.changedTouches||[]).some(t=>t.identifier===id);
       }
       function foTouchAltitude(up,down){return (up!==null?1:0)-(down!==null?1:0);}
+      function resetTouchKnob(){
+        touchKnob.style.transform='translate(0px, 0px)';
+      }
       function resetTouchControls(){
         foTouchState.reset();
-        touchKnob.style.transform='translate(0px, 0px)';
+        resetTouchKnob();
       }
 
       touchZone.addEventListener('touchstart', (e) => {
@@ -53,7 +56,7 @@
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === foTouchState.moveTouchId) {
             foTouchState.resetMovement();
-            touchKnob.style.transform = 'translate(0px, 0px)';
+            resetTouchKnob();
           }
         }
       };

@@ -59,8 +59,6 @@
           respawnPlayer();
         }
         foPauseView.hide('menu-overlay');
-        if (canvas.requestPointerLock) {
-          try { canvas.requestPointerLock(); } catch (err) {}
-        }
+        requestCanvasPointerLock();
       });
 

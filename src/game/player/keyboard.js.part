@@ -1,14 +1,12 @@
       canvas.addEventListener('click', () => {
         sound.init();
         if (gameplayInputAllowed()) {
-          if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-            try { canvas.requestPointerLock(); } catch (e) {}
-          }
+          if (document.pointerLockElement !== canvas) requestCanvasPointerLock();
         }
       });
 
       window.addEventListener('keydown', (e) => {
-        const menuHidden = document.getElementById('menu-overlay').classList.contains('hidden');
+        const menuHidden = foPauseView.hidden('menu-overlay');
         if (matchState.started && !matchState.ended && menuHidden) {
           if (e.code === 'Space' ||
               (e.code === 'KeyF' && (isFoBombMode()||isFoRescueMode())) ||
@@ -20,8 +18,8 @@
         keys[e.code] = true;
 
         // Keep ESC's original drone-recall shortcut; P always pauses.
-        const pauseVisible = !document.getElementById('pause-overlay').classList.contains('hidden');
-        const scoreboardVisible = !document.getElementById('scoreboard-overlay').classList.contains('hidden');
+        const pauseVisible = !foPauseView.hidden('pause-overlay');
+        const scoreboardVisible = !foPauseView.hidden('scoreboard-overlay');
         if(foMenuState.mapSwitchPending&&(e.code==='Escape'||e.code==='KeyP')){
           e.preventDefault();if(!e.repeat)cancelPauseMapMenu();keys[e.code]=false;return;
         }
@@ -39,7 +37,7 @@
             else {
               clearGameplayInputs();
               updateScoreboardUI();
-              document.getElementById('scoreboard-overlay').classList.remove('hidden');
+              foPauseView.show('scoreboard-overlay');
             }
           }
           keys[e.code] = false;
