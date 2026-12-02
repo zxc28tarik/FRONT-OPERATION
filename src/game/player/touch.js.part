@@ -15,9 +15,8 @@
       }
       function foTouchAltitude(up,down){return (up!==null?1:0)-(down!==null?1:0);}
       function resetTouchControls(){
-        foTouchState.moveTouchId=null;foTouchState.lookTouchId=null;foTouchState.fireTouchId=null;foTouchState.upTouchId=null;foTouchState.downTouchId=null;foTouchState.objectiveTouchId=null;
-        foTouchState.lastLookTouchX=0;foTouchState.lastLookTouchY=0;foTouchState.touchDroneAlt=0;
-        foTouchState.touchMoveVec.x=0;foTouchState.touchMoveVec.y=0;touchKnob.style.transform='translate(0px, 0px)';
+        foTouchState.reset();
+        touchKnob.style.transform='translate(0px, 0px)';
       }
 
       touchZone.addEventListener('touchstart', (e) => {
@@ -53,9 +52,7 @@
       const resetTouchMove = (e) => {
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === foTouchState.moveTouchId) {
-            foTouchState.moveTouchId = null;
-            foTouchState.touchMoveVec.x = 0;
-            foTouchState.touchMoveVec.y = 0;
+            foTouchState.resetMovement();
             touchKnob.style.transform = 'translate(0px, 0px)';
           }
         }

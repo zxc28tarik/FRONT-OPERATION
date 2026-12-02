@@ -231,7 +231,8 @@
       "foRenderBootFailure"
     ],
     "src/game/rendering/viewport.mjs": [
-      "resizeViewport"
+      "resizeViewport",
+      "bindViewportResize"
     ],
     "src/game/ui/pause-view.mjs": [
       "createPauseView"

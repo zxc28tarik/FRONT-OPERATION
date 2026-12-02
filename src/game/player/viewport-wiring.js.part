@@ -1,4 +1,2 @@
-      window.addEventListener('resize', () => {
-        resizeViewport(window,camera,renderer,currentViewmodelMesh,foMilis07ApplyPortraitFit);
-      });
+      bindViewportResize({window,camera,renderer,getCurrentViewmodel:()=>currentViewmodelMesh,applyPortraitFit:foMilis07ApplyPortraitFit});
 

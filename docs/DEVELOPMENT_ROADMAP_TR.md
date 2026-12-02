@@ -528,3 +528,7 @@ Duraklatma ve menü görünürlüğü, DOM üzerinden ortak okuma/yazma arayüz�
 
 ### MOD05D-2–5 — Ortak durum ve sunum ayrıştırması
 MOD05D-2: input-buttons.mjs fare/dokunmatik tarafından paylaşılan iki düğme durumunun tek sahibidir; mevcut okuma/yazma sırası korunarak tüm üretim referansları açık accessor üzerinden geçirilmiştir. MOD05D-3: match-state.mjs mevcut maç durumunu aynı başlangıç alanlarıyla oluşturur. MOD05D-4: player-state.mjs mevcut oyuncu durumunu ve vektörlerini açık THREE bağımlılığı ile oluşturur; dış nesne kimliği ve alan erişimi korunur. MOD05D-5: scoreboard-view.mjs skor tablosu DOM sunumunu mevcut maç/oyuncu/bot referanslarıyla ayrı modüle taşır. Dört modül runtime izoledir. Oyun kuralları ve içerik değerleri değiştirilmedi. Eski keys alias, config runtime izolasyonu ve daha geniş ortak state erişimi açıktır. Yeni test çalıştırılmadı; eski metin tabanlı fixture uyumu dahil çalışma zamanı kabulü doğrulanmamıştır.
+
+
+### MOD05D-6 — Giriş sıfırlama ve platform olay bağlantısı
+Dokunmatik durum reset/resetMovement işlemlerini kendi sahibinde gerçekleştirir; vektör kimliği korunur, DOM knob sıfırlaması tüketicide kalır. Paylaşılan düğme durumu clear işlemini kendi sahibinde gerçekleştirir. Viewport resize listener, geçerli model referansını her olayda getter üzerinden alan açık bağımlılıklı servis API'sine taşındı. Mevcut kayıt sırası ve başlangıç değerleri korunur. Test/CI çalıştırılmadı; tarihsel fixture ve runtime kabulü açık.

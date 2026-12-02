@@ -8,4 +8,10 @@
             currentViewmodelMesh,currentViewmodelMesh.userData.foMilisModelId);
       }
 
-export { resizeViewport };
+      function bindViewportResize({window,camera,renderer,getCurrentViewmodel,applyPortraitFit}){
+        window.addEventListener('resize',()=>{
+          resizeViewport(window,camera,renderer,getCurrentViewmodel(),applyPortraitFit);
+        });
+      }
+
+export { resizeViewport, bindViewportResize };

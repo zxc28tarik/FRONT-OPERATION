@@ -45,3 +45,5 @@ MOD05C: Sınıf menüsü DOM controller, boot-status ve viewport servisleri izol
 MOD05D-1: pause-view.mjs menü/scoreboard/duraklatma görünürlüğünü ve duraklatma özetini açık DOM bağımlılığıyla yönetir; mevcut oyun durumunu kopyalama. boot-status.mjs hata görünümünü de yönetir. Kullanıcının son talimatı gereği bu mimari çalışmasında test/benchmark/CI çalıştırma ve yeni test paketi üretme; kaynak ile dağıtım çıktısını birlikte güncelle, doğrulanmamış kabulü açıkça belirt. Önceki test çalıştırma talimatları bu çalışma için geçersizdir; test altyapısını koru.
 
 MOD05D-2–5: input-buttons.mjs paylaşılan düğme alanlarının tek sahibi; match-state.mjs ve player-state.mjs ilk durum nesnesini oluşturur, çağıranlar mevcut referansları kullanır. scoreboard-view.mjs açık DOM ve durum bağımlılıklarıyla skor sunumunu yönetir. Kopya durum veya yeniden başlatma davranışı ekleme. Test çalıştırma talimatı değişmedi.
+
+MOD05D-6: touch-state reset/resetMovement ve input-buttons clear sahiplik API'lerini kullan; viewport resize olayını bindViewportResize üzerinden bağla. Dinamik model getter'ını koru.

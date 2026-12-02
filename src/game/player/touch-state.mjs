@@ -1,7 +1,16 @@
       function createTouchState(){
         const touchMoveVec={x:0,y:0};
         let touchDroneAlt=0,moveTouchId=null,lookTouchId=null,lastLookTouchX=0,lastLookTouchY=0,fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
+        function resetMovement(){
+          moveTouchId=null;touchMoveVec.x=0;touchMoveVec.y=0;
+        }
+        function reset(){
+          moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
+          lastLookTouchX=0;lastLookTouchY=0;touchDroneAlt=0;
+          touchMoveVec.x=0;touchMoveVec.y=0;
+        }
         return Object.freeze({
+          reset,resetMovement,
           get touchMoveVec(){return touchMoveVec;},
           get touchDroneAlt(){return touchDroneAlt;},set touchDroneAlt(value){touchDroneAlt=value;},
           get moveTouchId(){return moveTouchId;},set moveTouchId(value){moveTouchId=value;},
