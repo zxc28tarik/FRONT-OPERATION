@@ -1,12 +1,11 @@
-# FRONT OPERATION — Kilitli kararlar
+# FRONT OPERATION — Güncel kararlar
 
-- Oyun modern 6v6 CQC FPS olarak korunur. Onay olmadan yeni harita/mod/sınıf eklenmez.
-- **V17 onaylı nişangâh, hip-fire, ADS ve Barrett MRAD dürbünü** değiştirilmez.
-- **1C onaylı duvar ve konteyner** görünümü korunur.
-- **V21 oyuncu/BOT drone** oynanışı kabul edilen başlangıç referansıdır.
-- **V24**: Yaşam başına tek drone, yeniden doğuşta hak yenileme, sağ tıkla anında patlama, vurulunca patlama, W/S ileri-geri, A/D yana, Space/C irtifa, hız 9.5.
-- **İptal edilmiş karar**: W/S ile yükselme/alçalma. Doğrusu Space/C'dir.
-- **V25 bekliyor**: yalnız Q/E ile takla, drone 55 → 110 HP. Kodda uygulanmış kabul edilmeyecek.
-- **Marka adı**: FRONT OPERATION. `index.html` içindeki WAR ROCK adı eski çalışma ismidir; Gemini dışında oyun koduna müdahale ederek değiştirme.
-- Repo Public kalacak; bu karar tek başına açık kaynak lisansı anlamına gelmez.
-- ChatGPT oyun kodunu yazmaz; Gemini yazar. Hatalar KRİTİK / ÖNEMLİ / İSTEĞE BAĞLI kategorilerinde raporlanır.
+- Modern 6v6 CQC FPS, FRONT OPERATION adı ve kullanıcının onayladığı içerik korunur; yeni mekanik, denge veya görsel yeniden tasarımı ayrı kullanıcı kapsamı gerektirir.
+- Önceki onaylı referanslar (V17 nişan, 1C yüzeyler, V21/V24 drone ve V25 karakter) tarihsel geliştirme tabanlarıdır; güncel kodla aynı sürüm oldukları varsayılmaz. Gerçek değer ve davranışın otoritesi mevcut kaynaklardır.
+- BOT-KISS (26 Kasım onayı) ve MG01–MG10 (30 Kasım onayı) yalnız kendi kapsamlarında sürer. Mimari çalışması oyun davranışı değiştirmez.
+- Bu dalın kaynak otoritesi manifesttir; dağıtım HTML'i tek oynanabilir çıktı olarak korunur. Gereksiz paralel kaynak ve yönetim katmanları eklenmez.
+- Kullanıcı 2 Aralık'ta mimari/Codex çalışması için test, derleme, benchmark, simülasyon, CI ve yeni doğrulama raporlarını yasakladı; mevcut altyapı korunur.
+- Güncel kullanıcı talimatı eski talimatlarla çelişirse güncel olan geçerlidir. Mevcut çalışma dalı korunur, onaysız main merge yapılmaz.
+- Repo Public; lisans kararı henüz verilmemiştir.
+
+Geçmiş kararlar: [ilk proje bağlamı ve eski talimatlar](archive/LEGACY_CONTEXT.md), [geliştirme yol haritası](DEVELOPMENT_ROADMAP_TR.md), [mimari geçmişi](MODULAR_ARCHITECTURE_TR.md). Bunlar yalnız ilgili görevde okunur; eski bekleyen iş ifadeleri güncel durum kanıtı değildir.

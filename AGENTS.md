@@ -1,19 +1,11 @@
-# FRONT OPERATION — Zorunlu proje çalışma kuralları
+# FRONT OPERATION — Çalışma kuralları
 
-Proje sahibi 26 Kasım 2026'da açıkça "Botları geliştirmeye izin veriyorum." dedi. **BOT-KISS planı (BOT01–07) kapsamındaki bot geliştirmeleri artık yetkilidir.** Önceki AI kilidi yalnız bu onaylı plan kapsamında kaldırılmıştır; plan dışı denge/AI değişiklikleri izinli değildir.
+- Kullanıcının güncel isteği önceliklidir. İlgili sistemi bul, yalnız gerekli kaynakları ve karar belgelerini oku; her görevde bütün yol haritasını, referans HTML'leri veya geçmiş raporları yükleme.
+- Onaylı oyun içeriğini, görselleri, sesleri, dengeyi ve davranışları koru. BOT-KISS ve MG01–MG10 yalnız kendi onaylı kapsamlarında geçerlidir; mimari çalışması yeni oyun davranışı izni değildir.
+- Kaynak otoritesi `src/manifest.json`; `index.html` dağıtım çıktısıdır. Kaynak değişikliklerinde bağlantı ve çıktı bütünlüğünü koru. Kaynak kuralları: [src/AGENTS.md](src/AGENTS.md).
+- Bu mimari/Codex çalışmasında test, regresyon, benchmark, derleme, simülasyon veya Actions çalıştırma; yeni test raporu üretme, mevcut test altyapısını silme veya gevşetme. Doğrulanmamış sonucu doğrulanmış gösterme.
+- Büyük, bütünlüklü işler uygula; gereksiz dosya, modül, soyutlama ve belge üretme. Yalnız kesin olarak kullanılmayan kodu kaldır. `.` = kaldığın yerden devam.
+- Mevcut çalışma dalını ve kullanıcı değişikliklerini koru; güvenli commit et. Yeni işler güncel main'den başlar. Main'e onaysız merge yok. Onaylı/reddedilen dalların kapanışı kullanıcı ve doğrulama koşullarına bağlıdır; aktif başka işlere dokunma.
+- Sonuçta yalnız tamamlanan büyük işler, riskler ve sıradaki gerekli paket.
 
-- BOT-KISS sırasına uy: az düşün, kararlı ve agresif hareket, harita/sınıf/göreve uygun davranış, gereksiz kararları azalt. V344 sabit referans, aynı koşullu A/B karşılaştırması. Gerçek LOS/dost ateş hattı, fizik, mühimmat, hasar/RPM, 0.34 s orta nişan oturma hızı, zorluk dağılımı ve görev kuralları korunur. Plan dışı değişiklik yapma. Gerileyen aday kabul edilmez.
-- Her görevde [docs/DEVELOPMENT_ROADMAP_TR.md](docs/DEVELOPMENT_ROADMAP_TR.md) dosyasını oku, sıradaki tamamlanmamış aşamadan ilerle, sırayı keyfi değiştirme. Aşamaların durumunu ve test kanıtını belgeleyip kaydet.
-- Onaylı karakter/silah/harita, kontrol, menü ve HUD bileşenlerini koru. KISS menü/HUD; yüksek kaliteli fakat düşük maliyetli görseller. Oyun mekaniği, denge ve AI üzerinde plan dışı değişiklik yok.
-- Kod tamamlandı ile test kabulünü ayır; başarısız testleri saklama veya gevşetme. Gerçek FPS ölçülmeden performans garantisi verme.
-- Son geliştirme tabanından ilerle, ana dala test edilmemiş oyun kodu birleştirme.
-- Yalnız kullanıcının açık yeni talimatı bu kuralları veya yol haritası sırasını değiştirebilir.
-
-- 30 Kasım 2026 kullanıcı talimatı: Milis el/kol ve ekipman görsel bütünlüğü için [MG01–MG10 planı](docs/FO_MILIS_VISUAL_PLAN_TR.md) zorunlu sıradır. Bu görevlerde sıradaki açık aşamayı uygula ve kanıtı kaydet. Oyun mekanikleri ve bot kararları kapsam dışıdır.
-
-
-## MOD01 — Kaynak mimarisi (bu dal)
-- Kaynak otoritesi `src/manifest.json` sırasındaki dosyalardır. `index.html` üretilen dağıtım çıktısıdır; doğrudan düzenleme yapma. Önce `docs/MODULAR_ARCHITECTURE_TR.md` ve ilgili `src/AGENTS.md` dosyasını oku.
-- Değişiklikten sonra `node scripts/build-game.mjs --write`, ardından `node scripts/build-game.mjs --check` ve kapsamla ilgili mevcut regresyonları çalıştır. Başarısız testi gevşetme. Mevcut proje kapsam/izin kuralları geçerlidir.
-
-- 2 Aralık 2026 kullanıcı talimatı (modüler mimari çalışması): Test/benchmark/CI çalıştırma ve yeni test paketi üretme. Kaynak ve dağıtım çıktısını birlikte güncelle; mevcut test altyapısını koru, doğrulanmamış kabulü açıkça bildir. Bu çalışma için yukarıdaki test çalıştırma zorunluluğunun yerine bu talimat geçer.
+Gerektiğinde: [güncel kararlar](docs/DECISIONS.md), [mimari ve geçmişi](docs/MODULAR_ARCHITECTURE_TR.md), [geliştirme geçmişi ve planlar](docs/DEVELOPMENT_ROADMAP_TR.md), [MG planı](docs/FO_MILIS_VISUAL_PLAN_TR.md). GitHub dal politikası: [2 Aralık denetimi (main)](https://github.com/zxc28tarik/FRONT-OPERATION/blob/main/docs/FO_GITHUB_STRUCTURE_AUDIT_2026-12-02_TR.md).

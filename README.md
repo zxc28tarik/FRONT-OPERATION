@@ -1,37 +1,48 @@
 # FRONT OPERATION
 
-Modern askerî temalı, tek HTML tabanlı 6v6 CQC FPS oyun projesi.
+WebGL tabanlı modern 6v6 CQC FPS. Depo herkese açık; henüz bir açık kaynak lisansı ilan edilmedi.
 
-> **Depo Public** — görünürlük kullanıcı kararıdır. Açık kaynak lisansı henüz seçilmedi; kamuya açık olması tek başına yeniden kullanım izni vermez.
+## Yerel geliştirme
 
-## Başlangıç durumu
+Mevcut mimari çalışma dalı: `refactor/fo-modular-architecture`. Üretim sürümü `main` üzerinde ayrı korunur.
 
-- `index.html`: **V24** — kullanıcıdan gelen son tam oyun HTML'inin **bayt düzeyinde değiştirilmemiş** kopyası.
-- Oyunun iç ekranlarında hâlen eski çalışma adı `WAR ROCK: CQC MODERN — MARIEN` görünebilir. Marka ve arayüz yeniden adlandırması henüz yapılmadı.
-- V17 ADS/nişan ve V21 drone temel oynanışı kullanıcı tarafından onaylanan referanslardır.
-- V24 drone: her doğuşta 1 hak, sağ tıkla anında patlama, Space/C irtifa, 9.5 normal hız, vurulunca patlama.
-- **V25 henüz uygulanmadı:** Takla yalnız Q/E; drone canı 55'ten 110'a çıkacak. Görev `prompts/V25_QE_TAKLA_DRONE_110HP.md` dosyasında.
-- Gerçek 6v6 Chromium/WebGL kabul testleri tamamlanmadı; statik/sözdizimi testleri oynanış onayı değildir.
+```sh
+git clone --branch refactor/fo-modular-architecture https://github.com/zxc28tarik/FRONT-OPERATION.git
+cd FRONT-OPERATION
+```
 
-## Çalıştırma
+Oynamak için `index.html` dosyasını WebGL destekli tarayıcıda aç. Pointer lock sorunlarında yerel HTTP sunucu kullanılabilir (ör. `python -m http.server 8000`). Three.js ve Tailwind CDN kaynakları için internet gerekir. Kaynak araçları Node.js 20+ ile çalışacak şekilde yazılmıştır; bunlar için npm bağımlılığı kurulması gerekmez.
 
-`index.html` dosyasını masaüstü WebGL destekli tarayıcıda aç. Oyun Three.js ve Tailwind'i CDN'den yüklediği için internet bağlantısı gerekir. Bazı tarayıcılarda pointer lock için yerel sunucu gerekebilir.
+## Kaynak ve çalışma alanları
 
-## Depo yapısı
+| Alan | Kaynak |
+|---|---|
+| Başlangıç, durum, kare döngüsü | `src/game/core/` |
+| Ayarlar | `src/game/config/` |
+| Ses | `src/game/audio/` |
+| Grafik, modeller, animasyon, dokular | `src/game/rendering/` |
+| Harita / fizik | `src/game/maps/`, `src/game/physics/` |
+| Botlar | `src/game/bots/` |
+| Oyuncu / kontroller | `src/game/player/` |
+| Ekipman / geri bildirim | `src/game/equipment/`, `src/game/combat/` |
+| Arayüz | `src/game/ui/`, `src/ui/`, `src/shell/` |
 
-- `main`: Korunan **V24 ana sürümü**; onaysız oyun değişikliği yapılmaz.
-- `references/`: 1A–4B eski modüllerin korunmuş tam HTML referansları. Ana oyuna otomatik uygulanmaz.
-- `modules/`: İzole 3B/3C yama ve inceleme parçaları; referans amaçlıdır.
-- `docs/`: Kararlar, görev akışı, kalite kontrol ve sürüm planı.
-- `prompts/`: Gemini'ye verilen kesin geliştirme talimatları.
-- `.github/`: PR / hata şablonları ve JS sözdizimi CI kontrolü.
+`src/manifest.json` kaynak sırası ve modül bağlantılarının tek otoritesidir. `index.html` tek dosyalık dağıtım çıktısıdır. `.js.part` ortak kapsam parçası; kayıtlı `.mjs` bağımsız kaynak modülüdür.
 
-## Sorumluluklar
+```sh
+node scripts/locate-source.mjs --list --area player
+node scripts/locate-source.mjs --symbol createFrameClock --area core
+node scripts/locate-source.mjs --deps --area ui
+```
 
-**Gemini oyun kodunu geliştirir. ChatGPT** kaynakları korur, sürümleri denetler, sorunları sınıflandırır ve Gemini promptlarını hazırlar. Yeni oyun kodu ayrı branch + PR ile sunulur, kullanıcı onayı gelmeden `main` ile birleştirilmez.
+Dağıtım aracı: `node scripts/build-game.mjs --write`; karşılaştırma: `--check`. Bunlar normal geliştirmede kullanılabilir, ancak mevcut mimari çalışmasında kullanıcı talimatıyla çalıştırılmıyor.
 
-**Kaynak denetimi:** V24 `index.html` SHA256: `9ac15cc468369a5d1828930986e4ddc0ad98cb7763b62aa07a807431771318a0`.
+## Codex
+
+[AGENTS.md](AGENTS.md) ve [src/AGENTS.md](src/AGENTS.md) güncel çalışma kurallarıdır. Gerektiğinde [kararlar](docs/DECISIONS.md) ve [mimari](docs/MODULAR_ARCHITECTURE_TR.md) üzerinden ayrıntılara ulaş. `docs/`, `references/`, `modules/`, `prompts/` geçmiş kararları ve referansları korur; otomatik olarak okunmaz. `scripts/`, `tests/`, `.github/` mevcut araçlar ve doğrulama altyapısıdır.
+
+Çalışma dalındaki son mimari değişikliklerin çalışma zamanı kabulü tamamlanmış değildir. Main'e otomatik merge yapılmaz.
 
 ## Lisans
 
-Henüz bir lisans ilan edilmedi. Üçüncü taraf CDN ve diğer içeriklerin kullanım koşulları yayın öncesinde ayrıca kontrol edilmelidir.
+Herkese açık görünürlük yeniden kullanım izni değildir. Üçüncü taraf içerik koşulları yayın öncesinde incelenmelidir.

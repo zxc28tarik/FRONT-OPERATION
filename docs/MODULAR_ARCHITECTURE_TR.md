@@ -1,3 +1,13 @@
+# FRONT OPERATION — Kaynak mimarisi
+
+## Güncel kullanım
+
+Manifest v3 kaynak sırasını, native modül export/import sınırlarını ve runtime izolasyonunu tanımlar. Başlangıç noktaları README'deki alan tablosu, kök AGENTS ve src/AGENTS'tir. Aşağıdaki MOD01–MOD05I kayıtları tarihsel ilerleme ve karar kanıtıdır; ilk aşamalardaki bekleyen iş ve test zorunluluğu ifadeleri bugünkü görev talimatı değildir. Güncel kullanıcı isteğine göre bu mimari çalışmasında test/derleme/CI çalıştırılmaz. Mevcut modül sınırları korunur; yalnız somut bakım faydası olan yeni ayrımlar yapılır.
+
+---
+
+## Tarihsel mimari kayıtları
+
 # FRONT OPERATION — MOD01 kaynak ayrıştırması
 
 Durum: MOD01 kaynak kodu ve iki genel CI çalışması PASS (46835669923, 46835651578); gerçek tarayıcı kabulü ayrıca doğrulanmalıdır. Bu aşama çalışma zamanı izolasyonu değil, davranışı değiştirmeden derleme zamanı kaynak ayrıştırmasıdır.
