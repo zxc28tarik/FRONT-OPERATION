@@ -10,3 +10,8 @@ Proje sahibi 26 Kasım 2026'da açıkça "Botları geliştirmeye izin veriyorum.
 - Yalnız kullanıcının açık yeni talimatı bu kuralları veya yol haritası sırasını değiştirebilir.
 
 - 30 Kasım 2026 kullanıcı talimatı: Milis el/kol ve ekipman görsel bütünlüğü için [MG01–MG10 planı](docs/FO_MILIS_VISUAL_PLAN_TR.md) zorunlu sıradır. Bu görevlerde sıradaki açık aşamayı uygula ve kanıtı kaydet. Oyun mekanikleri ve bot kararları kapsam dışıdır.
+
+
+## MOD01 — Kaynak mimarisi (bu dal)
+- Kaynak otoritesi `src/manifest.json` sırasındaki dosyalardır. `index.html` üretilen dağıtım çıktısıdır; doğrudan düzenleme yapma. Önce `docs/MODULAR_ARCHITECTURE_TR.md` ve ilgili `src/AGENTS.md` dosyasını oku.
+- Değişiklikten sonra `node scripts/build-game.mjs --write`, ardından `node scripts/build-game.mjs --check` ve kapsamla ilgili mevcut regresyonları çalıştır. Başarısız testi gevşetme. Mevcut proje kapsam/izin kuralları geçerlidir.

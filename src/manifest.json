@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "output": "index.html",
+  "baseline": {
+    "commit": "e42eef2e8e8746083d622475fe57f76d23a70d93",
+    "blob": "56fc7f4f3d187bfd8d7a29192782e658b0b232b2"
+  },
+  "parts": [
+    "src/shell/head.html.part",
+    "src/ui/styles.css",
+    "src/shell/body.html.part",
+    "src/game/core/bootstrap.js.part",
+    "src/game/config/definitions.js.part",
+    "src/game/audio/engine.js.part",
+    "src/game/rendering/scene.js.part",
+    "src/game/rendering/textures.js.part",
+    "src/game/maps/environment.js.part",
+    "src/game/rendering/viewmodels.js.part",
+    "src/game/rendering/characters.js.part",
+    "src/game/physics/collision.js.part",
+    "src/game/core/state.js.part",
+    "src/game/equipment/drone.js.part",
+    "src/game/bots/navigation.js.part",
+    "src/game/bots/coordination.js.part",
+    "src/game/bots/perception.js.part",
+    "src/game/combat/feedback.js.part",
+    "src/game/rendering/effects.js.part",
+    "src/game/player/update.js.part",
+    "src/game/bots/update.js.part",
+    "src/game/bots/behavior-extensions.js.part",
+    "src/game/equipment/update.js.part",
+    "src/game/ui/hud.js.part",
+    "src/game/player/input.js.part",
+    "src/game/core/loop.js.part",
+    "src/shell/end.html.part"
+  ]
+}

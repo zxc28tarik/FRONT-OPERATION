@@ -1,0 +1,924 @@
+      // =========================================================================
+      // 9. MATCH STATE, PLAYER STATE & LOADOUT MANAGEMENT
+      // =========================================================================
+      const MATCH_TARGET_SCORE = 50;
+      const MATCH_DURATION_SEC = 600;
+
+      const matchState = {
+        started: false,
+        ended: false,
+        mode: 'deathmatch',
+        scoreBlue: 0,
+        scoreRed: 0,
+        timeRemaining: MATCH_DURATION_SEC,
+        killStreak: 0
+      };
+
+
+      // Fictional game objective: one life per match, two capture sites.
+      const FO_BOMB_RULES=Object.freeze({roundSeconds:150,plantSeconds:3,defuseSeconds:4,plantedSeconds:35,radius:3.5});
+      const foBomb={phase:'unplanted',site:null,actor:null,progress:0,seconds:0,reason:''};
+      function isFoBombMode(){return matchState.mode==='bomb';}
+      const foBotPlan={key:'',next:0,orders:new Map(),operators:new Map(),phase:null,focusSite:null,rotation:null};
+      function resetFoBomb(){
+        foBotPlan.key='';foBotPlan.next=0;foBotPlan.orders.clear();foBotPlan.operators.clear();
+        foBotPlan.phase=null;foBotPlan.focusSite=null;foBotPlan.rotation=null;
+        Object.assign(foBomb,{phase:'unplanted',site:null,actor:null,actionSite:null,progress:0,seconds:0,reason:''});
+        for(const site of FO_BOMB_SITES)if(site.beacon)site.beacon.visible=false;
+      }
+      function foBombInside(actor,site){
+        return !!(actor&&actor.alive&&site&&actor.pos&&Math.abs(actor.pos.y)<1.5&&
+          Math.hypot(actor.pos.x-site.x,actor.pos.z-site.z)<=FO_BOMB_RULES.radius);
+      }
+      // Pure objective state transition; no wall clock, RNG or weapon logic.
+      function stepFoBomb(state,dt,remaining,blue,red,eligible,clockDt=dt) {
+        if(state.phase==='ended')return null;
+        const planted=state.phase==='planted';
+        if(planted){
+          state.seconds=Math.max(0,state.seconds-clockDt);
+          if(state.seconds<=0)return {winner:'blue',reason:'Bomba patladı'};
+          if(red===0)return {winner:'blue',reason:'Savunan takım elendi'};
+        }else{
+          if(blue===0)return {winner:'red',reason:'Saldıran takım elendi'};
+          if(red===0)return {winner:'blue',reason:'Savunan takım elendi'};
+          if(remaining<=0)return {winner:'red',reason:'Süre doldu'};
+        }
+        if(!eligible){state.actor=null;state.progress=0;return null;}
+        if(state.actor!==eligible.id||state.actionSite!==eligible.site.id){
+          state.actor=eligible.id;state.actionSite=eligible.site.id;state.progress=0;
+        }
+        state.progress+=dt;
+        if(state.progress>=(planted?FO_BOMB_RULES.defuseSeconds:FO_BOMB_RULES.plantSeconds)){
+          if(planted)return {winner:'red',reason:'Bomba etkisizleştirildi'};
+          state.phase='planted';state.site=eligible.site;
+          state.seconds=FO_BOMB_RULES.plantedSeconds;state.actor=null;state.progress=0;
+        }
+        return null;
+      }
+      function foBombActors(){
+        return [{id:'player',team:player.team,alive:player.alive,pos:player.pos,
+          player:true},...bots];
+      }
+      function foBombCanInteract(actor,site){
+        if(!foBombInside(actor,site))return false;
+        // FO_INTERACT_F_BEGIN bomb: only a held F key lets the player plant.
+        if(actor.player)return foObjectiveInteractHeld()&&gameplayInputAllowed()&&
+          !droneSystem.isPlayerControlling()&&!player.reloading&&
+          !mouseDownLeft&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
+        // FO_INTERACT_F_END bomb
+        return !actor.visibleEnemy&&!actor.activeDroneId&&!(actor.unstuckTimer>0)&&
+          Math.hypot(actor.moveVelX||0,actor.moveVelZ||0)<1.0&&
+          (foBomb.actor===actor.id||foBotPlan.operators.get(site.id)===actor.id);
+      }
+      function updateFoBomb(dt,clockDt=dt){
+        if(!isFoBombMode()||matchState.ended)return;
+        const actors=foBombActors(),planted=foBomb.phase==='planted';
+        const team=planted?'red':'blue';
+        const sites=planted?[foBomb.site]:FO_BOMB_SITES;
+        const eligible=[];
+        for(const a of actors)if(a.team===team)for(const site of sites)
+          if(foBombCanInteract(a,site))eligible.push({id:a.id,site});
+        // RD-027: do not interrupt a valid teammate's ongoing interaction.
+        // A new actor starts from zero via the unchanged stepFoBomb contract.
+        const chosen=(foBomb.progress>0&&eligible.find(e=>e.id===foBomb.actor&&e.site.id===foBomb.actionSite))||
+          eligible.find(e=>e.id==='player')||
+          eligible.find(e=>e.id===foBomb.actor&&e.site.id===foBomb.actionSite)||eligible[0]||null;
+        const blue=actors.filter(a=>a.team==='blue'&&a.alive).length,
+          red=actors.filter(a=>a.team==='red'&&a.alive).length;
+        const result=stepFoBomb(foBomb,dt,matchState.timeRemaining,blue,red,chosen,clockDt);
+        const active=foBomb.phase==='planted';
+        for(const site of FO_BOMB_SITES)if(site.beacon){
+          site.beacon.visible=active&&site===foBomb.site;
+          if(site.beacon.visible){site.beacon.rotation.y+=dt*2.4;site.beacon.position.y=1.0+Math.sin(foBomb.seconds*3)*.16;}
+        }
+        // RD-012: objective text is owned by the presentation layer.
+        // FO_V343_BEGIN c4-visual
+        if(result?.reason==='Bomba patladı'&&foBomb.site){
+          foV343SpawnBlast(new THREE.Vector3(foBomb.site.x,.25,foBomb.site.z),'C4');
+        }
+        // FO_V343_END c4-visual
+        if(result){foBomb.phase='ended';foBomb.reason=result.reason;endMatch(result.winner);}
+      }
+      // V11: bomb-specific mission roles; combat perception and difficulty
+      // remain shared with Marien. Orders change on phase/death, not each frame.
+      function refreshFoBotPlan(now){
+        if(!isFoBombMode()||foBomb.phase==='ended')return;
+        const planted=foBomb.phase==='planted',live=bots.filter(b=>b.alive);
+        const key=foBomb.phase+':'+(foBomb.site?.id||'')+':'+live.map(b=>b.id).join(',');
+        if(key===foBotPlan.key&&now<foBotPlan.next)return;
+        const phaseChanged=foBotPlan.phase!==foBomb.phase;
+        if(phaseChanged){foBotPlan.focusSite=null;foBotPlan.rotation=null;}
+        foBotPlan.phase=foBomb.phase;
+        foBotPlan.key=key;foBotPlan.next=now+2.5;
+        const previous=new Map(foBotPlan.orders),operators=new Map(foBotPlan.operators);
+        foBotPlan.orders.clear();foBotPlan.operators.clear();
+        const sites=planted?[foBomb.site]:FO_BOMB_SITES;
+        const assignments=new Map();
+        for(const bot of live){
+          const prior=previous.get(bot.id);
+          const site=planted?foBomb.site:(!phaseChanged&&prior?.site||FO_BOMB_SITES[Number(bot.id.split('_')[1])%2]);
+          assignments.set(bot.id,site);
+        }
+        if(!planted){
+          const attackers=live.filter(b=>b.team==='blue');
+          // When only a small squad remains, regroup on one reachable objective.
+          // Use own locations and prior assignment only, never hidden opponents.
+          if(attackers.length>0&&attackers.length<=2){
+            const active=FO_BOMB_SITES.find(s=>s.id===foBomb.actionSite&&foBomb.actor);
+            const focus=active||FO_BOMB_SITES.find(s=>s.id===foBotPlan.focusSite)||
+              FO_BOMB_SITES.slice().sort((a,b)=>foSiteTravelCost(attackers,a)-foSiteTravelCost(attackers,b))[0];
+            foBotPlan.focusSite=focus.id;
+            for(const bot of attackers)assignments.set(bot.id,focus);
+          }
+          // A defender may reinforce a reported site, while leaving another
+          // defender on the opposite site. Reports expire on match time.
+          const defenders=live.filter(b=>b.team==='red');
+          const intel=typeof TEAM_INTEL!=='undefined'?Object.values(TEAM_INTEL.red.sightings||{}):[];
+          const pressure=foReportedSitePressure(intel,FO_BOMB_SITES,now);
+          // V78: a temporary game assignment cannot survive a roster collapse.
+          // Keep an existing two-site split; restore the original site only
+          // when both remaining members otherwise share the same assignment.
+          if(defenders.length<3&&foBotPlan.rotation){
+            const rotation=foBotPlan.rotation;
+            const member=defenders.find(b=>b.id===rotation.id);
+            const original=FO_BOMB_SITES.find(s=>s.id===rotation.from);
+            const other=defenders.find(b=>b!==member);
+            if(defenders.length===2&&member&&other&&original&&
+                assignments.get(member.id)===assignments.get(other.id))
+              assignments.set(member.id,original);
+            foBotPlan.rotation=null;
+          }
+          if(defenders.length>=3){
+            const crowded=pressure[0]>pressure[1]+.5?FO_BOMB_SITES[0]:pressure[1]>pressure[0]+.5?FO_BOMB_SITES[1]:null;
+            const rotation=foBotPlan.rotation;
+            if(rotation){
+              const original=FO_BOMB_SITES.find(s=>s.id===rotation.from);
+              const member=defenders.find(b=>b.id===rotation.id);
+              const others=defenders.filter(b=>b.id!==rotation.id&&assignments.get(b.id)===original);
+              const destination=member&&assignments.get(member.id);
+              // Retain a valid assignment on renewed observations instead of
+              // returning and reassigning on the same review tick.
+              if(member&&original&&others.length&&crowded===destination&&now>=rotation.until){
+                rotation.until=now+5;
+              }else if(!member||!others.length||now>=rotation.until){
+                if(original&&member)assignments.set(member.id,original);
+                foBotPlan.rotation=null;
+              }
+            }
+            if(crowded&&!foBotPlan.rotation){
+              const other=FO_BOMB_SITES.find(s=>s!==crowded);
+              const reserves=defenders.filter(b=>assignments.get(b.id)===other);
+              if(reserves.length>=2){
+                const candidate=reserves.filter(b=>!b.visibleEnemy&&!b.activeDroneId&&b.hp>=28)
+                  .sort((a,b)=>foSiteTravelCost([a],crowded)-foSiteTravelCost([b],crowded))[0];
+                if(candidate){assignments.set(candidate.id,crowded);foBotPlan.rotation={id:candidate.id,from:other.id,until:now+5};}
+              }
+            }
+          }
+        }
+        const reserved={blue:new Set(),red:new Set()};
+        // Reserve all current objective nodes before allocating supporting
+        // positions, including nodes shared between different site lists.
+        for(const site of sites)if(site)for(const team of ['blue','red']){
+          const acts=planted?team==='red':team==='blue';
+          if(acts&&live.some(b=>b.team===team&&assignments.get(b.id)===site))reserved[team].add(site.node);
+        }
+        const groups=[];
+        for(const site of sites){
+          if(!site)continue;
+          for(const team of ['blue','red']){
+            const group=live.filter(b=>b.team===team&&assignments.get(b.id)===site);
+            const acts=planted?team==='red':team==='blue';
+            let operator=null;
+            if(acts&&group.length){
+              operator=foChooseOperator(group,site,operators.get(site.id),foBomb.actor,foBomb.actionSite);
+              foBotPlan.operators.set(site.id,operator.id);
+              foBotPlan.orders.set(operator.id,{site,role:planted?'DEFUSE':'PLANT',goal:site.node});
+              reserved[team].add(site.node);
+            }
+            const role=team==='red'?(planted?'RETAKE':'GUARD'):(planted?'HOLD':'ESCORT');
+            groups.push({site,team,group,operator,role});
+          }
+        }
+        // V78: all incumbent reservations are resolved before ANY newcomer
+        // can take a shared guard node from a later site.
+        for(const {site,team,group,operator,role} of groups){
+            const used=reserved[team];
+            const stable=group.filter(b=>b!==operator&&previous.get(b.id)?.site===site&&previous.get(b.id)?.role===role&&site.guards.includes(previous.get(b.id)?.goal));
+            for(const bot of stable){
+              const goal=previous.get(bot.id).goal;
+              if(!NAV_NODES[goal]||used.has(goal))continue;
+              used.add(goal);foBotPlan.orders.set(bot.id,{site,role,goal});
+            }
+        }
+        for(const {site,team,group,operator,role} of groups){
+            const used=reserved[team];
+            for(const bot of group){
+              if(bot===operator||foBotPlan.orders.has(bot.id))continue;
+              const prev=previous.get(bot.id);
+              const candidates=site.guards.filter(n=>NAV_NODES[n]&&!used.has(n));
+              if(!candidates.length){
+                const extra=NAV_NODES.map((n,i)=>({i,d:Math.hypot(n.x-site.x,n.z-site.z)}))
+                  .filter(n=>n.d>=5&&n.d<=24&&!used.has(n.i)&&n.i!==site.node)
+                  .sort((a,b)=>a.d-b.d);
+                if(extra.length)candidates.push(extra[0].i);
+              }
+              const goal=prev&&prev.site===site&&prev.role===role&&candidates.includes(prev.goal)?prev.goal:
+                candidates.sort((a,b)=>foClassGuardCost(bot,site,NAV_NODES[a],role)-
+                  foClassGuardCost(bot,site,NAV_NODES[b],role)||a-b)[0]??site.guards[Number(bot.id.split('_')[1])%site.guards.length];
+              used.add(goal);
+              foBotPlan.orders.set(bot.id,{site,role,goal});
+            }
+        }
+      }
+      // V69: bounded class preferences for existing game objective nodes.
+      // Travel and availability remain dominant; no new geometry or knowledge.
+      function foClassOperatorBias(bot){
+        if(bot.classId==='engineer')return -3;
+        if(bot.classId==='sniper')return 4;
+        if(bot.classId==='heavy')return 2;
+        return 0;
+      }
+      function foClassGuardCost(bot,site,node,role){
+        const travel=Math.hypot(bot.pos.x-node.x,bot.pos.z-node.z);
+        const range=Math.hypot(node.x-site.x,node.z-site.z);
+        const ideal=bot.classId==='sniper'?19:bot.classId==='heavy'?13:
+          bot.classId==='assault'?9:bot.classId==='medic'?7:bot.classId==='engineer'?6:null;
+        if(ideal===null)return travel;
+        const moving=role==='ESCORT'||role==='RETAKE';
+        const preferred=ideal-(moving?2:0);
+        return travel+Math.min(6,Math.abs(range-preferred)*(moving?.25:.45));
+      }
+      function foSiteTravelCost(group,site){
+        return group.reduce((sum,b)=>sum+Math.hypot(b.pos.x-site.x,b.pos.z-site.z),0);
+      }
+      function foChooseOperator(group,site,previous,actor,actionSite){
+        const active=group.find(b=>b.id===actor&&actionSite===site.id);
+        if(active)return active;
+        const healthy=group.filter(b=>b.hp>=28&&!b.activeDroneId);
+        const available=healthy.length?healthy:group.filter(b=>!b.activeDroneId);
+        const pool=available.length?available:group;
+        const old=pool.find(b=>b.id===previous);
+        if(old&&!old.visibleEnemy)return old;
+        const cost=b=>foSiteTravelCost([b],site)+(b.visibleEnemy?30:0)+(b.hp<28?12:0)+(b.activeDroneId?60:0)+foClassOperatorBias(b);
+        return pool.slice().sort((a,b)=>cost(a)-cost(b)||String(a.id).localeCompare(String(b.id)))[0];
+      }
+      function foReportedSitePressure(intel,sites,now){
+        return sites.map(site=>intel.reduce((sum,s)=>{
+          if(!s||!s.pos||now<s.timestamp||now-s.timestamp>2.6)return sum;
+          const d=Math.hypot(s.pos.x-site.x,s.pos.z-site.z);
+          return sum+(d<20?1:0);
+        },0));
+      }
+      function foBotMissionEligible(bot){
+        const role=foBotPlan.orders.get(bot.id)?.role;
+        return bot.hp>=28||role==='PLANT'||role==='DEFUSE';
+      }
+      // V63: live infantry collides as a circle, whereas the conservative
+      // static graph validator uses a square. At obstacle corners a valid
+      // standing soldier can therefore have no square-clear route origin.
+      function foBotRoutePointClear(x,y,z){
+        if(typeof mapColliders==='undefined')return isPositionWalkable(x,y,z);
+        if(Math.abs(x)>foWorldX(38.5)||Math.abs(z)>foWorldZ(59.5))return false;
+        for(const c of mapColliders){
+          if(y+1.7<=c.minY+.05||y>=c.maxY-.28)continue;
+          const dx=x-Math.max(c.minX,Math.min(x,c.maxX));
+          const dz=z-Math.max(c.minZ,Math.min(z,c.maxZ));
+          if(dx*dx+dz*dz<.42*.42-1e-8)return false;
+        }
+        return true;
+      }
+      function foBotSegmentClear(pos,n){
+        if(!n)return false;
+        if(typeof foActiveMap!=='undefined'&&foActiveMap==='rescue')return foPrisonRouteClear(pos,n,mapColliders,mapRamps)||foPrisonRouteClear(pos,n,mapColliders,mapRamps,true);
+        const dx=n.x-pos.x,dz=n.z-pos.z,count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18));
+        for(let k=1;k<=count;k++)if(!foBotRoutePointClear(pos.x+dx*k/count,pos.y,pos.z+dz*k/count))return false;
+        return true;
+      }
+      function foFindObjectiveRoute(bot,goal){
+        const dest=NAV_NODES[goal];
+        if(!dest)return [];
+        // Prefer the existing graph origin when reachable; otherwise try
+        // nearby origins using the actual body footprint, not a wall shortcut.
+        const from=findNearestNavNode(bot.pos,true);
+        const origins=[from,...NAV_NODES.map((n,i)=>({i,d:Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z,2*(n.y-bot.pos.y))}))
+          .sort((a,b)=>a.d-b.d).map(n=>n.i)];
+        for(const idx of new Set(origins)){
+          if(!NAV_NODES[idx]||!foBotSegmentClear(bot.pos,NAV_NODES[idx]))continue;
+          const route=findPathAStar(idx,goal,bot.blockedNode);
+          if(route.length&&route[0]===idx&&route[route.length-1]===goal)return route;
+          // Legacy A* uses a singleton on failure. It is usable only
+          // when the full direct movement to the goal is actually clear.
+          if(route.length===1&&route[0]===goal&&foBotSegmentClear(bot.pos,dest))return route;
+        }
+        return foBotSegmentClear(bot.pos,dest)?[goal]:[];
+      }
+      function foFindRouteRecovery(bot){
+        // A short, collision-checked move back onto free ground, never teleport.
+        for(const d of [.7,1.3,2.0])for(let i=0;i<16;i++){
+          const a=i*Math.PI/8,p={x:bot.pos.x+Math.sin(a)*d,y:bot.pos.y,z:bot.pos.z+Math.cos(a)*d};
+          if(!isPositionWalkable(p.x,p.y,p.z)||!foBotSegmentClear(bot.pos,p))continue;
+          if(NAV_NODES.some(n=>Math.hypot(n.x-p.x,n.z-p.z)<12&&foBotSegmentClear(p,n)))return p;
+        }
+        return null;
+      }
+      // V75: a game mission must not be starved indefinitely by a stationary
+      // ENGAGE state. Retry is bounded and cannot override safety gates.
+      function foShouldRetryObjective(bot,order,now,eligible,stationary){
+        if(!order||!['PLANT','DEFUSE'].includes(order.role)||!order.site||!Number.isFinite(now)){
+          bot.foObjectiveDelay=null;return false;
+        }
+        const key=order.role+':'+order.site.id;
+        let s=bot.foObjectiveDelay;
+        if(!s||s.key!==key||now<s.last){
+          s=bot.foObjectiveDelay={key,last:now,since:null,until:0,readyAt:0};
+        }
+        s.last=now;
+        const d=Math.hypot(bot.pos.x-order.site.x,bot.pos.z-order.site.z);
+        if(!eligible||d<=4){
+          s.since=null;s.until=0;return false;
+        }
+        if(now<s.until)return true;
+        if(!stationary){s.since=null;return false;}
+        if(s.since===null)s.since=now;
+        if(now-s.since<12||now<s.readyAt)return false;
+        s.since=null;s.until=now+1.6;s.readyAt=now+10;
+        if(typeof recordBotMetric==='function')recordBotMetric(bot,'objectiveRetryStarts');
+        return true;
+      }
+      // V97: a defender owns a local sector, with bounded holds and short graph patrols.
+      // No hidden enemy positions are used. Calling twice in a frame does not advance time.
+      function foGuardPatrol(bot,key,goals,now,nodes=NAV_NODES){
+        const unique=[...new Set(goals)].filter(i=>nodes[i]);
+        if(!unique.length)return -1;
+        let s=bot.foGuardPatrol;
+        if(!s||s.key!==key||now<s.last||!unique.includes(s.goal)){
+          s=bot.foGuardPatrol={key,goal:unique[0],arrival:null,last:now,failedSince:null};
+        }
+        s.last=now;
+        const n=nodes[s.goal];
+        const arrived=Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<1.3&&Math.abs(n.y-bot.pos.y)<.55;
+        if(!arrived)s.arrival=null;
+        else if(s.arrival===null)s.arrival=now;
+        const hold=bot.classId==='sniper'?9:bot.classId==='heavy'?5.5:3.4;
+        const failed=s.failedSince!==null&&now-s.failedSince>=2.2;
+        if((failed||arrived&&now-s.arrival>=hold)&&unique.length>1){
+          s.goal=unique[(unique.indexOf(s.goal)+1)%unique.length];s.arrival=null;s.failedSince=null;
+        }
+        return s.goal;
+      }
+      function foGuardScan(bot,now){
+        const phase=now*.85+(Number(bot.id.split('_')[1])||0)*1.6;
+        return (bot.team==='red'?0:Math.PI)+Math.sin(phase)*.95;
+      }
+      function foRescueGuardPoints(bot,unsecured){
+        const idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        const side=idx%2===0?-1:1,x=side*18,Y=FO_PRISON_UPPER;
+        if(!unsecured)return [{x:side*21,z:24},{x:side*24,z:12},{x:side*18,z:20}];
+        if(bot.classId==='sniper')return [FO_RESCUE_SNIPER,{x:18,y:Y,z:-30},{x:18,y:Y,z:-36}];
+        if(bot.classId==='heavy')return [{x,z:-29},{x:side*24,z:-34},{x,z:-36}];
+        if(idx===1||idx===4)return [{x,y:Y,z:-36},{x:side*12,y:Y,z:-36},{x,y:Y,z:-30}];
+        if(bot.classId==='medic')return [{x,z:-36},{x:side*12,z:-36},{x,z:-42}];
+        return [{x:side*24,z:-30},{x,z:-36},{x:side*30,z:-36}];
+      }
+      // V98: reserve distinct map sectors for the living rescue defenders.
+      // Stable assignments survive casualties unless a higher-priority sector is vacant.
+      function foRescueDefenseSectors(unsecured,count,upper=FO_PRISON_UPPER){
+        const p=(x,z,y=0)=>({x,y,z});
+        const sectors=unsecured?[
+          {id:'west',points:[p(-18,-30),p(-24,-34),p(-26,-36)],roles:['heavy','assault','engineer']},
+          {id:'east',points:[p(18,-30),p(24,-34),p(26,-36)],roles:['heavy','assault','engineer']},
+          {id:'link',points:[p(0,-36),p(-5,-36),p(5,-36)],roles:['medic','engineer','assault']},
+          {id:'east_overwatch',points:[p(22.5,-36),p(18,-30,upper),p(18,-36,upper)],roles:['sniper']},
+          {id:'west_upper',points:[p(-18,-36,upper),p(-12,-36,upper),p(-18,-30,upper)],roles:['assault','sniper','medic']},
+          {id:'west_rear',points:[p(-30,-36),p(-29,-42),p(-29,-30)],roles:['engineer','assault','medic']}
+        ]:[
+          {id:'exit_west',points:[p(-21,24),p(-24,12),p(-18,20)],roles:['heavy','assault']},
+          {id:'exit_east',points:[p(21,24),p(24,12),p(18,20)],roles:['heavy','assault']},
+          {id:'exit_mid',points:[p(0,20),p(3,12),p(0,8)],roles:['engineer','medic']},
+          {id:'east_overwatch_exit',points:[p(30,14),p(30,24),p(28,7)],roles:['sniper']},
+          {id:'west_rear_exit',points:[p(-30,16),p(-30,24),p(-28,4)],roles:['assault','engineer']},
+          {id:'rear_link_exit',points:[p(0,-10),p(0,-5),p(3,-12)],roles:['medic','engineer']}
+        ];
+        if(count===1)return [sectors[2]];
+        // Preserve the two flanks first; a sniper's dedicated angle comes before extra rooms.
+        const priority=count===3&&unsecured?[0,1,3]:[0,1,2,3,4,5];
+        return priority.slice(0,count).map(i=>sectors[i]);
+      }
+      function foAllocateRescueDefense(roster,sectors,prior=new Map()){
+        const live=roster.filter(b=>b.alive&&b.team==='red');
+        const assigned=new Map(),used=new Set();
+        // Keep the old occupant when its sector still belongs in the smaller plan.
+        for(const s of sectors){
+          const incumbent=live.find(b=>!assigned.has(b.id)&&prior.get(b.id)===s.id);
+          if(incumbent){assigned.set(incumbent.id,s.id);used.add(s.id);}
+        }
+        // Specialists take their suitable unoccupied sector before flexible assignments.
+        const remaining=sectors.filter(s=>!used.has(s.id)).sort((a,b)=>a.roles.length-b.roles.length);
+        for(const s of remaining){
+          const p=s.points[0];
+          const cost=b=>Math.hypot(b.pos.x-p.x,b.pos.z-p.z,2*(b.pos.y-p.y))+
+            (s.roles.includes(b.classId)?0:18)+(b.classId==='sniper'&&!s.roles.includes('sniper')?12:0);
+          const best=live.filter(b=>!assigned.has(b.id)).sort((a,b)=>cost(a)-cost(b)||a.id.localeCompare(b.id))[0];
+          if(best){assigned.set(best.id,s.id);used.add(s.id);}
+        }
+        return assigned;
+      }
+      let foRescueDefenseCache=null;
+      function foRescueDefenseAssignment(bot,unsecured,now){
+        const roster=bots.filter(b=>b.alive&&b.team==='red');
+        const first=NAV_NODES[0];
+        const key=String(unsecured)+':'+roster.map(b=>b.id+':'+b.classId).sort().join(',');
+        let s=foRescueDefenseCache;
+        if(!s||s.first!==first||now<s.last||s.key!==key){
+          const sectors=foRescueDefenseSectors(unsecured,roster.length);
+          const prior=s&&s.first===first&&now>=s.last?s.orders:new Map();
+          s=foRescueDefenseCache={first,key,last:now,sectors,orders:foAllocateRescueDefense(roster,sectors,prior)};
+        }
+        s.last=now;
+        return s.sectors.find(q=>q.id===s.orders.get(bot.id))||null;
+      }
+      function foRescueReservedPatrolGoals(bot,points,nodes,roster,nearest){
+        const occupied=new Set(roster.filter(b=>b!==bot&&b.alive&&b.team===bot.team&&b.foGuardPatrol&&
+          String(b.foGuardPatrol.key).startsWith('rescue:')).map(b=>b.foGuardPatrol.goal));
+        const goals=[];
+        for(const p of points){
+          const candidates=nodes.map((n,i)=>({i,d:Math.hypot(n.x-p.x,n.z-p.z),dy:Math.abs(n.y-(p.y??0))}))
+            .filter(q=>q.dy<.55&&q.d<=4&&!occupied.has(q.i)&&!goals.includes(q.i))
+            .sort((a,b)=>a.d-b.d||a.i-b.i);
+          const i=candidates[0]?.i??nearest(p);
+          if(nodes[i]&&!occupied.has(i)&&!goals.includes(i))goals.push(i);
+        }
+        // Never drop the current destination merely because another bot is passing nearby.
+        if(bot.foGuardPatrol&&goals.includes(bot.foGuardPatrol.goal))return goals;
+        return goals.length?goals:[nearest(points[0])];
+      }
+      function foMissionRecovery(bot,goal,role,now){
+        const d=NAV_NODES[goal];
+        if(d&&foBotSegmentClear(bot.pos,d)){if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;return {goal,role,target:new THREE.Vector3(d.x,d.y,d.z),speed:2.5};}
+        let recovery=bot.foRouteRecovery;
+        if(!recovery||Math.hypot(bot.pos.x-recovery.x,bot.pos.z-recovery.z)<.3||!foBotSegmentClear(bot.pos,recovery)){
+          recovery=bot.foRouteRecovery=foFindRouteRecovery(bot);
+        }
+        bot.foObjectiveRepath=0;
+        if(recovery&&foBotSegmentClear(bot.pos,recovery))return {goal,role,target:new THREE.Vector3(recovery.x,recovery.y,recovery.z),speed:2.1};
+        const s=bot.foGuardPatrol;
+        if(s){
+          if(s.failedSince===null)s.failedSince=now;
+          // The next patrol decision can skip an unreachable post, even before arrival.
+        }
+        return {goal,role,target:null,speed:0,yaw:foGuardScan(bot,now)};
+      }
+      function getFoBombBotOrder(bot,dt,allowContact=false){
+        if(!isFoBombMode()||foBomb.phase==='ended'||!bot.alive||(bot.visibleEnemy&&!allowContact)||bot.activeDroneId)return null;
+        const assigned=foBotPlan.orders.get(bot.id);
+        if(!assigned)return null;
+        const planted=foBomb.phase==='planted',idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        let goal=assigned.goal;
+        const now=typeof botAiClockSec==='number'?botAiClockSec:0;
+        if(assigned.role==='GUARD'||assigned.role==='HOLD'){
+          // Retain team reservations. Local extra nodes cannot steal another assigned slot.
+          const taken=new Set([...foBotPlan.orders.entries()].filter(([id,o])=>id!==bot.id&&o.role===assigned.role).map(([,o])=>o.goal));
+          const anchor=NAV_NODES[goal];
+          const local=anchor?NAV_NODES.map((n,i)=>({i,d:Math.hypot(n.x-anchor.x,n.z-anchor.z),dy:Math.abs(n.y-anchor.y)}))
+            .filter(q=>q.d>=3&&q.d<=15&&q.dy<.5&&!taken.has(q.i)&&q.i!==assigned.site.node)
+            .sort((a,b)=>a.d-b.d).slice(0,2).map(q=>q.i):[];
+          goal=foGuardPatrol(bot,'bomb:'+assigned.role+':'+assigned.site.id+':'+assigned.goal,[assigned.goal,...local],now);
+        }
+        if(!planted&&bot.team==='blue'){
+          if(bot.pos.z<foWorldZ(19))bot.foGatePassed=true;
+          if(bot.pos.z>foWorldZ(32)){bot.foGatePassed=false;bot.foGateEntryReached=false;}
+          if(!bot.foGatePassed){
+            // Pair route choice with the side of the assigned bomb site.
+            const sideRoutes=assigned.site.id==='A'?FO_TERSANE_ROUTES.slice(0,2):FO_TERSANE_ROUTES.slice(2);
+            const preferred=sideRoutes[Math.floor(idx/2)%sideRoutes.length];
+            if(bot.foGateSite!==assigned.site.id){bot.foGateEntryReached=false;bot.foGateSite=assigned.site.id;}
+            const route=preferred;
+            const entry=NAV_NODES[route.entry];
+            if(Math.hypot(bot.pos.x-entry.x,bot.pos.z-entry.z)<1.8)bot.foGateEntryReached=true;
+            goal=bot.foGateEntryReached?route.exit:route.entry;
+          }
+        }
+        const dest=NAV_NODES[goal];if(!dest)return null;
+        const dist=Math.hypot(dest.x-bot.pos.x,dest.z-bot.pos.z);
+        const objective=(assigned.role==='PLANT'||assigned.role==='DEFUSE')&&goal===assigned.goal;
+        if(dist<(objective?1.2:1.4)){
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foRouteRecovery=null;
+          // Guards scan the approach, not the floor waypoint; designated
+          // operators stop long enough to plant/defuse.
+          const approachYaw=bot.team==='red'?0:Math.PI;
+          return {target:null,speed:0,goal,role:assigned.role,
+            yaw:objective?approachYaw:foGuardScan(bot,now),
+            crouch:objective?.55:(assigned.role==='GUARD'||assigned.role==='HOLD'?.35:0)};
+        }
+        bot.foObjectiveRepath=Math.max(0,(bot.foObjectiveRepath||0)-dt);
+        const route=bot.foObjectivePath||[];
+        const wp=NAV_NODES[route[bot.foObjectiveIndex]];
+        // Preserve the current waypoint on a valid progressing path. Only
+        // replan after role/goal change, obstruction, exhaustion or recovery.
+        const needs=bot.foObjectiveGoal!==goal||
+          (bot.foObjectiveRepath<=0&&(!wp||!foBotSegmentClear(bot.pos,wp)));
+        if(!needs&&bot.foObjectiveRepath<=0)bot.foObjectiveRepath=.65;
+        if(needs){
+          bot.foObjectivePath=foFindObjectiveRoute(bot,goal);
+          bot.foRouteRecovery=null;
+          bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foObjectiveRepath=.65;
+        }
+        const path=bot.foObjectivePath||[];
+        while(path[bot.foObjectiveIndex]!==undefined){
+          const n=NAV_NODES[path[bot.foObjectiveIndex]];
+          if(Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)>.9){
+            // Skip the current point only when the NEXT leg is physically
+            // clear. Prevent turn-back oscillation and wall shortcuts.
+            const next=NAV_NODES[path[bot.foObjectiveIndex+1]];
+            if(next&&Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<2.2&&foBotSegmentClear(bot.pos,next)){
+              bot.foObjectiveIndex++;continue;
+            }
+            if(!foBotSegmentClear(bot.pos,n)){bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveRepath=0;break;}
+            if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;
+            return {target:new THREE.Vector3(n.x,n.y,n.z),speed:assigned.role==='GUARD'?3.4:4.2,goal,role:assigned.role};
+          }
+          bot.foObjectiveIndex++;
+        }
+        if(foBotSegmentClear(bot.pos,dest))return {target:new THREE.Vector3(dest.x,dest.y,dest.z),speed:2.8,goal,role:assigned.role};
+        return foMissionRecovery(bot,goal,assigned.role,now);
+      }
+      // V90 rescue objective: two protected noncombatant game tokens.
+      const FO_RESCUE_RULES=Object.freeze({roundSeconds:180,pickupRadius:2.3,holdSeconds:1});
+      const foRescue={captives:[],reason:'',roomId:null};
+      function isFoRescueMode(){return matchState.mode==='rescue';}
+      function foSingleLife(){return isFoBombMode()||isFoRescueMode();}
+      function foMapName(mode){return mode==='rescue'?'CEZAEVİ':mode==='bomb'?'TERSANE':'MARIEN';}
+      function resetFoRescue(random=Math.random){
+        foRescue.reason='';
+        if(typeof foRescueDefenseCache!=='undefined')foRescueDefenseCache=null;
+        const room=foRescueSpawnRoom(random);foRescue.roomId=room.id;
+        foRescue.captives=FO_RESCUE_POINTS.map((p,i)=>({id:p.id,x:room.x+(i===0?-2.5:2.5),z:room.z,carrier:null,actor:null,progress:0,saved:false,discovered:false}));
+        syncFoRescueMarkers();
+      }
+      // FO_INTERACT_F_BEGIN escort: keep the civilian visible next to the carrier.
+      function foEscortVisualPosition(carrier,x,z,floorAt,clear){
+        if(!carrier)return {x,y:0,z};
+        const y=floorAt(x,z,carrier.y+.35),baseY=floorAt(carrier.x,carrier.z,carrier.y+.35);
+        if(Math.abs(y-baseY)>.85||!clear(carrier.x,baseY,carrier.z,x,y,z))return {x:carrier.x,y:baseY,z:carrier.z};
+        return {x,y,z};
+      }
+      function syncFoRescueMarkers(dt=0){
+        for(const p of foRescue.captives){
+          const marker=FO_RESCUE_POINTS.find(q=>q.id===p.id);
+          let visibleX=p.x,visibleZ=p.z,visibleY=0;
+          if(p.carrier&&!p.saved){
+            const actor=foBombActors().find(a=>a.id===p.carrier&&a.alive);
+            const vx=actor?(actor.player?player.vel.x:(actor.moveVelX||0)):0;
+            const vz=actor?(actor.player?player.vel.z:(actor.moveVelZ||0)):0;
+            const v=Math.hypot(vx,vz);
+            if(v>.35)p.followDir={x:vx/v,z:vz/v};
+            const dir=p.followDir||{x:0,z:-1};
+            // Visual-only escort offset: game objectives still use carrier position.
+            const targetX=p.x-dir.x*1.0,targetZ=p.z-dir.z*1.0;
+            if(!Number.isFinite(p.visualX)){p.visualX=p.x;p.visualZ=p.z;}
+            const t=dt>0?Math.min(1,dt*7):1;
+            p.visualX+=(targetX-p.visualX)*t;
+            p.visualZ+=(targetZ-p.visualZ)*t;
+            const vpos=foEscortVisualPosition(actor?.pos,p.visualX,p.visualZ,getFloorHeightAt,(ax,ay,az,bx,by,bz)=>hasLineOfSight(new THREE.Vector3(ax,ay+.8,az),new THREE.Vector3(bx,by+.8,bz)));
+            p.visualX=visibleX=vpos.x;p.visualZ=visibleZ=vpos.z;visibleY=vpos.y;
+          }else{
+            p.visualX=p.x;p.visualZ=p.z;
+            p.followDir=null;
+          }
+          for(const part of marker.parts||[]){
+            // The rescue icon is hidden while escorted, but the person remains.
+            part.mesh.visible=!p.saved&&(!part.isIndicator||!p.carrier);
+            part.mesh.position.set(visibleX+(part.dx||0),visibleY+part.y,visibleZ+(part.dz||0));
+          }
+        }
+      }
+      // FO_INTERACT_F_END escort
+      function stepFoRescue(state,dt,remaining,actors,canPickup){
+        if(state.captives.every(p=>p.saved))return {winner:'blue',reason:'İki esir kurtarıldı'};
+        if(!actors.some(a=>a.alive&&a.team==='blue'))return {winner:'red',reason:'Kurtarma ekibi elendi'};
+        if(remaining<=0)return {winner:'red',reason:'Kurtarma süresi doldu'};
+        for(const p of state.captives){
+          if(p.saved)continue;
+          if(p.carrier){
+            const a=actors.find(a=>a.id===p.carrier&&a.alive);
+            if(!a){p.carrier=null;p.actor=null;p.progress=0;continue;}
+            p.x=a.pos.x;p.z=a.pos.z;
+            if(Math.abs(a.pos.y)<1.5&&Math.hypot(p.x-FO_RESCUE_EXIT.x,p.z-FO_RESCUE_EXIT.z)<=FO_RESCUE_EXIT.radius){
+              p.saved=true;p.carrier=null;p.progress=0;
+            }
+            continue;
+          }
+          const candidates=actors.filter(a=>a.alive&&a.team==='blue'&&Math.abs(a.pos.y)<1.5&&
+            !state.captives.some(q=>q.carrier===a.id)&&
+            Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius&&canPickup(a,p));
+          const a=(p.progress>0&&candidates.find(a=>a.id===p.actor))||candidates.find(a=>a.player)||candidates.find(a=>a.id===p.actor)||candidates[0];
+          if(!a){p.actor=null;p.progress=0;continue;}
+          if(p.actor!==a.id){p.actor=a.id;p.progress=0;}
+          p.progress+=dt;
+          if(p.progress>=FO_RESCUE_RULES.holdSeconds){p.carrier=a.id;p.actor=null;p.progress=0;p.discovered=true;}
+        }
+        return state.captives.every(p=>p.saved)?{winner:'blue',reason:'İki esir kurtarıldı'}:null;
+      }
+      function updateFoRescue(dt){
+        if(!isFoRescueMode()||matchState.ended)return;
+        const actors=foBombActors();
+        for(const p of foRescue.captives){
+          if(p.saved||p.discovered)continue;
+          p.discovered=actors.some(a=>a.alive&&a.team==='blue'&&
+            Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<=12&&
+            hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)));
+        }
+        const result=stepFoRescue(foRescue,dt,matchState.timeRemaining,actors,(a,p)=>{
+          if(!hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)))return false;
+          return a.player?foObjectiveInteractHeld()&&gameplayInputAllowed()&&
+            !droneSystem.isPlayerControlling()&&!mouseDownLeft&&Math.hypot(player.vel.x,player.vel.z)<1.3:
+            !a.visibleEnemy&&!a.activeDroneId&&Math.hypot(a.moveVelX||0,a.moveVelZ||0)<1;
+        });
+        syncFoRescueMarkers(dt);
+        // RD-012: rescue text is owned by the presentation layer.
+        if(result){foRescue.reason=result.reason;endMatch(result.winner);}
+      }
+      function getFoRescueBotOrder(bot,dt){
+        if(!isFoRescueMode()||!bot.alive||bot.visibleEnemy||bot.activeDroneId)return null;
+        const live=foRescue.captives.filter(p=>!p.saved);
+        const carried=live.find(p=>p.carrier===bot.id);
+        const idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        let point,role;
+        if(bot.team==='blue'){
+          const available=live.filter(p=>!p.carrier&&p.discovered);
+          if(carried){point=FO_RESCUE_EXIT;role='ESCORT';}
+          else if(available.length){point=available[idx%available.length];role='RESCUE';}
+          else if(live.some(p=>!p.carrier)){
+            const branch=FO_RESCUE_BRANCHES[idx%FO_RESCUE_BRANCHES.length];
+            const entry={x:idx%4<2?-21:21,z:28};
+            const other=FO_RESCUE_ROOMS[branch.room==='A'?1:0];
+            const stages=[entry,branch,branch.approach,...(branch.id==='A_WEST'?[{x:-32,z:-36},{x:-26,z:-36}]:[]),branch.search,other];
+            bot.foRescueSearchStage=bot.foRescueSearchStage||0;
+            let target=stages[bot.foRescueSearchStage%stages.length];
+            const stageNode=NAV_NODES[findNearestNavNode({x:target.x,y:0,z:target.z})];
+            if(Math.abs(bot.pos.y)<.55&&(Math.hypot(bot.pos.x-target.x,bot.pos.z-target.z)<1.8||stageNode&&Math.hypot(bot.pos.x-stageNode.x,bot.pos.z-stageNode.z)<1.25)){
+              bot.foRescueSearchStage++;target=stages[bot.foRescueSearchStage%stages.length];
+            }
+            point=target;role='SEARCH';
+          }else{point=FO_RESCUE_EXIT;role='ESCORT';}
+        }else{
+          const unsecured=live.some(p=>!p.carrier);
+          const now=typeof botAiClockSec==='number'?botAiClockSec:0;
+          const sector=foRescueDefenseAssignment(bot,unsecured,now);
+          const patrol=sector?.points||foRescueGuardPoints(bot,unsecured);
+          const key='rescue:'+unsecured+':'+(sector?.id||bot.classId);
+          // Fix the selected patrol circuit until the sector changes; no per-frame goal churn.
+          if(bot.foGuardCircuit?.key!==key||bot.foGuardCircuit.first!==NAV_NODES[0]){
+            bot.foGuardCircuit={key,first:NAV_NODES[0],goals:foRescueReservedPatrolGoals(bot,patrol,NAV_NODES,bots,p=>findNearestNavNode({x:p.x,y:p.y??0,z:p.z}))};
+          }
+          const chosen=foGuardPatrol(bot,key,bot.foGuardCircuit.goals,now);
+          point=NAV_NODES[chosen]||patrol[0];role='GUARD';
+        }
+        const targetY=point.y??0;
+        const goal=findNearestNavNode({x:point.x,y:targetY,z:point.z});
+        const dest=NAV_NODES[goal];if(!dest)return null;
+        const d=Math.hypot(bot.pos.x-point.x,bot.pos.z-point.z);
+        if((d<1.25&&Math.abs(bot.pos.y-targetY)<.55)||(role==='GUARD'&&Math.hypot(bot.pos.x-dest.x,bot.pos.z-dest.z)<1.25&&Math.abs(bot.pos.y-dest.y)<.55)){
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;
+          return {goal,role,target:null,speed:0,crouch:role==='GUARD'?.22:0,yaw:foGuardScan(bot,typeof botAiClockSec==='number'?botAiClockSec:0)};
+        }
+        bot.foObjectiveRepath=Math.max(0,(bot.foObjectiveRepath||0)-dt);
+        const wp=NAV_NODES[bot.foObjectivePath?.[bot.foObjectiveIndex]];
+        if(bot.foObjectiveGoal!==goal||(!wp||!foBotSegmentClear(bot.pos,wp))&&bot.foObjectiveRepath<=0){
+          bot.foObjectivePath=foFindObjectiveRoute(bot,goal);bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foObjectiveRepath=.65;
+        }
+        while(bot.foObjectivePath?.[bot.foObjectiveIndex]!==undefined){
+          const n=NAV_NODES[bot.foObjectivePath[bot.foObjectiveIndex]];
+          if(Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<=.65&&Math.abs(n.y-bot.pos.y)<.45){bot.foObjectiveIndex++;continue;}
+          if(foBotSegmentClear(bot.pos,n)){
+            if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;
+            bot.foRouteRecovery=null;
+            return {goal,role,target:new THREE.Vector3(n.x,n.y,n.z),speed:3.5};
+          }
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveRepath=0;break;
+        }
+        const exact={x:point.x,y:targetY,z:point.z};
+        if(role!=='GUARD'&&foBotSegmentClear(bot.pos,exact))return {goal,role,target:new THREE.Vector3(exact.x,exact.y,exact.z),speed:2.5};
+        return foMissionRecovery(bot,goal,role,typeof botAiClockSec==='number'?botAiClockSec:0);
+      }
+      function refreshFoModeUi(){
+        const mode=matchState.mode;
+        const bomb=mode==='bomb',rescue=mode==='rescue';
+        document.getElementById('fo-radar-map').textContent=rescue?'CEZAEVİ • ESİR':bomb?'TERSANE • BOMBA':'MARIEN • CQC';
+        document.getElementById('fo-score-map-name').textContent=rescue?'CEZAEVİ • 6v6 • TEK CAN':bomb?'TERSANE • 6v6 • TEK CAN':'MARIEN • 6v6 • HEDEF 50';
+        document.getElementById('fo-score-rule').textContent=bomb||rescue?'TEK CAN':'HEDEF: 50';
+        document.getElementById('fo-bomb-status').classList.toggle('hidden',!bomb&&!rescue);
+      // FO_G324_BEGIN start
+        foG324RefreshStart(matchState,foBomb,document);
+      // FO_G324_END start
+        const hint=document.getElementById('fo-death-hint');
+        hint.innerHTML=bomb||rescue?'Bu maçta yeniden doğuş yok. Takımının sonucunu bekle.':'Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas';
+      }
+
+      const player = {
+        name: 'SEN (OYUNCU)',
+        team: 'blue',
+        classId: 'assault',
+        nextClassId: null,
+        slot: 1,
+        hp: 100,
+        maxHp: 100,
+        sp: 100,
+        maxSp: 100,
+        alive: true,
+        respawnTimer: 0,
+        kills: 0,
+        deaths: 0,
+        pos: new THREE.Vector3(0, 0, 50),
+        vel: new THREE.Vector3(0, 0, 0),
+        yaw: 0,
+        pitch: 0,
+        grounded: true,
+        crouching: false,
+        sprinting: false,
+        ads: false,
+        scopeStage: 0,
+        fireCooldown: 0,
+        reloading: false,
+        reloadTimer: 0,
+        reloadDuration: 0,
+        reloadStageTriggered: { mid: false, end: false },
+        ammoState: {},
+        spreadCurrent: 0.005,
+        recoilVelPitch: 0,
+        recoilVelYaw: 0,
+        recoilRecoveryPitch: 0,
+        recoilRecoveryYaw: 0,
+        recoilRecoveryDelayTimer: 0,
+        consecutiveShots: 0,
+        recoilResetTimer: 0,
+        fovKickCurrent: 0,
+        sprintStopTimer: 0,
+        wasSprinting: false,
+        vmOffsetZ: 0,
+        vmOffsetY: 0,
+        vmRotX: 0,
+        vmRotY: 0,
+        vmRotZ: 0,
+        vmVelZ: 0,
+        vmVelY: 0,
+        vmVelRotX: 0,
+        vmVelRotY: 0,
+        vmVelRotZ: 0,
+        recoilKickZ: 0,
+        recoilRotX: 0,
+        slideKick: 0,
+        boltAnimTimer: 0,
+        switchAnim: 0,
+        knifeSwingTimer: 0,
+        rollTimer: 0,
+        rollDir: 0,
+        bobTimer: 0,
+        stepTimer: 0,
+        smoothMoveIntensity: 0
+      };
+
+      let foReloadCancelUntil=0;
+      function foReloadUiText(actor,now,cancelUntil){
+        if(!actor.alive)return '';
+        if(actor.reloading){const pct=Math.max(0,Math.min(100,Math.floor((1-actor.reloadTimer/Math.max(.01,actor.reloadDuration))*100)));return 'ŞARJÖR DEĞİŞİYOR · %'+pct;}
+        return now<cancelUntil?'DOLDURMA İPTAL EDİLDİ':'';
+      }
+      function getCurrentWeapon() {
+        const slots=foFactionSlots(player.team,player.classId);
+        const wId=slots[player.slot];
+        return wId ? WEAPONS[wId] : null;
+      }
+
+      function initPlayerLoadout(classId) {
+        foReloadCancelUntil=0;
+        if (typeof droneSystem !== 'undefined') {
+          droneSystem.onOperatorInterrupted('player');
+        }
+        player.classId = classId;
+        const slots=foFactionSlots(player.team,classId);
+        player.ammoState = {};
+        [1, 2, 3, 4].forEach((s) => {
+          const wId = slots[s];
+          if (wId) {
+            const w = WEAPONS[wId];
+            player.ammoState[wId] = {
+              mag: w.magSize,
+              reserve: w.reserveMax
+            };
+          }
+        });
+        player.slot = 1;
+        player.reloading = false;
+        player.ads = false;
+        player.scopeStage = 0;
+        player.consecutiveShots = 0;
+        player.recoilVelPitch = 0;
+        player.recoilVelYaw = 0;
+        player.recoilRecoveryPitch = 0;
+        player.recoilRecoveryYaw = 0;
+        player.recoilRecoveryDelayTimer = 0;
+        player.fovKickCurrent = 0;
+        player.vmOffsetZ = 0;
+        player.vmOffsetY = 0;
+        player.vmRotX = 0;
+        player.vmRotY = 0;
+        player.vmRotZ = 0;
+        player.vmVelZ = 0;
+        player.vmVelY = 0;
+        player.vmVelRotX = 0;
+        player.vmVelRotY = 0;
+        player.vmVelRotZ = 0;
+        player.boltAnimTimer = 0;
+        player.switchAnim = 1.0;
+        updateSniperScopeUI();
+        buildViewmodel(slots[1]);
+        updateHUD();
+      }
+
+      function switchSlot(slotNum) {
+        if (!player.alive) return;
+        if (typeof droneSystem !== 'undefined' && droneSystem.isPlayerControlling()) return;
+        const slots = foFactionSlots(player.team,player.classId);
+        if (!slots[slotNum]) return;
+
+        // If slot 4 is DRONE and already selected, pressing 4 again launches drone if 1/1 charge available
+        if (slotNum === 4 && slots[4] === 'drone' && player.slot === 4) {
+          if (typeof droneSystem !== 'undefined') {
+            droneSystem.tryDeployPlayerDrone();
+          }
+          return;
+        }
+
+        if (player.slot === slotNum && !player.reloading) return;
+
+        if(player.reloading)foReloadCancelUntil=performance.now()+850;
+        player.slot = slotNum;
+        player.reloading = false;
+        player.ads = false;
+        player.scopeStage = 0;
+        player.consecutiveShots = 0;
+        player.recoilVelPitch = 0;
+        player.recoilVelYaw = 0;
+        player.recoilRecoveryPitch = 0;
+        player.recoilRecoveryYaw = 0;
+        player.recoilRecoveryDelayTimer = 0;
+        player.fovKickCurrent = 0;
+        player.vmOffsetZ = 0;
+        player.vmOffsetY = 0;
+        player.vmRotX = 0;
+        player.vmRotY = 0;
+        player.vmRotZ = 0;
+        player.vmVelZ = 0;
+        player.vmVelY = 0;
+        player.vmVelRotX = 0;
+        player.vmVelRotY = 0;
+        player.vmVelRotZ = 0;
+        player.boltAnimTimer = 0;
+        player.switchAnim = 1.0;
+        document.getElementById('reload-indicator').classList.add('hidden');
+        updateSniperScopeUI();
+        buildViewmodel(slots[slotNum]);
+        updateHUD();
+      }
+
+      // RD-034: match the existing primary-pointer touch UI.
+      function foUsesTouchControls(){return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;}
+      function foScopeControlText(stage,touch){
+        const key=touch?'NİŞAN':'SAĞ TIK';
+        return stage===1?'ZOOM: 4.0X ['+key+': 10.0X]':'ZOOM: 10.0X ['+key+': KAPAT]';
+      }
+      function foDroneControlText(armed,touch){
+        if(touch)return armed?'HIZLI MOD · SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · PATLAT · R GERİ ÇAĞIR':'SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · İŞARET · HIZLI MOD · PATLAT · R GERİ ÇAĞIR';
+        return armed?'HIZLI MOD  ·  WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  SAĞ TIK/ÇARPMA PATLAT  ·  R GERİ ÇAĞIR':'WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR';
+      }
+      function foDroneTargetText(cand,canSpot,feedback,now,touch){
+        if(feedback&&feedback.id===cand.id&&now<feedback.until)return 'İŞARETLENDİ: '+cand.name;
+        return (canSpot?(touch?'[İŞARET] ':'[F] '):'GÖRÜLDÜ · ')+cand.name+' ('+Math.round(cand.dist)+'m)';
+      }
+      function updateSniperScopeUI() {
+        const scopeEl = document.getElementById('sniper-scope');
+        const chEl = document.getElementById('crosshair');
+        const labelEl = document.getElementById('scope-zoom-label');
+        const w = getCurrentWeapon();
+
+        if (typeof droneSystem !== 'undefined' && droneSystem.isPlayerControlling()) {
+          scopeEl.style.display = 'none';
+          chEl.style.opacity = '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = false;
+          return;
+        }
+
+        if (w && w.category === 'sniper' && player.scopeStage > 0 && player.alive) {
+          scopeEl.style.display = 'block';
+          chEl.style.opacity = '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = false;
+          labelEl.textContent = foScopeControlText(player.scopeStage,foUsesTouchControls());
+        } else {
+          scopeEl.style.display = 'none';
+          chEl.style.opacity = player.alive ? '1' : '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = player.alive;
+        }
+      }
+

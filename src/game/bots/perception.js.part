@@ -1,0 +1,443 @@
+      // =========================================================================
+      // 10B. BOT PERCEPTION 3A — VISION CONE, TARGET HYSTERESIS, MEMORY & REACTION
+      // =========================================================================
+      const BOT_PERCEPTION_INTERVAL = 0.12;
+      const _percEyeVec = new THREE.Vector3();
+
+      function clearDeadTargetMemory(deadEntityId) {
+        if (!deadEntityId) return;
+        droneSystem.clearDeadTargetSpots(deadEntityId);
+        delete TEAM_INTEL.blue.sightings[deadEntityId];
+        delete TEAM_INTEL.red.sightings[deadEntityId];
+        ['blue', 'red'].forEach((team) => {
+          const alerts = TEAM_INTEL[team].retreatAlerts;
+          for (let k = alerts.length - 1; k >= 0; k--) {
+            if (alerts[k].threatId === deadEntityId || alerts[k].allyId === deadEntityId) {
+              alerts.splice(k, 1);
+            }
+          }
+        });
+
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (b.suppressThreatId === deadEntityId) {
+            b.suppressTargetPos = null;
+            b.suppressThreatId = null;
+            b.suppressFireTimer = 0;
+          }
+          if (b.targetId === deadEntityId) {
+            b.targetId = null;
+            b.visibleEnemy = null;
+            b.reactionTimer = 0;
+            b.targetLockTimer = 0;
+            b.lastKnownEnemyPos = null;
+            b.memoryTargetId = null;
+            b.investigateTimer = 0;
+            b.coverNode = -1;
+            b.coverPhase = 'NONE';
+            if (b.alive && (b.state === 'ENGAGE' || b.state === 'INVESTIGATE' || b.state === 'TAKE_COVER')) {
+              b.state = 'ADVANCE';
+              b.stateLockTimer = 0;
+            }
+          } else if (b.memoryTargetId === deadEntityId) {
+            b.lastKnownEnemyPos = null;
+            b.memoryTargetId = null;
+            b.investigateTimer = 0;
+            b.coverNode = -1;
+            b.coverPhase = 'NONE';
+            if (b.alive && (b.state === 'INVESTIGATE' || b.state === 'TAKE_COVER')) {
+              b.state = 'ADVANCE';
+              b.stateLockTimer = 0;
+            }
+          }
+        }
+      }
+
+      function isEntityStillAlive(entityId) {
+        if (!entityId) return false;
+        if (entityId === 'player') return player.alive;
+        for (let i = 0; i < bots.length; i++) {
+          if (bots[i].id === entityId) return bots[i].alive;
+        }
+        return false;
+      }
+
+      function getLiveEntitySnapshot(entityId) {
+        if (!entityId) return null;
+        if (entityId === 'player') {
+          if (!player.alive) return null;
+          const pw = getCurrentWeapon();
+          const playerEye = droneSystem.isPlayerControlling()
+            ? new THREE.Vector3(player.pos.x, player.pos.y + 1.52, player.pos.z)
+            : camera.position;
+          return {
+            id: 'player',
+            pos: player.pos,
+            eye: playerEye,
+            hp: player.hp,
+            rolling: player.rollTimer > 0,
+            crouching: player.crouching,
+            isFiring: !droneSystem.isPlayerControlling() && player.fireCooldown > 0 && pw && pw.category !== 'melee',
+            isSprinting: !droneSystem.isPlayerControlling() && player.sprinting,
+            yaw: player.yaw + Math.PI,
+            isPlayer: true
+          };
+        }
+        for (let i = 0; i < bots.length; i++) {
+          const other = bots[i];
+          if (other.id === entityId) {
+            if (!other.alive) return null;
+            return {
+              id: other.id,
+              pos: other.pos,
+              eye: new THREE.Vector3(other.pos.x, other.pos.y + 1.48, other.pos.z),
+              hp: other.hp,
+              rolling: false,
+              crouching: other.crouchAmt > 0.5,
+              isFiring: other.muzzleTimer > 0,
+              isSprinting: other.state === 'ADVANCE' || other.state === 'RETREAT',
+              yaw: other.upperYaw,
+              isPlayer: false
+            };
+          }
+        }
+        return null;
+      }
+
+      // V86: distant visible contacts are valid for every infantry class.
+      function botVisualRange(classId,crouching){
+        const range=classId==='sniper'?100:classId==='assault'||classId==='heavy'?82:72;
+        return range*(crouching?.84:1);
+      }
+      function evaluateCandidatePerception(bot, botEye, cand) {
+        const dx = cand.pos.x - bot.pos.x;
+        const dz = cand.pos.z - bot.pos.z;
+        const horizDist = Math.hypot(dx, dz);
+        const maxRange = botVisualRange(bot.classId,cand.crouching);
+
+        if (horizDist > maxRange) return null;
+
+        const dy = cand.eye.y - botEye.y;
+        const vertAngle = Math.atan2(Math.abs(dy), Math.max(0.25, horizDist));
+        if (vertAngle > 1.15) return null;
+
+        const legYaw=Number.isFinite(bot.legYaw)?bot.legYaw:bot.upperYaw;
+        const twist=Math.atan2(Math.sin(bot.upperYaw-legYaw),Math.cos(bot.upperYaw-legYaw));
+        const renderedYaw=legYaw+Math.max(-1.15,Math.min(1.15,twist));
+        const lookX = Math.sin(renderedYaw);
+        const lookZ = Math.cos(renderedYaw);
+        const invDist = 1 / Math.max(0.0001, horizDist);
+        const dirX = dx * invDist;
+        const dirZ = dz * invDist;
+        const dot = Math.max(-1, Math.min(1, lookX * dirX + lookZ * dirZ));
+        const angleRad = Math.acos(dot);
+
+        const primaryHalfFov = bot.classId === 'sniper' ? 0.77 : 1.01;
+        const peripheralHalfFov = 1.71;
+        const peripheralMaxDist = (cand.isFiring || cand.isSprinting) ? 18.0 : 11.5;
+
+        const inPrimaryCone = angleRad <= primaryHalfFov;
+        const inPeripheralCone = !inPrimaryCone && angleRad <= peripheralHalfFov && horizDist <= peripheralMaxDist;
+        const inCloseProximity = horizDist <= (cand.isFiring ? 9.0 : 4.2);
+
+        if (!inPrimaryCone && !inPeripheralCone && !inCloseProximity) {
+          return null;
+        }
+
+        if (!hasLineOfSight(botEye, cand.eye)) {
+          return null;
+        }
+
+        return {
+          dist: horizDist,
+          angleRad,
+          inPrimaryCone
+        };
+      }
+
+      function computeReactionDelay(bot, percInfo) {
+        const baseDelay = bot.classId === 'sniper' ? 0.19 : bot.classId === 'heavy' ? 0.27 : 0.23;
+        const angleFactor = Math.min(0.18, (percInfo.angleRad / Math.PI) * 0.24);
+        const distFactor = Math.min(0.08, (percInfo.dist / 60) * 0.08);
+        const alertMult = bot.alertTimer > 0 ? 0.50 : 1.0;
+        return (baseDelay + angleFactor + distFactor) * alertMult *
+          getBotSkillProfile(bot).reactionScale;
+      }
+
+      function scoreEnemyCandidate(bot, cand, percInfo, targetClaimCounts) {
+        let score = percInfo.dist;
+        score += percInfo.angleRad * 4.5;
+
+        const toBotX = (bot.pos.x - cand.pos.x) / Math.max(0.1, percInfo.dist);
+        const toBotZ = (bot.pos.z - cand.pos.z) / Math.max(0.1, percInfo.dist);
+        const candLookX = Math.sin(cand.yaw);
+        const candLookZ = Math.cos(cand.yaw);
+        const threatDot = toBotX * candLookX + toBotZ * candLookZ;
+        if (threatDot > 0.72) score -= 5.5;
+        if (cand.isFiring) score -= 3.5;
+
+        if (cand.hp < 35) score -= 5.0;
+
+        // V64: the frame's claim count includes this bot's own existing
+        // target. Only other teammates should contribute to the spread penalty.
+        score += botTargetClaimPenalty(bot,cand.id,targetClaimCounts);
+
+        // A briefly occluded, now visibly reacquired contact is preferred
+        // modestly over an otherwise equivalent new one. No hidden target
+        // or aim progress is restored; perception and reaction gates still apply.
+        const recent = bot.contactOpportunity;
+        if (!bot.targetId && recent && cand.id === recent.id) {
+          const age = botAiClockSec - recent.lastSeen;
+          if (age >= 0 && age <= 0.65) score -= 4.0 * (1 - age / 0.65);
+        }
+
+        if (cand.id === bot.targetId && bot.targetLockTimer > 0) {
+          score -= 11.0;
+        }
+
+        return score;
+      }
+
+      // V71C: a change in teammate allocation alone must not eject an
+      // otherwise equivalent, still-visible contact after its lock expires.
+      function botTargetClaimPenalty(bot,id,counts){
+        return Math.max(0,(counts[id]||0)-(id===bot.targetId?1:0))*8.5;
+      }
+      function botHasMeaningfulTargetImprovement(bot,bestId,bestScore,retainedId,retainedScore,counts){
+        if(!(bestScore<retainedScore-9))return false;
+        const bestPersonal=bestScore-botTargetClaimPenalty(bot,bestId,counts);
+        const retainedPersonal=retainedScore-botTargetClaimPenalty(bot,retainedId,counts);
+        return bestPersonal<retainedPersonal-3;
+      }
+
+      // V47: Reacquiring a target should not discard a genuinely protected
+      // cover location. Safety first: close threats and exposed cover still
+      // force fresh tactical selection, without affecting aim or target lock.
+      function isCoverSafeForNewVisibleTarget(bot, cand) {
+        if (!bot || !cand || bot.coverNode < 0 ||
+            bot.coverPhase === 'NONE' || !cand.pos || !cand.eye) return false;
+        const node = NAV_NODES[bot.coverNode];
+        if (!node) return false;
+        // V49: V47's straight-line clock can expire during a valid A* wall
+        // detour. Preserve V47 for bots without a V48 route clock, but give a
+        // genuinely progressing cover route a bounded extension. Concealment
+        // against the NEW visible target is still checked below every time.
+        const audit = bot._coverAudit;
+        if (bot.coverPhase === 'MOVE_TO_COVER' && audit &&
+            audit.node === bot.coverNode) {
+          const age = botAiClockSec - audit.since;
+          const directExpired = botAiClockSec - audit.lastProgressAt >= 2.25 ||
+                                age >= 6.2;
+          const routeAgo = botAiClockSec - audit.routeLastProgressAt;
+          // Only credit progress on the CURRENT cover path. A recent clock
+          // from another objective must not keep an unreachable old cover.
+          const routeAttached = Array.isArray(bot.path) &&
+            bot.path.length > 0 && bot.path[bot.path.length-1] === bot.coverNode;
+          const nearlyArrived = Number.isFinite(audit.routeBestDistance) &&
+            audit.routeBestDistance < 9;
+          // A small wall detour may override V47's direct-distance clock,
+          // but not its 6.2s budget. Only a bot almost at cover gets a
+          // final one-second extension; 7.2s is a hard upper limit.
+          // Collision recovery takes precedence over target stickiness.
+          // V48 may already be escaping a wall or rejecting a route node.
+          const obstacleRecovery = (bot.stuckFailures||0) > 0 ||
+            (bot.unstuckTimer||0) > 0 ||
+            (Number.isInteger(bot.blockedNode) && bot.blockedNode >= 0 &&
+             (bot.blockedNodeTimer||0) > 0);
+          const routeMoving = !obstacleRecovery &&
+            Number.isFinite(audit.routeLastProgressAt) &&
+            routeAgo >= 0 && routeAgo < 1.6 && routeAttached &&
+            age >= 0 && (age < 6.2 || (age < 7.2 && nearlyArrived));
+          if (directExpired && !routeMoving) return false;
+        }
+        const range = Math.hypot(cand.pos.x-bot.pos.x,cand.pos.z-bot.pos.z);
+        if (!Number.isFinite(range) || range < 9) return false;
+        const crouchEye = new THREE.Vector3(node.x,node.y+0.92,node.z);
+        return !hasLineOfSight(cand.eye,crouchEye);
+      }
+
+      function updateBotPerception(bot, dt, targetClaimCounts) {
+        _percEyeVec.set(bot.pos.x, bot.pos.y + 1.48, bot.pos.z);
+
+        if (bot.alertTimer > 0) {
+          bot.alertTimer = Math.max(0, bot.alertTimer - dt);
+          if (bot.alertTimer <= 0) bot.alertPos = null;
+        }
+        if (bot.targetLockTimer > 0) {
+          bot.targetLockTimer = Math.max(0, bot.targetLockTimer - dt);
+        }
+
+        if (bot.visibleEnemy && !isEntityStillAlive(bot.visibleEnemy.id)) {
+          clearDeadTargetMemory(bot.visibleEnemy.id);
+        }
+
+        bot.perceptionTimer -= dt;
+        const runFullScan = bot.perceptionTimer <= 0;
+
+        if (runFullScan) {
+          bot.perceptionTimer = BOT_PERCEPTION_INTERVAL;
+          const hadVisible = !!bot.visibleEnemy;
+          const prevTargetId = bot.targetId;
+
+          let bestCand = null;
+          let bestPerc = null;
+          let bestScore = Infinity;
+          let retainedCand = null;
+          let retainedPerc = null;
+          let retainedScore = Infinity;
+
+          if (player.alive && player.team !== bot.team) {
+            const pCand = getLiveEntitySnapshot('player');
+            if (pCand) {
+              const pPerc = evaluateCandidatePerception(bot, _percEyeVec, pCand);
+              if (pPerc) {
+                const s = scoreEnemyCandidate(bot, pCand, pPerc, targetClaimCounts);
+                if (pCand.id === prevTargetId) {
+                  retainedCand = pCand;
+                  retainedPerc = pPerc;
+                  retainedScore = s;
+                }
+                if (s < bestScore) {
+                  bestScore = s;
+                  bestCand = pCand;
+                  bestPerc = pPerc;
+                }
+              }
+            }
+          }
+
+          for (let j = 0; j < bots.length; j++) {
+            const other = bots[j];
+            if (!other.alive || other.team === bot.team) continue;
+            const bCand = getLiveEntitySnapshot(other.id);
+            if (!bCand) continue;
+            const bPerc = evaluateCandidatePerception(bot, _percEyeVec, bCand);
+            if (bPerc) {
+              const s = scoreEnemyCandidate(bot, bCand, bPerc, targetClaimCounts);
+              if (bCand.id === prevTargetId) {
+                retainedCand = bCand;
+                retainedPerc = bPerc;
+                retainedScore = s;
+              }
+              if (s < bestScore) {
+                bestScore = s;
+                bestCand = bCand;
+                bestPerc = bPerc;
+              }
+            }
+          }
+
+          // Keep a confirmed target while it remains visible. Permit a
+          // significantly better target or an immediate close-range threat
+          // to override it, avoiding scan-to-scan target flicker.
+          if (bestCand && retainedCand && bestCand.id !== retainedCand.id) {
+            const urgentThreat = bestPerc.dist < 6.5 && bestPerc.dist + 5 < retainedPerc.dist;
+            const meaningfulImprovement = botHasMeaningfulTargetImprovement(bot,
+              bestCand.id,bestScore,retainedCand.id,retainedScore,targetClaimCounts);
+            if (!urgentThreat && (bot.targetLockTimer > 0 || !meaningfulImprovement)) {
+              bestCand = retainedCand;
+              bestPerc = retainedPerc;
+              bestScore = retainedScore;
+            }
+          }
+
+          if (bestCand) {
+            if (bestCand.id !== prevTargetId) {
+              // Retain cover only when it also conceals the soldier from
+              // this newly sighted target. Never use old cover against an
+              // immediate close threat or an exposed crouch position.
+              if (!isCoverSafeForNewVisibleTarget(bot,bestCand)) {
+                if (bot.coverNode >= 0 && typeof recordBotMetric === 'function')
+                  recordBotMetric(bot,'coverTargetReevaluations');
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+                bot.coverSearchCooldown = 0;
+              } else {
+                recordBotMetric(bot,'coverRetentions');
+                // Count only holds that V47 would have ended. This tells us
+                // whether V49 improves cover consistency in real matches.
+                const audit=bot._coverAudit;
+                if (bot.coverPhase === 'MOVE_TO_COVER' && audit &&
+                    audit.node === bot.coverNode &&
+                    (botAiClockSec-audit.lastProgressAt >= 2.25 ||
+                     botAiClockSec-audit.since >= 6.2))
+                  typeof recordBotMetric === 'function' &&
+                    recordBotMetric(bot,'coverRouteRetentions');
+              }
+              bot.targetId = bestCand.id;
+              bot.targetLockTimer = 2.4;
+              bot.reactionTimer = 0;
+              bot.reactionRequired = hadVisible
+                ? 0.11 * getBotSkillProfile(bot).reactionScale
+                : computeReactionDelay(bot, bestPerc);
+              bot.aimSettleTimer = 0;
+              resetBotAimTracking(bot);
+            }
+            // Snapshot observed positions; never retain mutable references
+            // to enemy world coordinates after losing visual contact.
+            bot.visibleEnemy = {
+              ...bestCand,
+              pos: bestCand.pos.clone(),
+              eye: bestCand.eye.clone()
+            };
+            bot.lastKnownEnemyPos = bestCand.pos.clone();
+            bot.memoryTargetId = bestCand.id;
+            bot.investigateTimer = 5.5;
+            bot.alertPos = null;
+            bot.alertTimer = 0;
+            reportTeamVisualSighting(bot.team, bot.squadId, bot.id, bestCand.id, bestCand.pos);
+          } else {
+            if (bot.visibleEnemy && bot.lastKnownEnemyPos) {
+              // lastKnownEnemyPos was frozen at last validated sighting.
+              // Do NOT read live entity positions while visibility is lost.
+              bot.memoryTargetId = bot.visibleEnemy.id;
+              bot.investigateTimer = 5.5;
+            }
+            bot.visibleEnemy = null;
+            bot.targetId = null;
+            bot.reactionTimer = 0;
+            bot.aimSettleTimer = 0;
+            resetBotAimTracking(bot);
+            bot.targetLockTimer = 0;
+          }
+        } else if (bot.visibleEnemy) {
+          const liveTarget = getLiveEntitySnapshot(bot.visibleEnemy.id);
+          if (!liveTarget || !evaluateCandidatePerception(bot, _percEyeVec, liveTarget)) {
+            if (bot.visibleEnemy && bot.lastKnownEnemyPos) {
+              // lastKnownEnemyPos was frozen at last validated sighting.
+              // Do NOT read live entity positions while visibility is lost.
+              bot.memoryTargetId = bot.visibleEnemy.id;
+              bot.investigateTimer = 5.5;
+            }
+            bot.visibleEnemy = null;
+            bot.targetId = null;
+            bot.reactionTimer = 0;
+            bot.aimSettleTimer = 0;
+            resetBotAimTracking(bot);
+            bot.targetLockTimer = 0;
+          } else {
+            bot.visibleEnemy = {
+              ...liveTarget,
+              pos: liveTarget.pos.clone(),
+              eye: liveTarget.eye.clone()
+            };
+            bot.lastKnownEnemyPos = liveTarget.pos.clone();
+            bot.memoryTargetId = liveTarget.id;
+            reportTeamVisualSighting(bot.team, bot.squadId, bot.id, liveTarget.id, liveTarget.pos);
+          }
+        }
+
+        if (!bot.visibleEnemy && (!bot.lastKnownEnemyPos || bot.investigateTimer <= 0)) {
+          const shared = getSharedTeamSighting(bot, botAiClockSec);
+          if (shared) {
+            bot.lastKnownEnemyPos = shared.pos;
+            bot.memoryTargetId = shared.targetId;
+            bot.investigateTimer = shared.remainingTtl;
+          }
+        }
+
+        if (bot.visibleEnemy) {
+          bot.reactionTimer += dt;
+        }
+      }
+

@@ -1,0 +1,601 @@
+      // =========================================================================
+      // 16. HUD, 2D RADAR, SCOREBOARD, INPUTS & MAIN ANIMATION LOOP
+      // =========================================================================
+      const radarCanvas = document.getElementById('radar-canvas');
+      const rctx = radarCanvas.getContext('2d');
+
+      // FO_F316_BEGIN helper
+      // V313–V314: presentation-only class identity and equipment state.
+      const FO_F316_IDENTITIES=Object.freeze({
+        assault:Object.freeze({label:'Hücum',color:'#c4c9b1'}),
+        medic:Object.freeze({label:'Sıhhiye',color:'#c3b4a9'}),
+        engineer:Object.freeze({label:'Drone operatörü',color:'#a9c5c8'}),
+        sniper:Object.freeze({label:'Keskin nişancı',color:'#b3c3aa'}),
+        heavy:Object.freeze({label:'Ağır piyade',color:'#cabd9e'})
+      });
+      function foF316EquipmentStatus(actor,classes,weapons,droneCharges=0,droneActive=false,factionSlots=null){
+        const id=(factionSlots||classes[actor.classId]?.slots)?.[4],w=id&&weapons[id];
+        if(!w)return {id:null,label:'—',state:'none',hint:'Bu sınıfta özel ekipman yok',opacity:.35};
+        if(w.category==='drone'){
+          const max=w.magSize,remaining=Math.max(0,Math.min(max,Number.isFinite(droneCharges)?droneCharges:0));
+          return {id,label:droneActive?'AKTİF':remaining>0?remaining+'/'+max:'0/'+max,
+            state:droneActive?'active':remaining>0?'ready':'empty',
+            hint:droneActive?'Drone aktif':remaining>0?'Drone hazır':'Yeni canda tekrar hazır',opacity:remaining>0||droneActive?1:.68};
+        }
+        const ammo=actor.ammoState?.[id];
+        if(!ammo||!Number.isFinite(ammo.mag)||!Number.isFinite(ammo.reserve))
+          return {id,label:'—',state:'unknown',hint:'Ekipman bilgisi hazır değil',opacity:.68};
+        const mag=Math.max(0,ammo.mag),reserve=Math.max(0,ammo.reserve);
+        if(w.category==='rocket'){
+          const loading=actor.slot===4&&actor.reloading;
+          const state=loading?'loading':mag>0?'ready':reserve>0?'reload':'empty';
+          return {id,label:loading?'DOLUYOR':mag+'+'+reserve,state,
+            hint:loading?'Yeniden dolduruluyor':mag>0?'Hazır / yedek mühimmat':reserve>0?'Yeniden doldur':'Mühimmat kalmadı',
+            opacity:state==='empty'?.68:1};
+        }
+        return {id,label:mag+'/'+w.magSize,state:mag>0?'ready':'empty',hint:mag>0?'Kalan ekipman: '+mag:'Ekipman tükendi',opacity:mag>0?1:.68};
+      }
+      function foF316ApplyHud(actor,classes,weapons,drone,doc,factionSlots=null){
+        const badge=doc.getElementById('hud-class-badge'),identity=FO_F316_IDENTITIES[actor.classId];
+        if(badge&&identity){
+          badge.style.color=identity.color;badge.style.borderColor=identity.color+'66';
+          badge.title=identity.label;
+        }
+        const isDrone=(factionSlots||classes[actor.classId]?.slots)?.[4]==='drone';
+        const status=foF316EquipmentStatus(actor,classes,weapons,isDrone?drone.getRemainingCharges('player'):0,isDrone&&drone.isPlayerControlling(),factionSlots);
+        const box=doc.getElementById('slot-box-4'),sub=doc.getElementById('slot-sub-4');
+        if(!box||!sub)return;
+        // Preserve the established drone label and controls; improve other class slots.
+        if(!isDrone){
+          sub.textContent=status.label;
+          sub.style.color=status.state==='empty'||status.state==='reload'||status.state==='loading'?'#d3b786':'';
+          sub.className='';
+          box.style.opacity=String(status.opacity);
+        }else sub.style.color='';
+        box.title=status.hint;
+      }
+      const foF316RenderRestore=[];
+      function foF316BeginEquipmentRender(actor,refs,medkits,drone){
+        if(foF316RenderRestore.length)foF316RestoreEquipmentRender();
+        // Existing local controller bar only; no drone geometry or collision changes.
+        const bar=refs?.foF316DroneStatus;
+        if(bar&&actor.alive&&actor.classId==='engineer'&&actor.slot===4){
+          const available=drone.getRemainingCharges('player')>0;
+          foF316RenderRestore.push([bar.scale,'x',bar.scale.x]);
+          bar.scale.x*=available?1:.16;
+        }
+        // Existing friendly healing ring fades near expiration but remains readable.
+        for(const kit of medkits){
+          const mat=kit.ring?.material;
+          if(!mat||kit.team!==actor.team||!Number.isFinite(kit.life))continue;
+          const factor=.45+.55*Math.max(0,Math.min(1,kit.life/4));
+          if(factor===1)continue;
+          foF316RenderRestore.push([mat,'opacity',mat.opacity]);mat.opacity*=factor;
+        }
+      }
+      function foF316RestoreEquipmentRender(){
+        for(let i=foF316RenderRestore.length-1;i>=0;i--){
+          const [obj,key,value]=foF316RenderRestore[i];obj[key]=value;
+        }
+        foF316RenderRestore.length=0;
+      }
+
+      // FO_F316_END helper
+      // FO_G320_BEGIN helper
+      // V317–V320: mode-specific presentation, never an objective state transition.
+      function foG320DeathmatchPresentation(state,target,team){
+        const own=team==='red'?state.scoreRed:state.scoreBlue,other=team==='red'?state.scoreBlue:state.scoreRed;
+        const diff=own-other,remaining=Math.max(0,target-own);
+        const lead=diff>0?'ÖNDE +'+diff:diff<0?'GERİDE '+Math.abs(diff):'BERABERE';
+        const label=state.ended?'MAÇ BİTTİ':remaining<=5&&remaining>0?lead+' · '+remaining+' KALDI':lead;
+        return {label,remaining,color:diff>0?'#a9c4b3':diff<0?'#d1b6a0':'#b9c5ca',
+          hint:'Takımının hedefe kalan elemesi: '+remaining+' / '+target};
+      }
+      function foG320BombPresentation(bomb,rules,blue,red,context=null){
+        const alive=blue+'–'+red+' CANLI';
+        if(bomb.phase==='ended')return {label:alive+' · TUR BİTTİ',hint:bomb.reason||'Tur bitti',color:'#b9c5ca',planted:false,seconds:null};
+        const planted=bomb.phase==='planted',site=bomb.site?.id||'',actionSite=bomb.actionSite||'';
+        const limit=planted?rules.defuseSeconds:rules.plantSeconds;
+        const pct=Math.max(0,Math.min(100,Math.floor((Number.isFinite(bomb.progress)?bomb.progress:0)/limit*100)));
+        const secs=planted?Math.max(0,Math.ceil(bomb.seconds)):null;
+        let action=planted?(bomb.actor?'ÇÖZME %'+pct:'BOMBA '+site):bomb.actor?'KURMA '+actionSite+' %'+pct:'A / B · BÖLGEDE DUR';
+        if(context){
+          const hold=context.touch?'GÖREVİ BASILI TUT':'F BASILI TUT';
+          if(!context.alive)action=planted||bomb.actor?action+' · TAKIMINI İZLE':'TAKIMINI İZLE';
+          else if(bomb.actor&&bomb.actor!=='player'&&context.team===(planted?'red':'blue'))action='TAKIM '+action;
+          else if(!bomb.actor){
+            if(planted)action=context.team==='blue'?'BOMBA '+site+' · BOMBAYI KORU':context.atSite&&!context.drone?'BOMBA '+site+' · '+hold+' · ÇÖZ':'BOMBA '+site+' · BOMBAYI ÇÖZ';
+            else action=context.team==='red'?'A / B · BÖLGELERİ SAVUN':context.atSite&&!context.drone?hold+' · BOMBA KUR':'A / B BÖLGESİNE GİT';
+          }
+        }
+        const label=alive+' · '+action;
+        const hint=context?action:planted?'Bomba '+site+' · '+secs+' sn kaldı'+(bomb.actor?' · Çözme %'+pct:''):bomb.actor?'Bomba '+actionSite+' kuruluyor: %'+pct:'A veya B bölgesine gir ve dur';
+        return {label,hint,planted,seconds:secs,color:planted&&secs<=10?'#e2b3a2':planted?'#d8c39d':'#b9c5ca'};
+      }
+      const foG320DefaultSpectatorHint='[C] Serbest / Takım · [Sol/Sağ tık] Önceki / Sonraki · WASD / Space / Ctrl';
+      function foG320Write(el,key,value){
+        if(el&&el[key]!==value)el[key]=value;
+      }
+      function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
+        const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
+        if(!status||!timer)return;
+        const mode=state.mode,owned=mode==='deathmatch'||mode==='bomb';
+        if(owned){
+          let p;
+          if(mode==='deathmatch')p=foG320DeathmatchPresentation(state,target,actor.team);
+          else{
+            // RD-014: the human may belong to either faction.
+            let blue=actor.alive&&actor.team==='blue'?1:0,red=actor.alive&&actor.team==='red'?1:0;
+            for(const b of teamBots)if(b.alive){if(b.team==='blue')blue++;else if(b.team==='red')red++;}
+            p=foG320BombPresentation(bomb,rules,blue,red,context);
+          }
+          const show=state.started||mode==='bomb';
+          status.classList.toggle('hidden',!show);
+          foG320Write(status,'textContent',show?p.label:'');
+          foG320Write(status,'title',p.hint);
+          foG320Write(status.style,'color',p.color);
+          foG320Write(status.dataset,'foG320Owned','1');
+          foG320Write(status.dataset,'foG320Last',show?p.label:'');
+          foG320Write(timer.style,'color',p.planted?p.color:'');
+          foG320Write(timer,'title',p.planted?'Bombanın kalan süresi':'Maçın kalan süresi');
+          if(p.planted){
+            const t=p.seconds;
+            foG320Write(timer,'textContent',String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));
+          }
+        }else if(status.dataset.foG320Owned==='1'){
+          // Leave rescue's own live text alone; clear only our stale text/styles.
+          if(status.textContent===status.dataset.foG320Last)status.textContent='';
+          status.style.color='';status.title='';timer.style.color='';timer.title='';
+          delete status.dataset.foG320Owned;delete status.dataset.foG320Last;
+        }
+        const watching=mode==='bomb'&&state.started&&!state.ended&&!actor.alive;
+        const hud=doc.getElementById('hud'),spectatorHud=doc.getElementById('fo-spectator-hud');
+        const hint=spectatorHud?.lastElementChild;
+        if(hud){
+          const panels=[hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')];
+          // Avoid showing the eliminated player's stale ammo/health while watching.
+          for(const el of panels)if(el){
+            if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
+            else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
+          }
+        }
+        if(hint&&watching){
+          const text=spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki';
+          foG320Write(hint,'textContent',text);hint.dataset.foG320Hint='1';
+        }else if(hint?.dataset.foG320Hint==='1'){
+          hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;
+        }
+      }
+
+      // FO_G320_END helper
+      // FO_G324_BEGIN helper
+      // V321–V324: read-only rescue, spectator and match summary presentation.
+      function foG324RescuePresentation(state,rescue,rules,actor,context=null){
+        const captives=rescue.captives||[],total=captives.length||2;
+        let saved=0,carrying=0,knownCarried=0,known=0,ownPickup=null;
+        for(const p of captives){
+          if(p.saved){saved++;continue;}
+          if(p.carrier==='player')carrying++;
+          if(p.discovered){known++;if(p.carrier)knownCarried++;}
+          if(p.actor==='player')ownPickup=p;
+        }
+        let action,color='#b9c5ca';
+        if(state.ended){action=saved===total?'GÖREV TAMAM':'TUR BİTTİ';}
+        else if(!actor.alive){action='TAKIMINI İZLE';}
+        else if(carrying){action='TAHLİYEYE DÖN';color='#a9c4b3';}
+        else if(ownPickup){
+          const pct=Math.max(0,Math.min(100,Math.floor((Number.isFinite(ownPickup.progress)?ownPickup.progress:0)/rules.holdSeconds*100)));
+          action='KURTARMA %'+pct;color='#d8c39d';
+        }else if(actor.team==='red'){action='ESİRLERİ KORU';}
+        else if(context&&context.nearPickupProgress>0){
+          const pct=Math.max(0,Math.min(100,Math.floor(context.nearPickupProgress/rules.holdSeconds*100)));
+          action='TAKIM KURTARIYOR %'+pct;color='#d8c39d';
+        }
+        else if(context&&context.nearCaptive&&!context.drone){action=(context.touch?'GÖREVİ':'F')+' BASILI TUT · ESİRİ AL';}
+        else if(knownCarried){action='TAKIM TAHLİYEDE';color='#a9c4b3';}
+        else if(known){action='ESİRE YAKLAŞ';}
+        else action='ESİRLERİ BUL';
+        // No hidden room, coordinates, carrier identity or undiscovered enemy data.
+        return {label:'ESİR '+saved+'/'+total+' · '+action,color,
+          hint:state.ended?(rescue.reason||action):action,saved,total};
+      }
+      function foG324Clock(seconds,ceil=false){
+        const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
+        return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+      }
+      function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
+        const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
+        const score=state.scoreBlue+' – '+state.scoreRed;
+        const mode=state.mode;
+        let reason,modeName;
+        if(mode==='bomb'){modeName='BOMBA';reason=bomb.reason||'Tur tamamlandı';}
+        else if(mode==='rescue'){modeName='KURTARMA';reason=rescue.reason||'Tur tamamlandı';}
+        else{modeName='ÖLÜM MAÇI';reason=Math.max(state.scoreBlue,state.scoreRed)>=target?'Hedefe ulaşıldı':'Maç süresi doldu';}
+        const personal='Sen: '+actor.kills+' eleme / '+actor.deaths+' ölüm';
+        const objective=mode==='bomb'?'Görev: '+reason+' · ':mode==='rescue'?'Kurtarılan esir: '+(rescue.captives||[]).filter(p=>p.saved).length+'/'+((rescue.captives||[]).length||2)+' · ':'';
+        return {title:modeName+' TAMAMLANDI',result:name+' · '+reason,
+          summary:objective+'Asker – Milis eleme: '+score+' · '+personal,
+          score,modeName};
+      }
+      function foG324SyncModePresentation(state,rescue,rules,actor,spectator,doc,bomb,context=null){
+        const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
+        if(!status||!timer)return;
+        if(state.mode==='rescue'){
+          const p=foG324RescuePresentation(state,rescue,rules,actor,context);
+          status.classList.toggle('hidden',false);
+          foG320Write(status,'textContent',p.label);foG320Write(status,'title',p.hint);
+          foG320Write(status.style,'color',p.color);
+          status.dataset.foG324Owned='1';
+          foG320Write(timer.style,'color','');foG320Write(timer,'title','Kurtarma süresi');
+          foG320Write(timer,'textContent',foG324Clock(state.timeRemaining));
+        }else if(status.dataset.foG324Owned==='1'){
+          // G320 has already written the new mode's status and timer style.
+          delete status.dataset.foG324Owned;
+        }
+        if(state.mode==='bomb'&&state.ended&&state.started){
+          // Once the planted phase ends, preserve the actual objective clock
+          // rather than falling back to the earlier round countdown.
+          const hadPlant=!!bomb?.site;
+          foG320Write(timer,'textContent',foG324Clock(hadPlant?bomb.seconds:state.timeRemaining,hadPlant));
+          foG320Write(timer,'title',hadPlant?'Bomba süresi (tur sonu)':'Maç süresi (tur sonu)');
+        }
+        if(state.mode!=='rescue')return;
+        const watching=state.started&&!state.ended&&!actor.alive;
+        const hud=doc.getElementById('hud'),hint=doc.getElementById('fo-spectator-hud')?.lastElementChild;
+        if(hud)for(const el of [hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')])if(el){
+          // Same ownership token as G320; no double restore on mode change.
+          if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
+          else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
+        }
+        if(hint&&watching){
+          foG320Write(hint,'textContent',spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki');
+          hint.dataset.foG320Hint='1';
+        }else if(hint?.dataset.foG320Hint==='1'){hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;}
+      }
+      function foG324RefreshStart(state,bomb,doc){
+        const planted=state.mode==='bomb'&&bomb.phase==='planted';
+        const t=doc.getElementById('match-timer');
+        if(t){t.textContent=foG324Clock(planted?bomb.seconds:state.timeRemaining,planted);t.style.color=planted?(bomb.seconds<=10?'#e2b3a2':'#d8c39d'):'';}
+        const rule=doc.getElementById('fo-score-rule');
+        if(rule)rule.title=state.mode==='deathmatch'?'50 eleme hedefi':state.mode==='bomb'?'Bomba görevi · tek can':'Kurtarma görevi · tek can';
+      }
+
+      // FO_G324_END helper
+      function foObjectiveUiContext(){
+        const ctx={team:player.team,alive:player.alive,touch:foUsesTouchControls(),drone:droneSystem.isPlayerControlling(),atSite:false,nearCaptive:false};
+        if(!ctx.alive||ctx.drone||matchState.ended)return ctx;
+        if(matchState.mode==='bomb'){
+          const sites=foBomb.phase==='planted'?(foBomb.site?[foBomb.site]:[]):FO_BOMB_SITES;
+          ctx.atSite=sites.some(site=>foBombInside(player,site));
+        }else if(matchState.mode==='rescue'&&player.team==='blue'){
+          const near=foRescue.captives.filter(p=>p.discovered&&!p.saved&&!p.carrier&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
+          ctx.nearCaptive=near.some(p=>!p.actor||p.actor==='player'||!(p.progress>0));
+          ctx.nearPickupProgress=ctx.nearCaptive?0:Math.max(0,...near.filter(p=>p.actor&&p.actor!=='player').map(p=>p.progress||0));
+        }
+        return ctx;
+      }
+      function foSyncClassAvailability(state,doc){
+        const available=state.mode==='deathmatch';
+        const shortcut=doc.getElementById('fo-class-shortcut'),touch=doc.getElementById('btn-touch-class');
+        if(shortcut)shortcut.classList.toggle('hidden',!available);
+        if(touch){touch.classList.toggle('hidden',!available);touch.disabled=!available;}
+      }
+      function foMedkitUiContext(actor,kits,reachable){
+        if(!actor.alive||actor.hp>30||!actor.pos)return '';
+        let nearby=false;
+        for(const kit of kits){
+          if(kit.team!==actor.team||kit.life<=0)continue;
+          if(Math.hypot(actor.pos.x-kit.pos.x,actor.pos.z-kit.pos.z)>2.5)continue;
+          nearby=true;if(reachable(kit.pos,actor.pos))return 'TEDAVİ ALANINDASIN';
+        }
+        return nearby?'TEDAVİ İÇİN ENGELİ / KAT FARKINI AŞ':'';
+      }
+      function foCriticalHealthText(actor,slots,weapons,medkitContext=''){
+        if(!actor.alive||actor.hp>30)return '';
+        const id=slots?.[4],kit=id&&weapons[id];
+        const canHeal=kit?.category==='medkit'&&actor.ammoState?.[id]?.mag>0;
+        return 'KRİTİK CAN!'+(medkitContext?' · '+medkitContext:canHeal?' · MEDKIT HAZIR':'');
+      }
+      function foSyncHudPriority(state,team,doc){
+        const board=doc.getElementById('fo-live-scoreboard');
+        const objective=state.mode==='bomb'||state.mode==='rescue';
+        if(board)board.dataset.objective=objective?'1':'0';
+        const rule=doc.getElementById('fo-score-rule');
+        if(rule)foG320Write(rule,'textContent',objective?(state.mode==='bomb'?'BOMBA · TEK CAN':'ESİR · TEK CAN'):'HEDEF: 50');
+        for(const [id,label] of [['blue','ASKER'],['red','MİLİS']]){
+          const el=doc.getElementById('fo-live-team-'+id);
+          if(el){
+            foG320Write(el,'textContent',label+(team===id?' · BİZ':''));
+            foG320Write(el,'title',team===id?'Senin takımın':'Rakip takım');
+          }
+          const score=doc.getElementById('score-'+id);
+          if(score)foG320Write(score,'title',objective?'Eleme sayısı · görev sonucunu belirlemez':'Eleme sayısı');
+        }
+      }
+      function updateHUD() {
+        foSyncHudPriority(matchState,player.team,document);
+        foG320Write(document.getElementById('fo-radar-extra'),'textContent',matchState.mode==='rescue'?'◇ DRONE İZİ · +/− KAT':'◇ DRONE İZİ');
+        const reloadEl=document.getElementById('reload-indicator');
+        const reloadText=matchState.ended?'':foReloadUiText(player,performance.now(),foReloadCancelUntil);
+        reloadEl.classList.toggle('hidden',!reloadText);
+        if(reloadText)foG320Write(reloadEl,'textContent',reloadText);
+        foSyncClassAvailability(matchState,document);
+        foSyncTouchObjective();
+        document.getElementById('hp-value').textContent = player.hp;
+        const hpBar = document.getElementById('hp-bar');
+        hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+        hpBar.className = player.hp <= 30
+          ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-100'
+          : 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100';
+
+        const lowHp=document.getElementById('low-hp-warning');
+        const lowHpText=foCriticalHealthText(player,foFactionSlots(player.team,player.classId),WEAPONS,foMedkitUiContext(player,activeMedkits,(kit,pos)=>foMedkitReachable(kit,pos,mapColliders)));
+        lowHp.classList.toggle('hidden',!lowHpText);
+        if(lowHpText)foG320Write(lowHp,'textContent',lowHpText);
+
+        foG320Write(document.getElementById('fo-stamina-label'),'textContent',foRollUiText(player,droneSystem.isPlayerControlling()));
+        const spPct = Math.round((player.sp / player.maxSp) * 100);
+        document.getElementById('sp-value').textContent = `${spPct}%`;
+        document.getElementById('sp-bar').style.width = `${spPct}%`;
+
+        const cls = CLASSES[player.classId],slots=foFactionSlots(player.team,player.classId);
+        document.getElementById('hud-class-badge').textContent = cls.name;
+
+        [1, 2, 3, 4].forEach((s) => {
+          const box = document.getElementById(`slot-box-${s}`);
+          const nameEl = document.getElementById(`slot-name-${s}`);
+          const subEl = s === 4 ? document.getElementById('slot-sub-4') : null;
+          const wId = slots[s];
+          if(s===4)box.dataset.empty=wId?'0':'1';
+          if (!wId) {
+            nameEl.textContent = '—';
+            if (subEl) {
+              subEl.textContent = 'ÖZEL';
+              subEl.className = '';
+            }
+            box.style.opacity = '0.35';
+          } else if (wId === 'drone') {
+            const charges = droneSystem.getRemainingCharges('player');
+            const active = droneSystem.isPlayerControlling();
+            nameEl.textContent = 'DRONE';
+            if (subEl) {
+              if (active) {
+                subEl.textContent = 'AKTİF (0/1)';
+                subEl.className = 'text-cyan-300 font-extrabold';
+              } else if (charges > 0) {
+                subEl.textContent = 'HAZIR (1/1)';
+                subEl.className = 'text-emerald-400 font-extrabold';
+              } else {
+                subEl.textContent = 'KULLANILDI (0/1)';
+                subEl.className = 'text-amber-400 font-extrabold';
+              }
+            }
+            box.style.opacity = charges <= 0 && !active ? '0.68' : '1';
+          } else {
+            nameEl.textContent = WEAPONS[wId].slotName;
+            if (subEl) {
+              subEl.textContent = 'ÖZEL';
+              subEl.className = '';
+            }
+            box.style.opacity = '1';
+          }
+          if (player.slot === s) {
+            box.classList.add('border-amber-400/80');
+          } else {
+            box.classList.remove('border-amber-400/80');
+          }
+        });
+
+        const w = getCurrentWeapon();
+        if (w) {
+          document.getElementById('hud-weapon-name').textContent = w.name;
+          const ammo = player.ammoState[w.id] || { mag: w.magSize, reserve: w.reserveMax };
+          if (w.category === 'melee') {
+            document.getElementById('ammo-mag').textContent = '∞';
+            document.getElementById('ammo-reserve').textContent = '—';
+          } else if (w.category === 'drone') {
+            const charges = droneSystem.getRemainingCharges('player');
+            const active = droneSystem.isPlayerControlling();
+            if (active) {
+              document.getElementById('ammo-mag').textContent = 'AKTİF';
+              document.getElementById('ammo-reserve').textContent = '0/1';
+            } else if (charges > 0) {
+              document.getElementById('ammo-mag').textContent = 'HAZIR';
+              document.getElementById('ammo-reserve').textContent = '1/1';
+            } else {
+              document.getElementById('ammo-mag').textContent = 'KULLANILDI';
+              document.getElementById('ammo-reserve').textContent = foDroneUsedHint(matchState.mode);
+            }
+          } else if (w.category === 'grenade' || w.category === 'medkit' || w.category === 'claymore') {
+            document.getElementById('ammo-mag').textContent = ammo.mag;
+            document.getElementById('ammo-reserve').textContent = '0';
+          } else {
+            document.getElementById('ammo-mag').textContent = ammo.mag;
+            document.getElementById('ammo-reserve').textContent = ammo.reserve;
+          }
+        }
+
+      // FO_F316_BEGIN hud
+        // RD-041: share the same real faction loadout as the main HUD.
+        foF316ApplyHud(player,CLASSES,WEAPONS,droneSystem,document,slots);
+      // FO_F316_END hud
+      // FO_G320_BEGIN hud
+        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
+      // FO_G320_END hud
+      // FO_G324_BEGIN hud
+        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
+      // FO_G324_END hud
+        let zoneText = 'ORTA MEYDAN (MID)';
+        if (player.pos.z > 38) zoneText = 'ASKER ÜSSÜ (GÜNEY)';
+        else if (player.pos.z < -38) zoneText = 'MİLİS ÜSSÜ (KUZEY)';
+        else if (player.pos.x < -18) zoneText = 'BATI HATTI • ENDÜSTRİYEL DEPO';
+        else if (player.pos.x > 18) zoneText = 'DOĞU HATTI • AÇIK AVLU';
+        else if (player.pos.y > 2.2) zoneText = '2. KAT • KESKİN NİŞANCI BALKONU';
+        if(matchState.mode==='bomb'){
+          const site=FO_BOMB_SITES.find(p=>foBombInside(player,p));
+          zoneText=site?'BOMBA BÖLGESİ '+site.id:(player.pos.z>foWorldZ(39)?'ASKER ÜSSÜ':player.pos.z<-foWorldZ(39)?'MİLİS ÜSSÜ':'TERSANE');
+        }
+        if(isFoRescueMode())zoneText=Math.hypot(player.pos.x,player.pos.z-50)<6?'TAHLİYE BÖLGESİ':player.pos.z<-25?'KOĞUŞLAR':'CEZAEVİ';
+        document.getElementById('zone-indicator').textContent = zoneText;
+      }
+
+      // RD-038: relative radar colors remain; shape independently conveys allegiance.
+      function foRadarActorMark(ctx,x,z,team,ownTeam,drone=false){
+        const friendly=team===ownTeam,r=drone?2.5:3.2;
+        ctx.fillStyle=friendly?(drone?'#22d3ee':'#38bdf8'):(drone?'#fb7185':'#f43f5e');
+        if(friendly){
+          ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fill();
+        }else ctx.fillRect(x-r,z-r,2*r,2*r);
+      }
+      function foRadarEnemyCue(firing,near){return near?'near':firing?'event':'none';}
+      function foRadarElevation(mode,refY,targetY){
+        if(mode!=='rescue'||!Number.isFinite(refY)||!Number.isFinite(targetY))return '';
+        const delta=targetY-refY;return delta>2.4?'+':delta< -2.4?'−':'';
+      }
+      function foRadarHeightMark(ctx,x,z,mode,refY,targetY,yaw){
+        const label=foRadarElevation(mode,refY,targetY);if(!label)return;
+        ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);ctx.fillStyle='#e5e7eb';ctx.font='bold 9px monospace';ctx.fillText(label,4,-4);ctx.restore();
+      }
+      function renderRadar() {
+        const w = radarCanvas.width;
+        const h = radarCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const scale = foActiveMap==='bomb'?1.17:1.65;
+
+        const isDroneView = droneSystem.isPlayerControlling();
+        const refPos = isDroneView ? droneSystem.playerDrone.pos : (isFoSpectating()?camera.position:player.pos);
+        const refYaw = isDroneView ? droneSystem.playerDrone.yaw : (isFoSpectating()?camera.rotation.y:player.yaw);
+
+        rctx.clearRect(0, 0, w, h);
+        rctx.fillStyle = '#070b12';
+        rctx.fillRect(0, 0, w, h);
+
+        rctx.save();
+        rctx.translate(cx, cy);
+        rctx.rotate(refYaw);
+
+        rctx.fillStyle = 'rgba(100, 116, 139, 0.28)';
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          if (c.maxY < 1.0) continue;
+          const rx = (c.minX - refPos.x) * scale;
+          const rz = (c.minZ - refPos.z) * scale;
+          const rw = (c.maxX - c.minX) * scale;
+          const rd = (c.maxZ - c.minZ) * scale;
+          rctx.fillRect(rx, rz, rw, rd);
+        }
+
+        if (matchState.mode==='bomb') for(const site of FO_BOMB_SITES){
+          const x=(site.x-refPos.x)*scale,z=(site.z-refPos.z)*scale;
+          if(Math.hypot(x,z)<cx-8){
+            rctx.fillStyle=foBomb.site===site?'#e4b873':'#b4c5c5';
+            rctx.font='bold 11px monospace';rctx.fillText(site.id,x-3,z+4);
+          }
+        }
+        if(isFoRescueMode())for(const p of [...foRescue.captives.filter(p=>!p.saved&&p.discovered),{...FO_RESCUE_EXIT,id:'T'}]){
+          const x=(p.x-refPos.x)*scale,z=(p.z-refPos.z)*scale;
+          if(Math.hypot(x,z)<cx-8){rctx.fillStyle='#a9d5bb';rctx.font='bold 11px monospace';rctx.fillText(p.id,x-3,z+4);}
+        }
+        if (isDroneView && player.alive) {
+          const px = (player.pos.x - refPos.x) * scale;
+          const pz = (player.pos.z - refPos.z) * scale;
+          if (Math.hypot(px, pz) <= cx - 6) {
+            rctx.fillStyle = '#facc15';
+            rctx.beginPath();
+            rctx.arc(px, pz, 3.2, 0, Math.PI * 2);
+            rctx.fill();
+          }
+        }
+
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (!b.alive) continue;
+          const bx = (b.pos.x - refPos.x) * scale;
+          const bz = (b.pos.z - refPos.z) * scale;
+          if (Math.hypot(bx, bz) > cx - 6) continue;
+
+          if (b.team === player.team) {
+            foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
+          } else if (b.muzzleTimer > 0 || b.pos.distanceTo(refPos) < 16) {
+            const cue=foRadarEnemyCue(b.muzzleTimer>0,b.pos.distanceTo(refPos)<16);
+            if(cue==='event'){rctx.strokeStyle='#f43f5e';rctx.lineWidth=1;rctx.strokeRect(bx-3.2,bz-3.2,6.4,6.4);}
+            else foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
+          }
+        }
+
+        for (let i = 0; i < droneSystem.activeDrones.length; i++) {
+          const dr = droneSystem.activeDrones[i];
+          if (dr.resolved || dr.isPlayerOwned) continue;
+          const dx = (dr.pos.x - refPos.x) * scale;
+          const dz = (dr.pos.z - refPos.z) * scale;
+          if (Math.hypot(dx, dz) > cx - 6) continue;
+          foRadarActorMark(rctx,dx,dz,dr.team,player.team,true);
+          foRadarHeightMark(rctx,dx,dz,matchState.mode,refPos.y,dr.pos.y,refYaw);
+        }
+
+        const teamSpots = droneSystem.getTeamSpottedTargets(player.team);
+        for (let i = 0; i < teamSpots.length; i++) {
+          const sp = teamSpots[i];
+          const sx = (sp.pos.x - refPos.x) * scale;
+          const sz = (sp.pos.z - refPos.z) * scale;
+          if (Math.hypot(sx, sz) > cx - 6) continue;
+
+          rctx.strokeStyle = '#fbbf24';
+          rctx.globalAlpha=.45+.55*Math.max(0,Math.min(1,(sp.expiresAt-droneSystem.spotClockSec)/DRONE_CONFIG.spotDuration));
+          rctx.lineWidth = 1.6;
+          rctx.beginPath();
+          rctx.moveTo(sx, sz - 4.5);
+          rctx.lineTo(sx + 4.5, sz);
+          rctx.lineTo(sx, sz + 4.5);
+          rctx.lineTo(sx - 4.5, sz);
+          rctx.closePath();
+          rctx.stroke();rctx.globalAlpha=1;
+          foRadarHeightMark(rctx,sx,sz,matchState.mode,refPos.y,sp.pos.y,refYaw);
+        }
+
+        rctx.restore();
+
+        rctx.fillStyle = isDroneView ? '#22d3ee' : '#facc15';
+        rctx.beginPath();
+        rctx.moveTo(cx, cy - 5);
+        rctx.lineTo(cx - 3.5, cy + 4);
+        rctx.lineTo(cx + 3.5, cy + 4);
+        rctx.closePath();
+        rctx.fill();
+      }
+
+      function updateScoreboardUI() {
+        document.getElementById('sb-blue-score').textContent = matchState.scoreBlue;
+        document.getElementById('sb-red-score').textContent = matchState.scoreRed;
+        document.getElementById('sb-timer').textContent = document.getElementById('match-timer').textContent;
+
+        const playerRow={name:player.name,classId:player.classId,kills:player.kills,deaths:player.deaths,isPlayer:true};
+        const blueRows = player.team==='blue'?[playerRow]:[];
+        const redRows = player.team==='red'?[playerRow]:[];
+
+        bots.forEach((b) => {
+          const row = { name: b.name, classId: b.classId, kills: b.kills, deaths: b.deaths, isPlayer: false };
+          if (b.team === 'blue') blueRows.push(row);
+          else redRows.push(row);
+        });
+
+        blueRows.sort((a, b) => b.kills - a.kills);
+        redRows.sort((a, b) => b.kills - a.kills);
+
+        const renderRows = (list) => list.map((r) => `
+          <div class="fo-sb-row ${r.isPlayer ? 'fo-sb-self' : ''}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="fo-sb-class">${r.classId === 'engineer' ? 'DRN' : r.classId.slice(0, 3).toUpperCase()}</span>
+              <span class="fo-sb-name">${r.name}</span>
+            </div>
+            <span class="fo-sb-kd">${r.kills} / ${r.deaths}</span>
+          </div>
+        `).join('');
+
+        document.getElementById('sb-blue-list').innerHTML = renderRows(blueRows);
+        document.getElementById('sb-red-list').innerHTML = renderRows(redRows);
+      }
+

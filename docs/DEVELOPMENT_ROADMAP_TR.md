@@ -438,3 +438,7 @@ A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, ç
 
 ### MİLİS-GÖRSEL MG01–MG10 — 30 Kasım 2026
 - Kullanıcı sıralı görsel geliştirme planı ve kayıt istedi. [Zorunlu plan](FO_MILIS_VISUAL_PLAN_TR.md). Güncel birleşik main taban, sıradaki MG01. Henüz oyun kodu değiştirilmedi; RECOVERY açık maddeleri ve diğer planlar korunur.
+
+
+### MOD01 — Modüler kaynak ayrıştırması (2 Aralık 2026)
+- Kullanıcının açık mimari geçiş talimatı: main tabanından ayrı `refactor/fo-modular-architecture` dalı; kaynaklar mevcut bölüm sırası korunarak ayrıştırıldı, tek HTML çıktı üreticisi ve CI eşitlik kontrolü eklendi. İşlev değişikliği hedeflenmedi; açık diğer geliştirme aşamaları korunur. MOD01 CI kabulü açık, gerçek çalışma zamanı modül izolasyonu ve bağımlılık analizi sonraki aşamalardır. Ayrıntı: [MODULAR_ARCHITECTURE_TR.md](MODULAR_ARCHITECTURE_TR.md).

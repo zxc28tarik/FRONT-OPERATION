@@ -1,0 +1,37 @@
+# FRONT OPERATION — MOD01 kaynak ayrıştırması
+
+Durum: MOD01 kaynak kodu hazırlanmıştır; CI ve gerçek tarayıcı kabulü ayrıca doğrulanmalıdır. Bu aşama çalışma zamanı izolasyonu değil, davranışı değiştirmeden derleme zamanı kaynak ayrıştırmasıdır.
+
+## Kaynak akışı
+- `src/manifest.json` orijinal sıra ve tek çıktı için otoritedir.
+- `src/shell/`, `src/ui/` HTML ve CSS; `src/game/` oyun alanları.
+- `.js.part` dosyaları mevcut IIFE'nin sıralı parçalarıdır. Ortak lexical kapsamı ve deklarasyon/başlatma sırasını korurlar. Bunlar bağımsız ES modülleri değildir; doğrudan import edilmez.
+- `index.html` üretilen, tek dosyalık oynanabilir dağıtım çıktısı olarak korunur. Elle düzenlenmez.
+- `node scripts/build-game.mjs --write` üretir; `node scripts/build-game.mjs --check` kaynak/çıktı farkını reddeder.
+- Mevcut testler, HTML dışa aktarma iş akışları, referanslar ve tarihsel kaynaklar değiştirilmez.
+
+## Codex görev yönlendirmesi
+| Alan | Önce incele |
+|---|---|
+| Açılış, yaşam döngüsü, oyun durumu | game/core |
+| Oyun ayarları | game/config |
+| Ses | game/audio |
+| Sahne, modeller, animasyon, görsel efekt | game/rendering |
+| Harita | game/maps |
+| Çarpışma | game/physics |
+| Botlar | game/bots |
+| Oyuncu ve giriş | game/player |
+| Ekipman | game/equipment |
+| Oyun geri bildirimi | game/combat |
+| HUD ve arayüz | game/ui, ui, shell |
+
+Tablo başlangıç noktasıdır, bağımlılık garantisi değildir. Orijinal bölümlerde başka alanlara ait işlevler bulunabilir. Sembol aramasıyla gerçek tanım ve çağrıları doğrula; yalnız ilgili kaynak parçalarını oku. Referans HTML ve üretilen index dosyası yalnız gerekli olduğunda incelenir. Parça sırasını veya kapsamı değiştirmeden önce bağımlılık ve başlatma sırası analizi zorunludur.
+
+## Kabul ve sonraki aşamalar
+1. MOD01: orijinal HTML blob `56fc7f4f3d187bfd8d7a29192782e658b0b232b2`, başlangıç commit `e42eef2e8e8746083d622475fe57f76d23a70d93`. Kaynak parçaları birleştirildiğinde orijinal metnin aynısı olmalı; Git blob ve CI üzerinden doğrula.
+2. MOD02: gerçek sembol/bağımlılık envanteri; global/IIFE paylaşılan state, DOM, yaşam döngüsü, render kaynakları, döngüsel bağımlılıklar ve test beklentileri.
+3. MOD03: saf yardımcılar ve yapılandırma için açık API, bağımsız birim testleri; her değişiklikte davranış eşdeğerliği.
+4. MOD04: durum sahipliği ve açık sözleşmeler; düşük bağımlılıklı sistemlerden başlayarak tek tek gerçek modül sınırları.
+5. MOD05: kalan yüksek bağımlılıklı sistemleri aşamalı ayır; gerçek Chromium/WebGL, mevcut regresyonlar, indirilebilir HTML ve fiziksel cihaz performansını yeniden doğrula.
+
+MOD02–05 bu commit'te uygulanmış değildir. Başka aktif dalların geliştirmelerini otomatik birleştirme; main dalına kabul edilmemiş kod birleştirme. Yeni mimari tek başına token veya FPS kazancı garantisi değildir.

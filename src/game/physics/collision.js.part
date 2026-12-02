@@ -1,0 +1,112 @@
+      // =========================================================================
+      // 8. COLLISION, RAMP HEIGHT & LINE OF SIGHT
+      // =========================================================================
+      function getFloorHeightAt(x, z, currentY) {
+        let floorY = 0;
+
+        for (let i = 0; i < mapRamps.length; i++) {
+          const r = mapRamps[i];
+          if (x >= r.minX - 0.25 && x <= r.maxX + 0.25) {
+            const minZ = Math.min(r.zStart, r.zEnd) - 0.35;
+            const maxZ = Math.max(r.zStart, r.zEnd) + 0.35;
+            if (z >= minZ && z <= maxZ) {
+              const t = Math.max(0, Math.min(1, (z - r.zStart) / (r.zEnd - r.zStart)));
+              const ry = r.yStart + t * (r.yEnd - r.yStart);
+              if (currentY >= ry - 0.65) {
+                floorY = Math.max(floorY, ry);
+              }
+            }
+          }
+        }
+
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          if (x >= c.minX - 0.2 && x <= c.maxX + 0.2 && z >= c.minZ - 0.2 && z <= c.maxZ + 0.2) {
+            if (currentY >= c.maxY - 0.35) {
+              floorY = Math.max(floorY, c.maxY);
+            }
+          }
+        }
+
+        return floorY;
+      }
+
+      // V63: permit a small step onto a landing only at the top of a ramp.
+      // The deck edge projects into the ramp before the feet reach deck height.
+      // Without this transition both sniper ramps can trap a walking actor.
+      function tryRampLandingStep(pos,radius,ramps,colliders){
+        let lift=pos.y;
+        for(const r of ramps){
+          const topAtEnd=r.yEnd>=r.yStart,topZ=topAtEnd?r.zEnd:r.zStart,topY=Math.max(r.yStart,r.yEnd);
+          if(pos.x<r.minX||pos.x>r.maxX||Math.abs(pos.z-topZ)>1.25||pos.y<topY-.55||pos.y>topY+.25)continue;
+          for(const c of colliders){
+            const rise=c.maxY-pos.y;
+            if(rise<=0||rise>.50||Math.abs(c.maxY-topY)>.24||c.maxY-c.minY>.55)continue;
+            if(topZ<c.minZ-.4||topZ>c.maxZ+.4)continue;
+            const dx=pos.x-Math.max(c.minX,Math.min(pos.x,c.maxX));
+            const dz=pos.z-Math.max(c.minZ,Math.min(pos.z,c.maxZ));
+            if(dx*dx+dz*dz<=radius*radius+1e-7)lift=Math.max(lift,c.maxY);
+          }
+        }
+        pos.y=lift;
+      }
+
+      function resolveHorizontalCollision(pos, radius, height) {
+        tryRampLandingStep(pos,radius,mapRamps,mapColliders);
+        pos.x = Math.max(-foWorldX(39.2), Math.min(foWorldX(39.2), pos.x));
+        pos.z = Math.max(-foWorldZ(60.2), Math.min(foWorldZ(60.2), pos.z));
+
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          if (pos.y + height <= c.minY + 0.05 || pos.y >= c.maxY - 0.28) continue;
+
+          const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+          const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+          const dx = pos.x - closestX;
+          const dz = pos.z - closestZ;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = radius - dist;
+              pos.x += (dx / dist) * overlap;
+              pos.z += (dz / dist) * overlap;
+            } else {
+              const penLeft = Math.abs(pos.x - c.minX);
+              const penRight = Math.abs(c.maxX - pos.x);
+              const penTop = Math.abs(pos.z - c.minZ);
+              const penBot = Math.abs(c.maxZ - pos.z);
+              const minPen = Math.min(penLeft, penRight, penTop, penBot);
+              if (minPen === penLeft) pos.x = c.minX - radius;
+              else if (minPen === penRight) pos.x = c.maxX + radius;
+              else if (minPen === penTop) pos.z = c.minZ - radius;
+              else pos.z = c.maxZ + radius;
+            }
+          }
+        }
+      }
+
+      function hasLineOfSight(fromVec, toVec) {
+        const dir = new THREE.Vector3().subVectors(toVec, fromVec);
+        const totalDist = dir.length();
+        if (totalDist < 0.01) return true;
+        dir.divideScalar(totalDist);
+
+        const ray = new THREE.Ray(fromVec, dir);
+        const box = new THREE.Box3();
+        const hitPt = new THREE.Vector3();
+
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          box.min.set(c.minX, c.minY, c.minZ);
+          box.max.set(c.maxX, c.maxY, c.maxZ);
+          if (ray.intersectBox(box, hitPt)) {
+            if (fromVec.distanceTo(hitPt) < totalDist - 0.15) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+

@@ -1,0 +1,2198 @@
+      // =========================================================================
+      // V39: Acoustic suspicion. Noise reports are approximate locations,
+      // NEVER target IDs or confirmed line-of-sight sightings.
+      // =========================================================================
+      const BOT_NOISE_EVENTS = [];
+      const BOT_NOISE_MAX_EVENTS = 40;
+      let botNoiseSerial = 0;
+
+      function resetBotNoiseEvents() {
+        BOT_NOISE_EVENTS.length = 0;
+        botNoiseSerial = 0;
+      }
+
+      function resetBotHearing(bot) {
+        bot.hearingPos = null;
+        bot.hearingKind = null;
+        bot.hearingSourceId = null;
+        bot.hearingGoalNode = -1;
+        bot.hearingRoute = [];
+        bot.hearingRouteIndex = 0;
+        bot.hearingTimer = 0;
+        bot.hearingScanCooldown = 0;
+        bot.hearingCommitUntil = 0;
+      }
+
+      function emitBotNoise(team, pos, kind, sourceId = null) {
+        if (!matchState.started || matchState.ended || !pos ||
+            (team !== 'blue' && team !== 'red') ||
+            ![pos.x, pos.y, pos.z].every(Number.isFinite)) return false;
+        const radius = kind === 'explosion' ? 62
+          : kind === 'sniper' ? 66
+          : kind === 'gun' ? 47
+          : kind === 'pistol' ? 31
+          : kind === 'sprint' ? 14
+          : kind === 'step' ? 9 : 0;
+        if (!radius) return false;
+        const minimumGap = kind === 'sprint' || kind === 'step' ? 0.35 : 0.18;
+        for (let i = BOT_NOISE_EVENTS.length - 1; i >= 0; i--) {
+          const prior = BOT_NOISE_EVENTS[i];
+          if (prior.team === team && prior.sourceId === sourceId &&
+              prior.kind === kind &&
+              botAiClockSec - prior.timestamp < minimumGap) return false;
+          if (botAiClockSec - prior.timestamp > prior.ttl) BOT_NOISE_EVENTS.splice(i, 1);
+        }
+        BOT_NOISE_EVENTS.push({
+          id: ++botNoiseSerial, team, sourceId, kind,
+          origin: pos.clone(), radius, timestamp: botAiClockSec,
+          ttl: kind === 'explosion' ? 1.65 : (kind === 'step' || kind === 'sprint' ? 0.7 : 1.2)
+        });
+        while (BOT_NOISE_EVENTS.length > BOT_NOISE_MAX_EVENTS) BOT_NOISE_EVENTS.shift();
+        return true;
+      }
+
+      function considerBotHeardNoise(bot, nowSec, dt) {
+        if (bot.hearingScanCooldown > 0) {
+          bot.hearingScanCooldown = Math.max(0, bot.hearingScanCooldown - dt);
+          return false;
+        }
+        bot.hearingScanCooldown = 0.24 + (parseInt(bot.id.split('_')[1], 10) % 3) * 0.035;
+        if (bot.visibleEnemy || (bot.lastKnownEnemyPos && bot.investigateTimer > 0) ||
+            bot.hp < (bot.classId === 'heavy' ? 52 : 42) ||
+            nowSec < bot.hearingCommitUntil) return false;
+        let best = null, bestScore = -Infinity;
+        const ear = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+        for (let i = BOT_NOISE_EVENTS.length - 1; i >= 0; i--) {
+          const noise = BOT_NOISE_EVENTS[i];
+          if (noise.id <= bot.hearingLastNoiseId || noise.team === bot.team ||
+              noise.sourceId === bot.id) continue;
+          const age = nowSec - noise.timestamp;
+          if (age < 0 || age > noise.ttl) continue;
+          const diffY = Math.abs(noise.origin.y - bot.pos.y);
+          if (diffY > (noise.kind === 'step' || noise.kind === 'sprint' ? 1.7 : 5.5)) continue;
+          const distance = Math.hypot(noise.origin.x - bot.pos.x, noise.origin.z - bot.pos.z);
+          if (distance < 0.8 || distance > noise.radius) continue;
+          const soundEye = new THREE.Vector3(noise.origin.x,
+            noise.origin.y + (noise.kind === 'explosion' ? 0.4 : 1.25),
+            noise.origin.z);
+          // Walls damp footsteps heavily and gunshots moderately, but loud
+          // blasts can still be heard through cover.
+          const clear = hasLineOfSight(ear, soundEye);
+          const effectiveRadius = noise.radius * (clear ? 1.0
+            : (noise.kind === 'explosion' ? 0.73 :
+                (noise.kind === 'step' || noise.kind === 'sprint' ? 0.38 : 0.55)));
+          if (distance > effectiveRadius) continue;
+          const rank = (noise.kind === 'explosion' ? 30 :
+            noise.kind === 'sniper' ? 24 :
+            noise.kind === 'gun' ? 18 :
+            noise.kind === 'pistol' ? 13 :
+            noise.kind === 'sprint' ? 9 : 5) -
+            distance * 0.10 - age * 4;
+          if (rank > bestScore) { bestScore = rank; best = noise; }
+        }
+        if (!best) return false;
+        // We know only a region. This location must be independent of any
+        // moving actor and never becomes a confirmed combat target.
+        const baseError = best.kind === 'explosion' ? 4.5 :
+          best.kind === 'step' || best.kind === 'sprint' ? 1.6 : 3.0;
+        const error = baseError + Math.random() * baseError * 0.65;
+        const angle = Math.random() * Math.PI * 2;
+        const noiseX = best.origin.x + Math.cos(angle) * error;
+        const noiseZ = best.origin.z + Math.sin(angle) * error;
+        let heard = null;
+        for (const t of [1, 0.6, 0.2]) {
+          const x = best.origin.x + (noiseX - best.origin.x) * t;
+          const z = best.origin.z + (noiseZ - best.origin.z) * t;
+          if (isPositionWalkable(x, best.origin.y, z)) {
+            heard = new THREE.Vector3(x, best.origin.y, z);
+            break;
+          }
+        }
+        // A sound coming from blocked terrain still creates caution,
+        // but cannot produce a walk-through-walls investigation goal.
+        if (!heard) {
+          bot.hearingLastNoiseId = best.id;
+          bot.hearingCommitUntil = nowSec + 0.8;
+          return false;
+        }
+        bot.hearingPos = heard;
+        bot.hearingKind = best.kind;
+        bot.hearingSourceId = best.sourceId;
+        bot.hearingLastNoiseId = best.id;
+        bot.hearingGoalNode = -1;
+        bot.hearingRoute = [];
+        bot.hearingRouteIndex = 0;
+        bot.hearingTimer = best.kind === 'explosion' ? 4.2 : 3.2;
+        bot.hearingCommitUntil = nowSec + 1.8;
+        return true;
+      }
+
+      function getBotHearingWaypoint(bot) {
+        const goal = bot.hearingPos;
+        if (!goal) return null;
+        const from = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.0, bot.pos.z);
+        const to = new THREE.Vector3(goal.x, goal.y + 1.0, goal.z);
+        if (hasLineOfSight(from, to)) {
+          bot.hearingRoute=[];bot.hearingRouteIndex=0;bot.hearingGoalNode=-1;
+          return goal.clone();
+        }
+        const goalNode = findNearestNavNode(goal);
+        if (bot.hearingGoalNode !== goalNode || !bot.hearingRoute ||
+            bot.hearingRouteIndex >= bot.hearingRoute.length) {
+          const fromNode = findNearestNavNode(bot.pos, true);
+          const route = findPathAStar(fromNode, goalNode, bot.blockedNode);
+          // A* can return a fallback [goal] when a route is blocked.
+          // That is NOT a valid navigation path.
+          if (!route.length || route[0] !== fromNode ||
+              route[route.length - 1] !== goalNode) return null;
+          bot.hearingRoute = route;
+          bot.hearingRouteIndex = 0;
+          bot.hearingGoalNode = goalNode;
+        }
+        const route = bot.hearingRoute;
+        while (route && bot.hearingRouteIndex < route.length) {
+          const point = NAV_NODES[route[bot.hearingRouteIndex]];
+          if (Math.hypot(point.x - bot.pos.x, point.z - bot.pos.z) >= 1.35 ||
+              Math.abs(point.y - bot.pos.y) >= 1.5) {
+            return new THREE.Vector3(point.x, point.y, point.z);
+          }
+          bot.hearingRouteIndex++;
+        }
+        return null;
+      }
+
+      // V54: single authoritative movement and look owner. Legacy planners
+      // produce proposals; only this controller selects the plan consumed by physics.
+      const BOT_BEHAVIOR_PRIORITY=Object.freeze({
+        ADVANCE:10, HOLD:20, SUPPORT:30, INVESTIGATE:40, MISSION:50,
+        CONTACT_HOLD:60, ENGAGE:70, FLANK:75, COVER:80, RETREAT:90, DRONE:100
+      });
+      function selectBotBehaviorPlan(bot,proposals,nowSec){
+        let chosen=null;
+        for(const p of proposals){
+          if(!p||!Object.prototype.hasOwnProperty.call(BOT_BEHAVIOR_PRIORITY,p.kind))continue;
+          if(!chosen||BOT_BEHAVIOR_PRIORITY[p.kind]>BOT_BEHAVIOR_PRIORITY[chosen.kind])chosen=p;
+        }
+        chosen=chosen||{kind:'HOLD',target:null,speed:0,crouch:0,yaw:bot.legYaw};
+        const target=chosen.target&&[chosen.target.x,chosen.target.y,chosen.target.z].every(Number.isFinite)?chosen.target:null;
+        const speed=target&&Number.isFinite(chosen.speed)?Math.max(0,chosen.speed):0;
+        const route=!!target&&speed>0&&['ADVANCE','SUPPORT','INVESTIGATE','MISSION','FLANK','COVER','RETREAT'].includes(chosen.kind)&&chosen.route!==false;
+        const old=bot.behavior;
+        if(!old||old.kind!==chosen.kind){
+          bot.behavior={kind:chosen.kind,enteredAt:nowSec,transitions:(old?.transitions||0)+1};
+          bot.unstuckTarget=null;bot.unstuckTimer=0;
+          bot.passageStepTarget=null;bot.passageStepTimer=0;bot.passageWaitTimer=0;
+          bot.stuckTimer=0;bot.routeProgress=null;
+          if(bot.lastCheckPos&&bot.pos)bot.lastCheckPos.copy(bot.pos);
+        }
+        return {kind:chosen.kind,target:speed>0?target:null,speed,
+          crouch:Number.isFinite(chosen.crouch)?Math.max(0,Math.min(1,chosen.crouch)):0,
+          yaw:Number.isFinite(chosen.yaw)?chosen.yaw:bot.legYaw,
+          lookOwner:chosen.lookOwner||chosen.kind,route,legacyState:chosen.legacyState||null};
+      }
+      function resolveBotLocalMovement(plan,override){
+        // Local recovery may steer an active route but may never wake a hold,
+        // change stance, steal aim, or start movement in a stationary fight.
+        if(!plan.route||!override)return plan;
+        if(override.yield)return {...plan,target:null,speed:0,local:'YIELD'};
+        const p=override.target;
+        if(!p||![p.x,p.y,p.z].every(Number.isFinite)||!Number.isFinite(override.speed))return plan;
+        return {...plan,target:p,speed:Math.max(0,override.speed),local:override.kind||'RECOVER'};
+      }
+
+      // V55: independent look arbitration, bounded critically damped angular motion.
+      const BOT_LOOK_PRIORITY=Object.freeze({ROUTE:10,MISSION_ROUTE:15,GUARD_SCAN:20,MAP_GUARD:25,MAP_CORNER:30,SOUND:40,
+        ALERT:45,MISSION_CONTACT:50,LAST_CONTACT:60,SUPPORT_TARGET:70,DRONE_TARGET:80,VISIBLE_TARGET:100});
+      function selectBotLookRequest(bot,requests,nowSec){
+        let best=null;
+        for(const r of requests){
+          if(!r||!Number.isFinite(r.yaw)||!Object.prototype.hasOwnProperty.call(BOT_LOOK_PRIORITY,r.owner))continue;
+          if(!best||BOT_LOOK_PRIORITY[r.owner]>BOT_LOOK_PRIORITY[best.owner])best=r;
+        }
+        best=best||{owner:'ROUTE',yaw:bot.upperYaw,pitch:0};
+        const old=bot.lookControl;
+        const key=best.owner+':'+(best.targetId||'');
+        // No expired observation can retain ownership: all requests are refreshed by current perception.
+        const same=old&&old.key===key;
+        const control={key,owner:best.owner,targetId:best.targetId||null,
+          since:same?old.since:nowSec,transitions:same?old.transitions:(old?.transitions||0)+1,
+          yaw:best.yaw,pitch:Number.isFinite(best.pitch)?best.pitch:0};
+        bot.lookControl=control;
+        return control;
+      }
+      function stepBotLookAxis(current,velocity,target,dt,combat,wrapped=true){
+        current=Number.isFinite(current)?current:0;velocity=Number.isFinite(velocity)?velocity:0;
+        if(!Number.isFinite(target))target=current;
+        const clamp=(v,l)=>Math.max(-l,Math.min(l,v));
+        const diff=(a,b)=>wrapped?Math.atan2(Math.sin(a-b),Math.cos(a-b)):a-b;
+        let remaining=Math.max(0,Math.min(.12,dt));
+        const stiffness=combat?240:145,damping=combat?31:24;
+        const maxAccel=combat?65:42,maxSpeed=combat?10:6;
+        while(remaining>1e-7){
+          const h=Math.min(remaining,1/120),error=diff(target,current);
+          velocity=clamp(velocity+clamp(stiffness*error-damping*velocity,maxAccel)*h,maxSpeed);
+          const step=velocity*h;
+          if(Math.abs(error)<.0005&&Math.abs(velocity)<.02||step*error>0&&Math.abs(step)>=Math.abs(error)){
+            current=target;velocity=0;
+          }else current+=step;
+          if(wrapped)current=Math.atan2(Math.sin(current),Math.cos(current));
+          remaining-=h;
+        }
+        return {angle:current,velocity};
+      }
+      function updateBotLookController(bot,request,dt){
+        const combat=['VISIBLE_TARGET','DRONE_TARGET','SUPPORT_TARGET','LAST_CONTACT'].includes(request.owner);
+        const y=stepBotLookAxis(bot.upperYaw,bot.lookYawVelocity,request.yaw,dt,combat);
+        const p=stepBotLookAxis(bot.aimPitch,bot.lookPitchVelocity,request.pitch,dt,combat,false);
+        bot.upperYaw=y.angle;bot.lookYawVelocity=y.velocity;
+        bot.aimPitch=p.angle;bot.lookPitchVelocity=p.velocity;
+      }
+
+      // V56: locomotion is independent of tactical and look ownership.
+      function botObservedPressure(bot,enemy,dist){
+        if(!enemy||!enemy.pos||dist>30||!Number.isFinite(enemy.yaw))return false;
+        const toward=Math.atan2(bot.pos.x-enemy.pos.x,bot.pos.z-enemy.pos.z);
+        const delta=Math.abs(Math.atan2(Math.sin(toward-enemy.yaw),Math.cos(toward-enemy.yaw)));
+        return delta<.95&&(enemy.isFiring||dist<13);
+      }
+      function chooseBotDodgeMode(bot,enemy,dist,changedThreat,random){
+        if(changedThreat||!botObservedPressure(bot,enemy,dist))return 'HOLD';
+        const chance=bot.classId==='sniper'?.20:bot.classId==='heavy'?.32:.50;
+        return random<Math.min(.8,chance*(bot.personalityTuning?.dodgeScale??1))?'STRAFE':'HOLD';
+      }
+      function resolveBotLocomotion(bot,plan,target,speed,crouch,lookYaw){
+        const dx=target?target.x-bot.pos.x:0,dz=target?target.z-bot.pos.z:0,d=Math.hypot(dx,dz);
+        if(!(speed>0)||d<.18)return {mode:'HOLD',speed:0};
+        const facing=Number.isFinite(lookYaw)?lookYaw:bot.legYaw;
+        const forward=(Math.sin(facing)*dx+Math.cos(facing)*dz)/d;
+        const combat=['ENGAGE','COVER','RETREAT','FLANK'].includes(plan.kind);
+        if(crouch>.55)return {mode:'CROUCH',speed:Math.min(speed,2.1)};
+        if(combat&&forward<-.55)return {mode:'BACKPEDAL',speed:Math.min(speed,3.2)};
+        if(combat&&Math.abs(forward)<.60)return {mode:'STRAFE',speed:Math.min(speed,3.4)};
+        if(plan.kind==='INVESTIGATE')return {mode:'WALK',speed:Math.min(speed,bot.personalityTuning?.investigateSpeed??3.1)};
+        if(speed<=3.1)return {mode:'WALK',speed:Math.min(speed,3.1)};
+        return {mode:'RUN',speed};
+      }
+      function botSeparationStrength(distance,holding,yielding){
+        // Stationary soldiers only correct actual body overlap, not nearby traffic.
+        const radius=(holding||yielding)?.84:1.15;
+        if(distance<.001||distance>=radius)return 0;
+        return (radius-distance)/radius*((holding||yielding)?1.1:3.8);
+      }
+      function botLocomotionPose(vx,vz,yaw,speed){
+        if(speed<.05)return {forward:0,side:0,amplitude:0};
+        const forward=(Math.sin(yaw)*vx+Math.cos(yaw)*vz)/speed;
+        const side=(Math.cos(yaw)*vx-Math.sin(yaw)*vz)/speed;
+        return {forward:Math.max(-1,Math.min(1,forward)),side:Math.max(-1,Math.min(1,side)),
+          amplitude:Math.min(.62,.14+speed*.10)};
+      }
+
+      // V103: visual-only gait; no changes to aim, movement speed, noise or hitboxes.
+      function botVisualGait(phase,speed,forward,side,crouch,classId){
+        const run=Math.max(0,Math.min(1,(speed-2.1)/3));
+        const stance=Math.max(0,Math.min(1,crouch));
+        const weight=classId==='heavy'?.86:classId==='sniper'?.94:1;
+        const amplitude=(.20+.38*run)*weight*(1-.45*stance)*Math.min(1,speed/.9);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const stride=a*amplitude*forward;
+        const lateral=side*amplitude*.54;
+        return {leftHip:stride,rightHip:-stride,
+          leftSide:lateral*(.42+.58*a),rightSide:lateral*(.42-.58*a),
+          leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43,
+          rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43};
+      }
+      function botVisualGaitV291(phase,speed,forward,side,crouch,classId){
+        const run=Math.max(0,Math.min(1,(speed-2.1)/3));
+        const stance=Math.max(0,Math.min(1,crouch));
+        const weight=classId==='heavy'?.86:classId==='sniper'?.94:1;
+        const amplitude=(.20+.38*run)*weight*(1-.45*stance)*Math.min(1,speed/.9);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const stride=a*amplitude*forward;
+        const lateral=side*amplitude*.54;
+        // V291: local presentation angles only. Preserve forward and idle.
+        const back=Math.max(0,-forward),sideAbs=Math.abs(side);
+        const reverseReach=a*amplitude*back*.20;
+        const sideReach=side*amplitude*.12,sideOpen=sideAbs*amplitude*.13;
+        const motion=Math.min(1,speed/.9);
+        const reverseLift=back*motion*weight*(1-stance*.4)*.06;
+        const sideLift=sideAbs*motion*weight*(1-.35*stance)*(.07+.04*run);
+        return {leftHip:stride+reverseReach,rightHip:-stride-reverseReach,
+          leftSide:lateral*(.42+.58*a)+sideReach*(.5+.5*a)-sideOpen,
+          rightSide:lateral*(.42-.58*a)+sideReach*(.5-.5*a)+sideOpen,
+          leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43+Math.max(0,-a)*reverseLift+Math.max(0,-b)*sideLift,
+          rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43+Math.max(0,a)*reverseLift+Math.max(0,b)*sideLift};
+      }
+      // FO_AI_VISUAL05_BEGIN — presentation curves; no gameplay state writes.
+      function foVisual05Gait(phase,speed,forward,side,crouch,role){
+        const g=botVisualGaitV291(phase,speed,forward,side,crouch,role);
+        const clamp=v=>Math.max(0,Math.min(1,v));
+        const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+        const move=smooth(speed/1.1),run=smooth((speed-1.6)/3.5),c=clamp(crouch);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const weight=role==='heavy'?.86:role==='sniper'?.94:1;
+        const oldRun=clamp((speed-2.1)/3);
+        const oldAmp=(.20+.38*oldRun)*Math.min(1,speed/.9);
+        const amplitude=(.12+.46*run)*move;
+        const ratio=oldAmp>1e-5?amplitude/oldAmp:0;
+        g.leftHip*=ratio;g.rightHip*=ratio;g.leftSide*=ratio;g.rightSide*=ratio;
+        // Rounded swing, toe clearance at mid-swing, gradual touchdown.
+        const swingL=smooth(Math.max(0,-a)),swingR=smooth(Math.max(0,a));
+        const lateralL=smooth(Math.max(0,-b)),lateralR=smooth(Math.max(0,b));
+        const lift=(.31+.39*run)*move*weight*(1-.32*c);
+        const sideLift=(.20+.10*run)*move*weight*(1-.30*c);
+        const backLift=.045*move*Math.max(0,-forward);
+        g.leftKnee=c*.43+swingL*(lift*Math.abs(forward)+backLift)+lateralL*sideLift*Math.abs(side);
+        g.rightKnee=c*.43+swingR*(lift*Math.abs(forward)+backLift)+lateralR*sideLift*Math.abs(side);
+        return g;
+      }
+      function foVisual05ContactWeight(weight,speed){
+        const x=Math.max(0,Math.min(1,Number.isFinite(weight)?weight:0));
+        const move=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/1.2));
+        const t=Math.max(0,Math.min(1,(x-.18)/.64));
+        const support=t*t*(3-2*t);
+        return (1-move)*Math.min(.68,x*.62)+move*.68*support;
+      }
+      // FO_AI_VISUAL05_END
+      // V292: bounded local pose correction, zero at established stance endpoints.
+      function botVisualCrouchV292(crouch,speed,role){
+       const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
+       const moving=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/2.8));
+       const envelope=16*c*c*(1-c)*(1-c);
+       const weight=role==='heavy'?.85:role==='sniper'?.94:1;
+       return {flex:envelope*(.14-.055*moving)*weight,spread:envelope*.022*(1-.55*moving)*weight};
+      }
+      // V58: derive map awareness from static, validated geometry, never enemy coordinates.
+      let botMapAwarenessCache=null;
+      function buildBotMapAwareness(nodes,adj,walk){
+        return nodes.map((n,i)=>{
+          const arcs=[];
+          for(let j=0;j<16;j++){
+            const yaw=j*Math.PI/8,dx=Math.sin(yaw),dz=Math.cos(yaw);
+            let reach=0;
+            for(let step=1;step<=32;step++){
+              const r=step*.2;
+              if(!walk(n.x+dx*r,n.y,n.z+dz*r))break;
+              reach=r;
+            }
+            arcs.push({yaw,reach});
+          }
+          const exits=(adj[i]||[]).map(e=>nodes[e.to]).filter(q=>q&&Math.abs(q.y-n.y)<.4);
+          const open=arcs.filter(a=>a.reach>=4.8).length;
+          const nearWall=arcs.filter(a=>a.reach<=1.21).length;
+          const tag=n.tag||'';
+          const choke=nearWall>=4&&open<=7||/door|entry|exit|gate|portal/.test(tag);
+          const corner=nearWall>=2&&open>=2&&open<=11;
+          const guard=nearWall>=2&&open>=2||/sniper|cover|guard/.test(tag);
+          const directions=exits.map(q=>Math.atan2(q.x-n.x,q.z-n.z));
+          return {node:i,open,nearWall,choke,corner,guard,directions,arcs};
+        });
+      }
+      function getBotMapAwareness(){
+        // Installing a map replaces node objects, including when returning to Marien.
+        if(!botMapAwarenessCache||botMapAwarenessCache.first!==NAV_NODES[0]||
+            botMapAwarenessCache.size!==NAV_NODES.length){
+          botMapAwarenessCache={first:NAV_NODES[0],size:NAV_NODES.length,
+            data:buildBotMapAwareness(NAV_NODES,NAV_ADJ,isPositionWalkable)};
+        }
+        return botMapAwarenessCache.data;
+      }
+      function botMapGuardYaw(profile,forward,phase){
+        if(!profile)return forward;
+        const choices=profile.arcs.filter(a=>a.reach>=3.2).map(a=>{
+          const delta=Math.atan2(Math.sin(a.yaw-forward),Math.cos(a.yaw-forward));
+          return {...a,delta,score:a.reach-Math.abs(delta)*2.6};
+        }).filter(a=>Math.abs(a.delta)<1.7).sort((a,b)=>b.score-a.score);
+        if(!choices.length)return forward;
+        const best=choices[0],alternate=choices.find(a=>Math.abs(a.delta-best.delta)>.45&&a.score>=best.score-2.5);
+        return (phase%3===2&&alternate?alternate:best).yaw;
+      }
+      function chooseBotMapLook(bot,plan,leg,profile,now){
+        if(!profile||!['ROUTE','MISSION_ROUTE','GUARD_SCAN'].includes(plan.lookOwner))return null;
+        const node=NAV_NODES[profile.node];
+        if(!node||Math.abs(node.y-bot.pos.y)>.45)return null;
+        const d=Math.hypot(node.x-bot.pos.x,node.z-bot.pos.z);
+        const forward=Number.isFinite(plan.yaw)?plan.yaw:bot.upperYaw;
+        if(plan.speed<=0){
+          if(!profile.guard||d>2.5)return null;
+          const phase=Math.floor((now+(bot.animPhase||0)*.1)/1.8);
+          const guardForward=bot.team==='blue'?Math.PI:bot.team==='red'?0:forward;
+          return {owner:'MAP_GUARD',yaw:botMapGuardYaw(profile,guardForward,phase),pitch:0};
+        }
+        if(!leg||!leg.next||d>3.5||d<.45||!(profile.corner||profile.choke))return null;
+        if(Math.abs(leg.next.y-node.y)>.4)return null;
+        const nextYaw=Math.atan2(leg.next.x-node.x,leg.next.z-node.z);
+        const delta=Math.atan2(Math.sin(nextYaw-forward),Math.cos(nextYaw-forward));
+        if(Math.abs(delta)<.42||Math.abs(delta)>2.15)return null;
+        // Look into the upcoming route without forcing a full turn before the corner.
+        return {owner:'MAP_CORNER',yaw:forward+delta*.65,pitch:0,speedCap:2.6};
+      }
+
+      // V59: one cover cycle for visible and remembered contact. The
+      // remembered point is frozen by perception; no live hidden position is read.
+      function resetBotCoverCycle(bot){
+        bot.combatCoverCycle=null;
+      }
+      function tickBotCoverCycle(bot,anchor,threat,dt,visible,walk,see){
+        const old=bot.combatCoverCycle;
+        if(!old||old.node!==bot.coverNode||bot.coverPhase==='MOVE_TO_COVER'||bot.coverPhase==='NONE'){
+          bot.combatCoverCycle={node:bot.coverNode,phase:'RETURN',elapsed:0,peek:null};
+        }
+        const s=bot.combatCoverCycle;
+        const holdSec=bot.personalityTuning?.holdSec??.85,peekSec=bot.personalityTuning?.peekSec??1.65;
+        const home={x:anchor.x,y:anchor.y,z:anchor.z};
+        const dist=p=>Math.hypot(p.x-bot.pos.x,p.z-bot.pos.z);
+        const result=(phase,target,speed,crouch,fire)=>{
+          bot.coverPhase=phase==='AIM'?'PEEK_FIRE':'CROUCH_HOLD';
+          bot.coverPhaseTimer=Math.max(0,(phase==='AIM'?peekSec:holdSec)-s.elapsed);
+          return {target,speed,crouch,fire,phase};
+        };
+        if(s.phase==='RETURN'){
+          if(dist(home)>.38){
+            s.elapsed+=dt;
+            if(walk(bot.pos,home)&&s.elapsed<2.2)return result('RETURN',home,2.1,1,false);
+            if(s.elapsed>=2.2){bot.coverNode=-1;bot.coverPhase='NONE';bot.coverSearchCooldown=1.2;bot.combatCoverCycle=null;return {target:null,speed:0,crouch:1,fire:false,phase:'REPLAN'};}
+            return result('RETURN',null,0,1,false);
+          }
+          s.phase='HOLD';s.elapsed=0;s.peek=null;
+        }
+        if(s.phase==='HOLD'){
+          s.elapsed+=dt;
+          if(s.elapsed<holdSec||!threat)return result('HOLD',null,0,1,false);
+          if(bot.coverIsPartial){s.peek=home;}
+          else {
+            const dx=threat.x-home.x,dz=threat.z-home.z,len=Math.max(.01,Math.hypot(dx,dz));
+            const preferred=bot.strafeDir===-1?-1:1;
+            for(const side of [preferred,-preferred]){
+              const p={x:home.x+dz/len*side*1.15,y:home.y,z:home.z-dx/len*side*1.15};
+              if(walk(home,p)&&see({x:p.x,y:p.y+1.45,z:p.z},{x:threat.x,y:threat.y+1.45,z:threat.z})){s.peek=p;break;}
+            }
+          }
+          if(!s.peek){
+            s.failedPeeks=(s.failedPeeks||0)+1;
+            if(s.failedPeeks>=3){bot.coverNode=-1;bot.coverPhase='NONE';bot.coverSearchCooldown=2.4;bot.combatCoverCycle=null;return {target:null,speed:0,crouch:.2,fire:false,phase:'REPLAN'};}
+            s.elapsed=0;return result('HOLD',null,0,1,false);
+          }
+          s.failedPeeks=0;
+          s.phase='OUT';s.elapsed=0;
+        }
+        if(s.phase==='OUT'){
+          s.elapsed+=dt;
+          if(!walk(bot.pos,s.peek)||s.elapsed>1.35){s.phase='RETURN';s.elapsed=0;return result('RETURN',home,2.1,1,false);}
+          if(dist(s.peek)>.32){bot.coverPhase='PEEK_FIRE';return {target:s.peek,speed:2.2,crouch:.15,fire:false,phase:'OUT'};}
+          s.phase='AIM';s.elapsed=0;
+        }
+        s.elapsed+=dt;
+        if(s.elapsed>=(visible?peekSec:.95)){s.phase='RETURN';s.elapsed=0;return result('RETURN',dist(home)>.38?home:null,2.1,1,false);}
+        return result('AIM',null,0,0,visible);
+      }
+      function botCombatFireReady(bot,kind,plannedSpeed,coverFire){
+        if(coverFire===false)return false;
+        const speed=Math.hypot(bot.moveVelX||0,bot.moveVelZ||0);
+        if(kind==='RETREAT'||kind==='FLANK')return false;
+        if(plannedSpeed>3.1||speed>3.4)return false;
+        return true;
+      }
+
+      // V82: the Heavy's special launcher is never the opening shot.
+      // Track only uninterrupted direct contact with the current visible target.
+      function updateBotHeavyGustavContact(bot,enemy,now){
+        if(bot.classId!=='heavy'||!enemy){bot.gustavContact=null;return;}
+        const old=bot.gustavContact;
+        if(!old||old.id!==enemy.id||now<old.lastSeen||now-old.lastSeen>0.25){
+          bot.gustavContact={id:enemy.id,started:now,lastSeen:now,rounds:0};
+        }else old.lastSeen=now;
+      }
+      function botHeavyGustavReady(bot,enemy,now,distance){
+        const c=bot.gustavContact;
+        return bot.classId==='heavy'&&!bot.gustavUsedThisLife&&!!enemy&&!!c&&
+          c.id===enemy.id&&now===c.lastSeen&&now-c.started>=1.5&&c.rounds>=3&&
+          distance>=11&&distance<=38;
+      }
+      function recordBotHeavyGustavRound(bot,enemy){
+        if(bot.classId==='heavy'&&bot.gustavContact&&enemy&&
+           bot.gustavContact.id===enemy.id)bot.gustavContact.rounds++;
+      }
+
+      // V63: a newly acquired direct contact gets a bounded firing opportunity.
+      // No hidden coordinates or snap aim; existing reaction, muzzle and LOS gates remain.
+      function updateBotContactOpportunity(bot,enemy,now){
+        const old=bot.contactOpportunity;
+        if(!enemy){
+          if(old&&now-old.lastSeen>1.2)bot.contactOpportunity=null;
+          return null;
+        }
+        if(!old||old.id!==enemy.id||now-old.lastSeen>1.2){
+          bot.contactOpportunity={id:enemy.id,started:now,lastSeen:now,fired:false};
+        }else old.lastSeen=now;
+        return bot.contactOpportunity;
+      }
+      // FO_BOT02_BEGIN heavy-helper
+      // BOT02: retain one real contact briefly through a blocked muzzle lane.
+      // This is movement intent only; actual fire still requires the real lane.
+      function foBot02ContactCommit(bot,enemy,now,direct,previousTarget,hasAmmo,mode){
+        if(mode!=='deathmatch'||bot.classId!=='heavy')return direct;
+        const c=bot.contactOpportunity;
+        if(!c||!enemy||c.id!==enemy.id)return direct;
+        if(direct){c.lastClearAt=now;return true;}
+        if(previousTarget!==enemy.id||!hasAmmo||bot.hp<52){c.lastClearAt=null;return false;}
+        return Number.isFinite(c.lastClearAt)&&now>=c.lastClearAt&&now-c.lastClearAt<=.65;
+      }
+      // FO_BOT02_END heavy-helper
+      function botShouldHoldContact(bot,enemy,now,clearLane,wounded,tooClose){
+        const contact=bot.contactOpportunity;
+        if(!enemy||!contact||contact.id!==enemy.id||wounded||tooClose||bot.coverNode>=0||
+           bot.teamFlankGoalNode>=0||!clearLane||contact.fired)return false;
+        const elapsed=now-contact.started;
+        return elapsed>=0&&elapsed<1.55;
+      }
+      // V83: weapon recovery elapses in real game time, independently of aim.
+      function tickBotFireCooldown(bot,dt){
+        bot.fireTimer=Math.max(0,(Number.isFinite(bot.fireTimer)?bot.fireTimer:0)-Math.max(0,dt));
+      }
+      // Preserve an exposed, clear opening shot while aiming or slowing down.
+      // Never override wounded retreat, close sniper retreat or an existing cover.
+      function botOpeningFirePriority(bot,enemy,now,clearLane,wounded,tooClose,pressure){
+        const c=bot.contactOpportunity;
+        return !!(enemy&&c&&c.id===enemy.id&&!c.fired&&clearLane&&!wounded&&!tooClose&&
+          bot.coverNode<0&&now>=c.started&&now-c.started<2.5&&
+          (!pressure||bot.teamFlankGoalNode<0));
+      }
+      // V84: an actual shot starts a short follow-through window, not a
+      // reason to abandon an exposed opponent. Urgent retreat remains superior.
+      // V85: direct contact takes precedence until the visible target is gone
+      // or the shot is physically obstructed. Reloading is still combat.
+      // V86: standing can restore a shot lost only to automatic crouching.
+      // This is an intent test; the real muzzle/LOS gate still controls fire.
+      function botCanStandForContact(bot,enemy,currentLane,laneClear){
+        return !!(enemy&&!currentLane&&(bot.crouchAmt||0)>.08&&
+          laneClear({...bot,crouchAmt:0},enemy.eye));
+      }
+      function botContactCrouch(bot,enemy,standToFire,laneClear){
+        if(bot.classId!=='sniper'||standToFire||!enemy)return 0;
+        return laneClear({...bot,crouchAmt:.65},enemy.eye)?.65:0;
+      }
+      function botMustContinueContact(enemy,clearLane,hasAmmo){
+        return !!(enemy&&clearLane&&hasAmmo);
+      }
+      function botFollowThroughPriority(bot,enemy,now,clearLane,wounded,tooClose){
+        const c=bot.contactOpportunity;
+        return !!(enemy&&c&&c.id===enemy.id&&c.fired&&Number.isFinite(c.firstShotAt)&&
+          !wounded&&!tooClose&&clearLane&&bot.coverNode<0&&
+          now>=c.firstShotAt);
+      }
+      function recordBotContactShot(bot,now){
+        const c=bot.contactOpportunity;
+        if(!c)return;
+        if(!c.fired)c.firstShotAt=now;
+        c.fired=true;
+      }
+      function botMayPauseCoverApproach(bot,clearLane,pressure,wounded,tooClose){
+        return clearLane&&!pressure&&!wounded&&!tooClose&&bot.coverNode>=0&&bot.coverPhase==='MOVE_TO_COVER';
+      }
+      // Keep range falloff but avoid an almost harmless distant opponent.
+      function botInfantryDistanceFactor(distance){
+        return Math.max(.14,1-Math.max(0,distance)/75);
+      }
+      function botShouldSeekTacticalCover(bot,enemy,dist,clearLane,now){
+        if(!enemy)return false;
+        const threshold=bot.personalityTuning?.coverDistance??11.5;
+        if(botObservedPressure(bot,enemy,dist))return dist>threshold||bot.classId==='sniper'||bot.classId==='heavy';
+        // Clear, unpressured contact should not trigger routine retreat just
+        // because the opponent is distant. A blocked lane remains a reason
+        // to consider a position change, after the initial contact window.
+        return !clearLane&&dist>threshold;
+      }
+
+      // V68: shared finite ammunition state for every bot firearm path.
+      // Standalone V68 tests still run the original ammo functions in isolation.
+      function foBotOwnedSlots(bot){
+        return typeof foFactionSlots==='function'?foFactionSlots(bot.team,bot.classId):CLASSES[bot.classId]?.slots;
+      }
+      function foBotOwnedWeapon(bot,id){
+        return typeof foFactionWeapon==='function'?foFactionWeapon(bot.team,id):id;
+      }
+      function botAmmoSlot(bot,id){
+        // Only the current class's two firearm slots may create inventory.
+        const slots=foBotOwnedSlots(bot);
+        if(!slots||!id||(id!==slots[1]&&id!==slots[2]))return null;
+        const w=WEAPONS[id];
+        if(!w||!(w.magSize>0)||!(w.reloadTime>0))return null;
+        if(!bot.ammoState)bot.ammoState={};
+        return bot.ammoState[id]||(bot.ammoState[id]={mag:w.magSize,reserve:w.reserveMax});
+      }
+      function botPreferredInfantryWeapon(bot,distance){
+        const preferred=bot.classId==='assault'?'hk416':
+          (bot.classId==='medic'||bot.classId==='engineer')?'mp7':
+          bot.classId==='sniper'?(distance<11?'glock18c':'mrad'):'minimi';
+        return typeof foFactionWeapon==='function'?foFactionWeapon(bot.team,preferred):preferred;
+      }
+      function botAmmoWeapon(bot,preferred){
+        preferred=foBotOwnedWeapon(bot,preferred);
+        const s=botAmmoSlot(bot,preferred);
+        if(s&&(s.mag>0||s.reserve>0))return preferred;
+        const slots=foBotOwnedSlots(bot);
+        for(const id of [slots?.[2],slots?.[1]]){
+          const a=botAmmoSlot(bot,id);
+          if(a&&(a.mag>0||a.reserve>0))return id;
+        }
+        // Exhausted owned weapon can remain selected, but never allocate an
+        // unowned firearm; all firing paths already check spend success.
+        return s?preferred:(slots?.[1]||null);
+      }
+      function botAmmoAudit(bot,field){
+        if(typeof recordBotMetric==='function')recordBotMetric(bot,field);
+      }
+      function botCancelReload(bot){
+        if(!bot.botReload)return;
+        botAmmoAudit(bot,'ammoReloadCancels');
+        bot.botReload=null;
+      }
+      function botStartReload(bot,id,optional){
+        const s=botAmmoSlot(bot,id),w=WEAPONS[id];
+        if(!s||s.mag>=w.magSize||s.reserve<=0||bot.botReload)return false;
+        bot.botReload={id,left:w.reloadTime,optional:!!optional};
+        botAmmoAudit(bot,'ammoReloadStarts');
+        return true;
+      }
+      function botTrySpendRound(bot,id){
+        const s=botAmmoSlot(bot,id);
+        if(!s)return false;
+        if(bot.botReload&&bot.botReload.id!==id)botCancelReload(bot);
+        if(bot.botReload){
+          if(bot.botReload.optional&&s.mag>0)botCancelReload(bot);
+          else return false;
+        }
+        if(s.mag<=0){
+          if(s.reserve<=0)botAmmoAudit(bot,'ammoEmptyAttempts');
+          botStartReload(bot,id,false);return false;
+        }
+        s.mag--;
+        botAmmoAudit(bot,'ammoRounds');
+        if(id===foBotOwnedSlots(bot)?.[2])botAmmoAudit(bot,'ammoSidearmRounds');
+        if(bot.lastAmmoWeapon&&bot.lastAmmoWeapon!==id)botAmmoAudit(bot,'ammoWeaponSwitches');
+        bot.lastAmmoWeapon=id;
+        return true;
+      }
+      function tickBotAmmo(bot,dt,context){
+        // An objective operator without direct combat must be free to
+        // interact; interrupt reload without creating ammunition.
+        const operator=context.role==='PLANT'||context.role==='DEFUSE';
+        if(bot.botReload){
+          if((operator&&!context.contact)|| (context.contact&&bot.botReload.optional)){
+            botCancelReload(bot);
+          }else{
+            bot.botReload.left-=dt;
+            if(bot.botReload.left<=0){
+              const id=bot.botReload.id,s=botAmmoSlot(bot,id);
+              const take=Math.min(WEAPONS[id].magSize-s.mag,s.reserve);
+              s.mag+=take;s.reserve-=take;bot.botReload=null;
+              botAmmoAudit(bot,'ammoReloadCompletes');
+            }
+            return;
+          }
+        }
+        if(operator||context.contact||!context.quiet||!context.stationary)return;
+        const id=bot.lastAmmoWeapon||foBotOwnedSlots(bot)?.[1];
+        const s=botAmmoSlot(bot,id);
+        if(!s)return;
+        const guard=context.role==='GUARD'||context.role==='HOLD';
+        // During quiet game-objective holding, avoid running down a magazine;
+        // while moving/attacking, do not opportunistically interrupt travel.
+        const threshold=guard?.45:.25;
+        if(s.mag<=Math.floor(WEAPONS[id].magSize*threshold))
+          botStartReload(bot,id,s.mag>0);
+      }
+
+      // V114–V116: pure visual animation curves driven by game state.
+      // V122–V124: visual stance, carry and turning step. No AI decision or movement speed is written.
+      function botVisualStance(role,phase,speed,crouch,turnRate,quiet){
+        const c=Math.max(0,Math.min(1,crouch||0));
+        const run=Math.max(0,Math.min(1,(speed-2.4)/2.5));
+        const moving=Math.max(0,Math.min(1,speed/.6));
+        const roleWeight=role==='heavy'?.70:role==='sniper'?.83:1;
+        const turn=Math.max(-1,Math.min(1,turnRate/4));
+        const turnStep=(1-moving)*Math.abs(turn)*(1-c)*.22;
+        return {
+          carry:quiet?run*(1-c)*(role==='heavy'?.60:role==='sniper'?.82:1):0,
+          breath:(1-moving)*Math.sin(phase)*.012*roleWeight,
+          // V253: a crouched soldier retains a real support footprint rather
+          // than drawing both knees into the same narrow centerline.
+          stanceWidth:(role==='heavy'?.065:role==='sniper'?.025:.042)*(1-c*.28),
+          turnLeft:turnStep*(turn<0?1:.35),turnRight:turnStep*(turn>0?1:.35),
+          kneeBias:c*.04
+        };
+      }
+      // V132–V134: animation derived from resolved movement, including vertical displacement.
+      function botVisualGroundMotion(phase,speed,forward,side,crouch,slope,role){
+        const c=Math.max(0,Math.min(1,crouch||0)),run=Math.max(0,Math.min(1,(speed-2)/3));
+        const move=Math.max(0,Math.min(1,speed/.6)),grade=Math.max(-.7,Math.min(.7,slope||0))*move;
+        if(move===0)return {leftFoot:0,rightFoot:0,leftKnee:0,rightKnee:0,leftHip:0,rightHip:0,bob:0,weightShift:0};
+        const a=Math.sin(phase),b=Math.cos(phase),weight=role==='heavy'?.8:1;
+        const rise=Math.max(0,grade)*.23,down=Math.max(0,-grade)*.13;
+        return {leftFoot:move*(-b*.15*forward-grade*.23)*(1-c*.5),
+          rightFoot:move*(b*.15*forward-grade*.23)*(1-c*.5),
+          leftKnee:rise*Math.max(0,-a)+down*.4,rightKnee:rise*Math.max(0,a)+down*.4,
+          leftHip:grade*.12*forward,rightHip:grade*.12*forward,
+          bob:move*(.004+run*.011)*Math.cos(2*phase)*weight*(1-c*.5),
+          weightShift:move*a*.018*side*weight};
+      }
+      // V141–V143: visual acceleration, braking and cover transition envelope.
+      function botVisualTransition(previous,speed,dt,cover,crouch,role){
+        const d=Math.max(0,Math.min(.12,Number.isFinite(dt)?dt:0));
+        const target=Math.max(0,Math.min(7,Number.isFinite(speed)?speed:0));
+        const old=Number.isFinite(previous?.speed)?previous.speed:target;
+        const next=old+(target-old)*(1-Math.exp(-d*(target<old?11:7)));
+        const accel=Math.max(-1,Math.min(1,(target-old)/2.8));
+        const oldCover=Number.isFinite(previous?.cover)?previous.cover:0;
+        const coverTarget=cover==='CROUCH_HOLD'?1:cover==='PEEK_FIRE'?.45:0;
+        const coverBlend=oldCover+(coverTarget-oldCover)*(1-Math.exp(-d*12));
+        const c=Math.max(0,Math.min(1,crouch||0)),weight=role==='heavy'?.8:1;
+        return {speed:next,cover:coverBlend,accel,hipBias:accel*.045*weight,kneeBias:coverBlend*c*.10,footDamp:1-coverBlend*.32};
+      }
+      // V253: visual-only stance phase, planted-foot weighting and turn inertia.
+      // The foot lock is a contact *weight*: it never moves bot.pos, physics,
+      // hitboxes, pathfinding or tactical look vectors. No per-frame allocations
+      // beyond this fixed-size state object, and no new renderer meshes.
+      function botVisualFootPlants(previous,phase,speed,forward,side,crouch,turnRate,dt,role){
+        const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:0));
+        const t=clamp(dt,0,.10),move=clamp(speed/1.2),c=clamp(crouch);
+        const a=Math.sin(phase),leftContact=clamp((a+.10)/.60),rightContact=clamp((-a+.10)/.60);
+        const stopped=1-move;
+        const turn=clamp(turnRate/4.5,-1,1),strafe=clamp(side,-1,1);
+        const load=role==='heavy'?.82:role==='sniper'?.90:1;
+        const leftTarget=clamp(.86*stopped+move*(.18+.82*leftContact));
+        const rightTarget=clamp(.86*stopped+move*(.18+.82*rightContact));
+        const oldL=Number.isFinite(previous?.left)?previous.left:leftTarget;
+        const oldR=Number.isFinite(previous?.right)?previous.right:rightTarget;
+        const filter=1-Math.exp(-t*17);
+        const left=clamp(oldL+(leftTarget-oldL)*filter),right=clamp(oldR+(rightTarget-oldR)*filter);
+        const turnMove=turn*(.45+.55*move);
+        const bankTarget=clamp((-strafe*.020*move-turnMove*.017)*load*(1-c*.60),-.040,.040);
+        const forwardTarget=clamp(move*Math.max(0,forward)*.016*load*(1-c*.70),0,.020);
+        const oldBank=Number.isFinite(previous?.bank)?previous.bank:0;
+        const oldLean=Number.isFinite(previous?.lean)?previous.lean:0;
+        const slow=1-Math.exp(-t*10);
+        return {left,right,bank:oldBank+(bankTarget-oldBank)*slow,
+          lean:oldLean+(forwardTarget-oldLean)*slow,turn,move};
+      }
+      // V189–V195: visual-only contact fitting and direction/stance smoothing.
+      function botVisualLegContact(hip,knee,rootOffset,floorDelta,weight){
+        const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+        const a=.37,b=.36;
+        const w=clamp(Number.isFinite(weight)?weight:0,0,1);
+        if(!w)return {hip,knee,foot:0};
+        const z=-a*Math.sin(hip)-b*Math.sin(hip+knee);
+        const y=clamp(-.73+(Number.isFinite(rootOffset)?rootOffset:0)+(Number.isFinite(floorDelta)?floorDelta:0),-.73,-.39);
+        const reach=clamp(Math.hypot(y,z),.43,.729);
+        const k=Math.acos(clamp((reach*reach-a*a-b*b)/(2*a*b),-1,1));
+        const h=Math.atan2(-z,-y)-Math.atan2(b*Math.sin(k),a+b*Math.cos(k));
+        const nextHip=hip+(clamp(h,-1.15,1.05)-hip)*w;
+        const nextKnee=knee+(clamp(k,0,1.85)-knee)*w;
+        return {hip:nextHip,knee:nextKnee,foot:clamp(-(nextHip+nextKnee),-.48,.48)*w};
+      }
+      function botVisualDirection(previous,forward,side,dt){
+        const a=1-Math.exp(-Math.max(0,Math.min(.12,dt||0))*14);
+        const f=Number.isFinite(previous?.forward)?previous.forward:forward;
+        const s=Number.isFinite(previous?.side)?previous.side:side;
+        return {forward:f+(forward-f)*a,side:s+(side-s)*a};
+      }
+      function botVisualCombatPose(muzzleTimer,reloadLeft,reloadDuration,role){
+        const phase=reloadDuration>0?Math.max(0,Math.min(1,1-reloadLeft/reloadDuration)):0;
+        const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        // V254: hands acquire the magazine, hold it briefly, then seat it.
+        // All timing is derived from the existing reload counter; ammo and
+        // fire mechanics remain unchanged.
+        const pickup=smooth((phase-.09)/.18);
+        const returnSeat=smooth((.87-phase)/.17);
+        const reload=reloadDuration>0?smooth(phase/.15)*smooth((1-phase)/.18):0;
+        const swap=reloadDuration>0?pickup*returnSeat:0;
+        const scale=role==='sniper'?1:role==='heavy'?.72:.52;
+        const kick=Math.max(0,Math.min(1,(muzzleTimer||0)/.055))*scale;
+        return {kick,reload,swap};
+      }
+      function botVisualFall(progress,side,role='assault',crouch=0){
+        // V254: preserve the actual death-start pose; the recovery animation
+        // bends the trailing knee later and separates the two leg weights.
+        const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+        const ease=t*t*(3-2*t),rollSide=side<0?-1:1;
+        const heavy=role==='heavy',c=Math.max(0,Math.min(1,crouch||0));
+        const base=Math.sin(t*Math.PI)*(heavy?.58:.72);
+        const crouchShift=c*.12*Math.sin(t*Math.PI);
+        const kneeLeft=base*(rollSide<0?1:.62)+crouchShift;
+        const kneeRight=base*(rollSide>0?1:.62)+crouchShift;
+        return {pitch:ease*Math.PI*(heavy?.43:.48),roll:ease*rollSide*(heavy?.24:.31),
+          drop:ease*(heavy?.43:.45),knee:base,head:Math.sin(t*Math.PI)*.28,
+          leftHip:-kneeLeft*.30,rightHip:-kneeRight*.24,
+          leftKnee:kneeLeft,rightKnee:kneeRight,
+          leftFoot:-.12*ease,rightFoot:.13*ease};
+      }
+      // FO_AI_VISUAL05_FINAL_BEGIN — visual pose refinement only
+      function foVisual05Stance(role,phase,speed,crouch,turnRate,quiet){
+        const s=botVisualStance(role,phase,speed,crouch,turnRate,quiet);
+        const clamp=x=>Math.max(0,Math.min(1,x));
+        const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+        const c=clamp(crouch||0),move=smooth(speed/.85),turn=Math.max(-1,Math.min(1,turnRate/4));
+        const planted=(1-move)*(1-.65*c);
+        const weight=role==='heavy'?.82:role==='sniper'?.92:1;
+        const step=smooth(Math.abs(turn))*planted*.20*weight;
+        s.turnLeft=step*(turn<0?1:.25);
+        s.turnRight=step*(turn>0?1:.25);
+        s.stanceWidth*=1+.14*c;
+        s.breath*=1-.60*c;
+        return s;
+      }
+      function foVisual05Crouch(crouch,speed,role){
+        const p=botVisualCrouchV292(crouch,speed,role);
+        const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
+        // Flex the hips in opposition to knee flex; preserve full crouch height.
+        const blend=c*c*(3-2*c);
+        const weight=role==='heavy'?.88:role==='sniper'?.94:1;
+        return {flex:p.flex,spread:p.spread+.012*blend*weight,hip:-.085*blend*weight};
+      }
+      function foVisual05Carry(previous,target,dt,quiet){
+        if(!quiet)return 0; // never delay combat-ready pose
+        const a=Math.max(0,Math.min(1,Number.isFinite(previous)?previous:0));
+        const b=Math.max(0,Math.min(1,Number.isFinite(target)?target:0));
+        return a+(b-a)*(1-Math.exp(-Math.max(0,Math.min(.12,dt||0))*(b<a?15:7)));
+      }
+      function foVisual05Fall(progress,side,role,crouch){
+        const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+        const f=botVisualFall(t,side,role,crouch);
+        // Preserve start/end world displacement; flex and settle with separate envelopes.
+        const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        const settle=smooth((t-.15)/.85);
+        const peak=smooth(t/.36)*(1-smooth((t-.46)/.54));
+        const old=Math.sin(t*Math.PI);
+        const scale=old>1e-8?peak/old:0;
+        f.leftKnee*=scale;f.rightKnee*=scale;f.leftHip*=scale;f.rightHip*=scale;f.knee*=scale;
+        f.head=.25*peak;
+        f.leftFoot=-.12*settle;f.rightFoot=.13*settle;
+        return f;
+      }
+      // FO_AI_VISUAL05_FINAL_END
+      function updateBots(dt) {
+        if (!matchState.started || matchState.ended) return;
+
+        botAiClockSec += dt;
+        const nowSec = botAiClockSec;
+        pruneTeamIntel(nowSec);
+        refreshTeamBattlePlans(nowSec);
+        if(isFoBombMode())refreshFoBotPlan(nowSec);
+
+        const targetClaimCounts = {};
+        const { squadRallyPos, squadLeaderId, squadMembers } = buildSquadLeadership();
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (b.alive && b.targetId) {
+            targetClaimCounts[b.targetId] = (targetClaimCounts[b.targetId] || 0) + 1;
+          }
+        }
+
+        for (let i = 0; i < bots.length; i++) {
+          const bot = bots[i];
+
+          if (bot.dying) {
+            observeBotCoverLifecycle(bot,nowSec);
+            bot.deathAnimTimer -= dt;
+            const fallProg = Math.min(1, 1 - bot.deathAnimTimer / 0.65);
+            const fall=foVisual05Fall(fallProg,bot.deathFallDir,bot.classId,bot.crouchAmt);
+            const start=bot.visualDeathStart,t=Math.max(0,Math.min(1,fallProg)),remain=1-t*t*(3-2*t);
+            bot.mesh.root.rotation.x=fall.pitch+(start?.pitch||0)*remain;
+            bot.mesh.root.rotation.z=fall.roll+(start?.roll||0)*remain;
+            bot.mesh.root.position.y=bot.pos.y-fall.drop+((start?.y??bot.pos.y)-bot.pos.y)*remain;
+            bot.mesh.leftHip.rotation.x=(start?.leftHip||0)*remain+fall.leftHip;
+            bot.mesh.rightHip.rotation.x=(start?.rightHip||0)*remain+fall.rightHip;
+            bot.mesh.leftKnee.rotation.x=fall.leftKnee+(start?.leftKnee||0)*remain;
+            bot.mesh.rightKnee.rotation.x=fall.rightKnee+(start?.rightKnee||0)*remain;
+            bot.mesh.head.rotation.z=fall.head*bot.deathFallDir+(start?.head||0)*remain;
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(fall.leftFoot+(start?.leftFoot||0)*remain,fall.rightFoot+(start?.rightFoot||0)*remain);
+            bot.mesh.updateVisualJointFit?.();
+            if (bot.deathAnimTimer <= 0) {
+              bot.dying = false;
+              bot.mesh.root.visible = false;
+            }
+            continue;
+          }
+
+          if (!bot.alive) {
+            observeBotCoverLifecycle(bot,nowSec);
+            if (matchState.mode==='bomb') continue;
+            if (isFoRescueMode()) continue;
+            bot.respawnTimer -= dt;
+            if (bot.respawnTimer <= 0) {
+              respawnBot(bot);
+            }
+            continue;
+          }
+
+          tickBotFireCooldown(bot,dt);
+          if (bot.abilityCooldown > 0) bot.abilityCooldown = Math.max(0, bot.abilityCooldown - dt);
+          if (bot.stateLockTimer > 0) bot.stateLockTimer = Math.max(0, bot.stateLockTimer - dt);
+          if (bot.coverSearchCooldown > 0) bot.coverSearchCooldown = Math.max(0, bot.coverSearchCooldown - dt);
+          if (bot.passageRepathCooldown > 0) bot.passageRepathCooldown = Math.max(0, bot.passageRepathCooldown - dt);
+          if (bot.rallyRetryCooldown > 0) bot.rallyRetryCooldown = Math.max(0, bot.rallyRetryCooldown - dt);
+          if (bot.blockedNodeTimer > 0) {
+            bot.blockedNodeTimer = Math.max(0, bot.blockedNodeTimer - dt);
+            if (bot.blockedNodeTimer === 0) bot.blockedNode = -1;
+          }
+          if (bot.muzzleTimer > 0) {
+            bot.muzzleTimer -= dt;
+            if (bot.muzzleTimer <= 0) bot.mesh.muzzleFlash.visible = false;
+            else updateV273BotFlash(bot);
+          }
+          bot.hitFlinchPitch *= Math.exp(-16 * dt);
+          bot.hitFlinchRoll *= Math.exp(-16 * dt);
+
+          if(bot.mesh.setVisualDetailDistance){
+            // V147: optical magnification affects visual detail only, not detection or range.
+            const opticalScale=Math.tan(74*Math.PI/360)/Math.tan(Math.max(10,Math.min(120,camera.fov||74))*Math.PI/360);
+            bot.mesh.setVisualDetailDistance(Math.hypot(bot.pos.x-camera.position.x,bot.pos.y-camera.position.y,bot.pos.z-camera.position.z)/Math.max(.5,Math.min(8,opticalScale*(camera.zoom||1))));
+          }
+          const activeBotDrone = bot.classId === 'engineer' ? droneSystem.getOperatorDrone(bot.id) : null;
+          if (activeBotDrone) {
+            bot.moveVelX = 0;
+            bot.moveVelZ = 0;
+            bot.lookControl=null;bot.lookYawVelocity=0;bot.lookPitchVelocity=0;
+            bot.locomotionMode='HOLD';bot.locomotionSpeed=0;
+            bot.behaviorPlan=selectBotBehaviorPlan(bot,[{kind:'DRONE',speed:0,crouch:1,yaw:bot.legYaw}],nowSec);
+            observeBotCoverLifecycle(bot,nowSec);
+            bot.combatStrafeGoal = null;
+            bot.crouchAmt += (1.0 - bot.crouchAmt) * Math.min(1, dt * 10);
+            bot.mesh.root.position.set(bot.pos.x, bot.pos.y - bot.crouchAmt * 0.32, bot.pos.z);
+            bot.mesh.root.rotation.set(0, bot.legYaw, 0);
+            bot.mesh.upperBody.rotation.y = 0;
+            bot.mesh.upperBody.rotation.x = bot.crouchAmt * 0.28 + bot.hitFlinchPitch;
+            bot.mesh.upperBody.rotation.z = bot.hitFlinchRoll;
+            if(bot.mesh.resetVisualCombatPose)bot.mesh.resetVisualCombatPose();
+            bot.visualAnkleLeft=0;bot.visualAnkleRight=0;bot.visualBob=0;bot.visualCarry=0;bot.visualTransition=null;
+            bot.visualDirection=null;bot.visualGroundSample=null;bot.visualFootPlants=null;
+            if(bot.mesh.setVisualSecondary)bot.mesh.setVisualSecondary(0,0);
+            bot.mesh.leftHip.rotation.x *= Math.exp(-10 * dt);
+            bot.mesh.rightHip.rotation.x *= Math.exp(-10 * dt);
+            bot.mesh.leftKnee.rotation.x = bot.crouchAmt * 0.45;
+            bot.mesh.rightKnee.rotation.x = bot.crouchAmt * 0.45;
+            bot.mesh.updateVisualJointFit?.();
+            continue;
+          }
+
+          const previousTarget = bot.telemetryTargetId || null;
+          const previouslyHeard = !!(bot.hearingPos && bot.hearingTimer > 0);
+          updateBotPerception(bot, dt, targetClaimCounts);
+          considerBotHeardNoise(bot, nowSec, dt);
+          if(bot.visibleEnemy)bot.lastDirectContactAt=nowSec;
+          const freshLostContact=!bot.visibleEnemy&&!!bot.lastKnownEnemyPos&&Number.isFinite(bot.lastDirectContactAt)&&nowSec-bot.lastDirectContactAt<.75;
+          tickBotAmmo(bot,dt,{contact:!!bot.visibleEnemy,
+            quiet:!freshLostContact&&(!Number.isFinite(bot.lastDirectContactAt)||nowSec-bot.lastDirectContactAt>1.5)&&!(bot.hearingTimer>0),
+            stationary:Math.hypot(bot.moveVelX||0,bot.moveVelZ||0)<.6&&!(bot.behaviorPlan?.speed>0.8),
+            role:isFoBombMode()?foBotPlan.orders.get(bot.id)?.role:null});
+          const bestEnemy = bot.visibleEnemy;
+          const currentTarget = bestEnemy ? bestEnemy.id : null;
+          if (currentTarget && currentTarget !== previousTarget) recordBotMetric(bot,'sightings');
+          recordBotTargetTransition(bot, previousTarget, currentTarget);
+          bot.telemetryTargetId = currentTarget;
+          if (!previouslyHeard && bot.hearingPos && bot.hearingTimer > 0)
+            recordBotMetric(bot,'heard');
+          if (previouslyHeard && currentTarget) recordBotMetric(bot,'heardInterrupted');
+          if (bestEnemy) {
+            bot.hearingPos = null;
+            bot.hearingTimer = 0;
+          }
+          const trackedEnemyEye = updateBotAimTracking(bot, bestEnemy, dt);
+          const isReactionReady = bestEnemy && bot.reactionTimer >= bot.reactionRequired;
+          const skill = getBotSkillProfile(bot);
+          // All three difficulties use MEDIUM aim-settle speed (0.34 s).
+          // Difficulty changes reaction and precision, not instant snap-aim.
+          if (isReactionReady && isBotAimAligned(bot, bestEnemy.eye)) {
+            bot.aimSettleTimer = Math.min(skill.aimSettleSec + 0.02, bot.aimSettleTimer + dt);
+          } else {
+            bot.aimSettleTimer = 0;
+          }
+          const isAimSettled = bot.aimSettleTimer >= skill.aimSettleSec;
+          if (!bestEnemy) {
+            bot.teamFlankGoalNode = -1;
+            bot.teamFlankRoute = [];
+            bot.teamFlankPathIndex = 0;
+            bot.combatStrafeGoal = null;
+            bot.combatStrafeTargetId = null;
+            bot.dodgeMode='HOLD';
+            bot.fireLaneBlockTimer = 0;
+            bot.fireLaneRecoveryGoal = null;
+          } else if (bot.passageStepTarget && bot.coverPhase !== 'MOVE_TO_COVER') {
+            // A newly seen attacker takes priority over an old passing detour.
+            bot.passageStepTarget = null;
+            bot.passageStepTimer = 0;
+          }
+
+          updateBotContactOpportunity(bot,bestEnemy,nowSec);
+          updateBotHeavyGustavContact(bot,bestEnemy,nowSec);
+          const activeThreatPos = bestEnemy
+            ? bestEnemy.pos
+            : ((bot.lastKnownEnemyPos && bot.investigateTimer > 0) ? bot.lastKnownEnemyPos : null);
+
+          let moveTargetPos = null;
+          let moveSpeed = bot.classId === 'heavy' ? 4.4 : bot.classId === 'sniper' ? 4.8 : 5.3;
+          let targetCrouch = 0;
+          let desiredUpperYaw = bot.legYaw;
+          let desiredAimPitch=0;
+          let foPriorityCombat=false;
+          let foMissionOrder=null;
+          let behaviorHint='ADVANCE',lookOwner='ROUTE';
+          let coverFire=null;
+
+          if (bestEnemy) {
+            behaviorHint='ENGAGE';lookOwner='VISIBLE_TARGET';
+            bot.supportGoalNode = -1;
+            bot.rallyGoalNode = -1;
+            const distToEnemy = Math.hypot(bestEnemy.pos.x - bot.pos.x, bestEnemy.pos.z - bot.pos.z);
+            desiredUpperYaw = Math.atan2(trackedEnemyEye.x - bot.pos.x, trackedEnemyEye.z - bot.pos.z);
+            const dyAim = (trackedEnemyEye.y - 0.12) - (bot.pos.y + 1.42);
+            desiredAimPitch = Math.max(-0.65, Math.min(0.65, Math.atan2(dyAim, Math.max(0.5, distToEnemy))));
+
+            const woundedThreshold = bot.classId === 'heavy' ? 52 : 42;
+            // Select once; movement and shooting share the actual available firearm.
+            const botWeaponId=botAmmoWeapon(bot,botPreferredInfantryWeapon(bot,distToEnemy));
+            const initialFireLane=isBotFireLaneClear(bot,bestEnemy.eye);
+            const activeAmmo=botAmmoSlot(bot,botWeaponId);
+            const standToFire=botCanStandForContact(bot,bestEnemy,initialFireLane,isBotFireLaneClear);
+            let directCombat=botMustContinueContact(bestEnemy,initialFireLane||standToFire,
+              !!activeAmmo&&(activeAmmo.mag>0||activeAmmo.reserve>0));
+            // FO_BOT02_BEGIN heavy-commit
+            directCombat=foBot02ContactCommit(bot,bestEnemy,nowSec,directCombat,previousTarget,
+              !!activeAmmo&&(activeAmmo.mag>0||activeAmmo.reserve>0),matchState.mode);
+            // FO_BOT02_END heavy-commit
+            const isWounded = !directCombat && bot.hp < woundedThreshold;
+            const isSniperTooClose = !directCombat && bot.classId === 'sniper' && distToEnemy < 11.5;
+            const pressure=botObservedPressure(bot,bestEnemy,distToEnemy);
+            if((directCombat&&bot.coverNode>=0)||botMayPauseCoverApproach(bot,initialFireLane,pressure,isWounded,isSniperTooClose)){
+              bot.coverNode=-1;bot.coverPhase='NONE';bot.coverThreatAnchor=null;
+              resetBotCoverCycle(bot);bot.coverSearchCooldown=Math.max(bot.coverSearchCooldown,1.2);
+            }
+            // FO_BOT02_BEGIN contact-shortcircuit
+            // Direct combat already wins both decisions; skip the duplicate checks.
+            // These helpers are pure. Only the previously effective value is needed.
+            const openingPriority=!directCombat&&botOpeningFirePriority(bot,bestEnemy,nowSec,initialFireLane,isWounded,isSniperTooClose,pressure);
+            const followThrough=!directCombat&&!openingPriority&&botFollowThroughPriority(bot,bestEnemy,nowSec,initialFireLane,isWounded,isSniperTooClose);
+            // FO_BOT02_END contact-shortcircuit
+            if((directCombat||openingPriority&&!pressure)&&bot.teamFlankGoalNode>=0){
+              bot.teamFlankGoalNode=-1;bot.teamFlankRoute=[];bot.teamFlankPathIndex=0;
+            }
+            const holdContact=directCombat||openingPriority||followThrough||botShouldHoldContact(bot,bestEnemy,nowSec,initialFireLane,isWounded,isSniperTooClose);
+            if (!isWounded && !isSniperTooClose && distToEnemy > 8) {
+              refreshBotCoverForMovingEnemy(bot, activeThreatPos, dt);
+            }
+
+            if (isWounded || isSniperTooClose) {
+              behaviorHint='RETREAT';
+              bot.teamFlankGoalNode = -1;
+              bot.teamFlankRoute = [];
+              bot.combatStrafeGoal = null;
+              const targetRetreatState = isSniperTooClose ? 'RETREAT' : 'TAKE_COVER';
+              setBotState(bot, targetRetreatState, 1.25, distToEnemy < 7.5 || bot.hp < 28);
+              broadcastRetreatCoverRequest(bot, activeThreatPos, bot.targetId || bot.memoryTargetId, nowSec);
+
+              if (bot.coverNode === -1 && bot.coverSearchCooldown <= 0) {
+                bot.coverSearchCooldown = 0.85;
+                const foundCover = findBestCoverNode(bot.pos, activeThreatPos, bot);
+                if (foundCover !== -1) {
+                  bot.coverNode = foundCover;
+                  bot.coverThreatAnchor = activeThreatPos.clone();
+                  bot.coverCommitTimer = 2.6;
+                  bot.coverIsPartial = !!(bot._coverEval && bot._coverEval.isPartialCover);
+                  bot.coverPhase = 'MOVE_TO_COVER';
+                  bot.path = findPathAStar(findNearestNavNode(bot.pos, true), foundCover, bot.blockedNode);
+                  bot.pathIndex = 0;
+                }
+              }
+
+              if (bot.coverNode !== -1) {
+                const cn = NAV_NODES[bot.coverNode];
+                const dCover = Math.hypot(cn.x - bot.pos.x, cn.z - bot.pos.z);
+                if (dCover < 1.35 && Math.abs(cn.y - bot.pos.y) < 1.2 && isBotDirectWalkingLineClear(bot.pos,cn)) {
+                  bot.coverPhase = 'CROUCH_HOLD';
+                  moveSpeed = 0;
+                  targetCrouch = 1;
+                  if (bot.classId === 'medic' && bot.hp < 55 && bot.abilityCooldown <= 0) {
+                    bot.abilityCooldown = 14;
+                    deployMedkit(bot.pos.clone(), bot.team);
+                  }
+                } else {
+                  moveSpeed = bot.classId === 'heavy' ? 4.8 : 5.7;
+                  const wp=botRetreatWaypoint(bot,nowSec,isBotDirectWalkingLineClear,findNearestNavNode,findPathAStar);
+                  moveTargetPos=wp?new THREE.Vector3(wp.x,wp.y,wp.z):null;
+                  if(!wp)moveSpeed=0;
+                }
+              } else {
+                const awayX = bot.pos.x - bestEnemy.pos.x;
+                const awayZ = bot.pos.z - bestEnemy.pos.z;
+                const len = Math.max(0.1, Math.hypot(awayX, awayZ));
+                moveTargetPos = new THREE.Vector3(bot.pos.x + (awayX / len) * 8, bot.pos.y, bot.pos.z + (awayZ / len) * 8);
+                moveSpeed = 5.5;
+              }
+            } else {
+              const wantsTacticalCover = !(bot.teamRole === 'FLANK' &&
+                bot.teamFlankGoalNode >= 0) && !holdContact &&
+                botShouldSeekTacticalCover(bot,bestEnemy,distToEnemy,initialFireLane,nowSec);
+
+              if (wantsTacticalCover && bot.coverNode === -1 && bot.coverSearchCooldown <= 0) {
+                bot.coverSearchCooldown = 1.2;
+                const foundCover = findBestCoverNode(bot.pos, activeThreatPos, bot);
+                if (foundCover !== -1) {
+                  bot.coverNode = foundCover;
+                  bot.coverThreatAnchor = activeThreatPos.clone();
+                  bot.coverCommitTimer = 2.6;
+                  bot.coverIsPartial = !!(bot._coverEval && bot._coverEval.isPartialCover);
+                  bot.coverPhase = 'MOVE_TO_COVER';
+                  bot.path = findPathAStar(findNearestNavNode(bot.pos, true), foundCover, bot.blockedNode);
+                  bot.pathIndex = 0;
+                  setBotState(bot, 'TAKE_COVER', 1.15);
+                }
+              }
+
+              if (bot.coverNode !== -1 && distToEnemy >= 7.0) {
+                behaviorHint='COVER';
+                bot.combatStrafeGoal = null;
+                const cn = NAV_NODES[bot.coverNode];
+                const dCover = Math.hypot(cn.x - bot.pos.x, cn.z - bot.pos.z);
+
+                if (dCover < 1.45 && Math.abs(cn.y - bot.pos.y) < 1.2) {
+                  setBotState(bot, 'TAKE_COVER', 0.95);
+                  const cycle=tickBotCoverCycle(bot,cn,activeThreatPos,dt,true,
+                    isBotDirectWalkingLineClear,(a,b)=>hasLineOfSight(new THREE.Vector3(a.x,a.y,a.z),new THREE.Vector3(b.x,b.y,b.z)));
+                  moveTargetPos=cycle.target?new THREE.Vector3(cycle.target.x,cycle.target.y,cycle.target.z):null;
+                  moveSpeed=cycle.speed;targetCrouch=cycle.crouch;coverFire=cycle.fire;
+
+                } else {
+                  setBotState(bot, 'TAKE_COVER', 0.9);
+                  moveSpeed = bot.classId === 'heavy' ? 4.4 : 5.2;
+                  if (bot.path && bot.path[bot.pathIndex] !== undefined) {
+                    const wp = NAV_NODES[bot.path[bot.pathIndex]];
+                    moveTargetPos = new THREE.Vector3(wp.x, wp.y, wp.z);
+                    if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) < 1.35 && Math.abs(wp.y - bot.pos.y) < 1.5) {
+                      bot.pathIndex++;
+                    }
+                  } else {
+                    moveTargetPos = new THREE.Vector3(cn.x, cn.y, cn.z);
+                  }
+                }
+              } else {
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+                setBotState(bot, 'ENGAGE', 0.85, distToEnemy < 7.0);
+                // Keep the same short side-step destination until reached
+                // or the situation changes; no per-frame random zig-zag.
+                bot.strafeTimer -= dt;
+                const changedThreat = bot.combatStrafeTargetId !== bot.targetId;
+                // FO_BOT02_BEGIN pressure-cache-strafe
+                if(!pressure){
+                // FO_BOT02_END pressure-cache-strafe
+                  bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';
+                }
+                if (changedThreat || bot.strafeTimer <= 0) {
+                  bot.dodgeMode=chooseBotDodgeMode(bot,bestEnemy,distToEnemy,changedThreat,Math.random());
+                  bot.strafeTimer=changedThreat?.65:(bot.dodgeMode==='STRAFE'?1.1+Math.random()*.45:1.1+Math.random()*1.0)*(bot.personalityTuning?.decisionScale??1);
+                  bot.combatStrafeTargetId = bot.targetId;
+                  if(bot.dodgeMode==='STRAFE'){
+                    if(!changedThreat&&Math.random()<.5)bot.strafeDir *= -1;
+                    const ranged=chooseBotRangeStrafeGoal(bot,bestEnemy,isPositionWalkable,
+                      p=>isBotFireLaneClear(bot,bestEnemy.eye,p),
+                      p=>bots.some(a=>a.alive&&a.team===bot.team&&a.id!==bot.id&&Math.abs(a.pos.y-p.y)<=1.35&&Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<1.2)||
+                        (player.alive&&player.team===bot.team&&Math.abs(player.pos.y-p.y)<=1.35&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<1.2),botWeaponId);
+                    if(ranged){bot.strafeDir=ranged.side;bot.combatStrafeGoal=new THREE.Vector3(ranged.point.x,ranged.point.y,ranged.point.z);}
+                    else bot.combatStrafeGoal = chooseBotCombatStrafeGoal(bot, desiredUpperYaw);
+                  }else bot.combatStrafeGoal=null;
+                }
+                if(holdContact){bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';}
+                const strafeRemaining = bot.combatStrafeGoal ? Math.hypot(bot.combatStrafeGoal.x-bot.pos.x,bot.combatStrafeGoal.z-bot.pos.z) : 0;
+                if (strafeRemaining > 0.48) moveTargetPos = bot.combatStrafeGoal;
+                moveSpeed = moveTargetPos ? (bot.classId === 'sniper' ? 1.8 : 2.7) : 0;
+                targetCrouch = botContactCrouch(bot,bestEnemy,standToFire,isBotFireLaneClear);
+              }
+            }
+
+            // A single squad flanker can approach the same observed enemy
+            // from another navigable lane, without overruling emergency retreat.
+            if (!isWounded && !isSniperTooClose && bot.coverNode < 0 && distToEnemy > 14 && !holdContact && (!initialFireLane || pressure || bot.teamFlankGoalNode>=0)) {
+              const previousFlank = bot.teamFlankGoalNode;
+              const flankWp = getTeamFlankWaypoint(bot, nowSec);
+              if (previousFlank < 0 && bot.teamFlankGoalNode >= 0)
+                recordBotMetric(bot,'flankStarts');
+              if (flankWp) {
+                behaviorHint='FLANK';
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+                moveTargetPos = flankWp;
+                moveSpeed = 4.1;
+                targetCrouch = 0.1;
+              }
+            }
+
+            // A bounded game-objective retry uses only the existing route.
+            // No extra fire, aim, damage, or perception advantage.
+            let objectiveRetry=false;
+            if(isFoBombMode()){
+              const order=foBotPlan.orders.get(bot.id);
+              const allowed=!isWounded&&!isSniperTooClose&&!holdContact&&
+                behaviorHint==='ENGAGE'&&bot.coverNode<0&&bot.teamFlankGoalNode<0&&
+                !bot.activeDroneId&&foBomb.actor!==bot.id&&
+                // FO_BOT02_BEGIN pressure-cache-objective
+                !pressure&&distToEnemy>12;
+                // FO_BOT02_END pressure-cache-objective
+              if(foShouldRetryObjective(bot,order,nowSec,allowed,
+                  moveSpeed<=.2&&Math.hypot(bot.moveVelX||0,bot.moveVelZ||0)<.6)){
+                const retry=getFoBombBotOrder(bot,dt,true);
+                if(retry?.target&&retry.speed>0){
+                  objectiveRetry=true;foMissionOrder=retry;
+                  behaviorHint='MISSION';moveTargetPos=retry.target;moveSpeed=retry.speed;
+                  targetCrouch=retry.crouch||0;coverFire=false;
+                  bot.combatStrafeGoal=null;bot.dodgeMode='HOLD';
+                  recordBotMetric(bot,'objectiveRetryMoves');
+                }
+              }
+            }
+            if (isReactionReady && isAimSettled && bot.abilityCooldown <= 0 && bot.coverPhase!=='CROUCH_HOLD' &&
+                botCombatFireReady(bot,behaviorHint,moveSpeed,coverFire) &&
+                isBotAimAligned(bot, bestEnemy.eye) && isBotFireLaneClear(bot, bestEnemy.eye)) {
+              const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+              const aimDir = new THREE.Vector3().subVectors(bestEnemy.eye, botEye).normalize();
+              if (bot.classId === 'assault' && distToEnemy >= 10 && distToEnemy <= 26) {
+                bot.abilityCooldown = 16 + Math.random() * 6;
+                throwGrenade(botEye.clone().addScaledVector(aimDir, 0.5), aimDir, bot.name, bot.team);
+              } else if (botHeavyGustavReady(bot,bestEnemy,nowSec,distToEnemy)) {
+                bot.gustavUsedThisLife=true;
+                bot.abilityCooldown = 18 + Math.random() * 6;
+                bot.fireTimer=Math.max(bot.fireTimer,0.85);
+                fireRocket(botEye.clone().addScaledVector(aimDir, 0.7), aimDir, bot.name, bot.team);
+              }
+            }
+
+            // V52: no firing during a deliberate cover hold; do not cancel retreat to unblock a shot.
+            const canShootFromStance = bot.coverPhase !== 'CROUCH_HOLD' && botCombatFireReady(bot,behaviorHint,moveSpeed,coverFire);
+            const canAdjustFireLane = !objectiveRetry && !isWounded && !isSniperTooClose && bot.coverNode < 0 && bot.teamFlankGoalNode < 0;
+            const fireLaneClear = isBotFireLaneClear(bot, bestEnemy.eye);
+            const aimAligned = isBotAimAligned(bot, bestEnemy.eye);
+            if (isReactionReady && !fireLaneClear && canAdjustFireLane && !standToFire) {
+              bot.fireLaneBlockTimer = Math.min(3, bot.fireLaneBlockTimer + dt);
+              if (bot.fireLaneBlockTimer > 0.38) {
+                if (!bot.fireLaneRecoveryGoal ||
+                    bot.pos.distanceTo(bot.fireLaneRecoveryGoal) < 0.5) {
+                  bot.fireLaneRecoveryGoal = chooseBotFireLaneStep(bot, bestEnemy.eye);
+                }
+                if (bot.fireLaneRecoveryGoal) {
+                  moveTargetPos = bot.fireLaneRecoveryGoal;
+                  moveSpeed = 3.4;
+                  targetCrouch = 0;
+                }
+              }
+            } else {
+              bot.fireLaneBlockTimer = 0;
+              bot.fireLaneRecoveryGoal = null;
+            }
+            if (isReactionReady && isAimSettled && canShootFromStance && fireLaneClear && aimAligned && bot.fireTimer <= 0 &&
+                botTrySpendRound(bot,botWeaponId)) {
+              const bw = WEAPONS[botWeaponId];
+              bot.fireTimer = (60 / bw.rpm) * (bot.classId === 'sniper' && bw.category === 'sniper' ? 1.35 : 1.75);
+              recordBotContactShot(bot,nowSec);
+              recordBotHeavyGustavRound(bot,bestEnemy);
+              bot.burstCount++;
+              if (bot.burstCount > (bot.classId === 'heavy' ? 9 : 5)) {
+                bot.burstCount = 0;
+                bot.fireTimer += 0.30 + Math.random() * 0.25;
+              }
+
+              bot.muzzleTimer = 0.055;
+              bot.mesh.muzzleFlash.visible = true;
+              triggerV273BotFlash(bot,bw.id,bw.category);
+
+              const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+              const distToPlayer = botEye.distanceTo(camera.position);
+              sound.playGunshot(bw.category, distToPlayer, bw.id);
+              emitBotNoise(bot.team, bot.pos, bw.category === 'sniper' ? 'sniper' :
+                (bw.category === 'pistol' ? 'pistol' : 'gun'), bot.id);
+
+              const distFactor = botInfantryDistanceFactor(distToEnemy);
+              const classAcc = bw.category==='sniper' ? 0.62 : bw.category==='rifle' ? 0.38 : 0.30;
+              const targetEvasion = bestEnemy.rolling ? 0.32 : (bestEnemy.crouching ? 0.82 : 1.0);
+              const trackingFactor = getBotAimTrackingFactor(bot, bestEnemy.eye);
+              const movementFactor = Math.max(0.86,
+                1 - Math.hypot(bot.moveVelX || 0, bot.moveVelZ || 0) * 0.025);
+              const burstFactor = Math.max(0.88, 1 - Math.max(0, bot.burstCount - 3) * 0.025);
+              const hitChance = Math.min(0.75, classAcc * distFactor * targetEvasion *
+                skill.accuracyScale * trackingFactor * movementFactor * burstFactor);
+
+              const aimDir = new THREE.Vector3().subVectors(bestEnemy.eye, botEye).normalize();
+              const hitSuccess = Math.random() < hitChance;
+              recordBotShot(bot, hitSuccess && (bestEnemy.isPlayer ? player.alive :
+                bots.some(other => other.id === bestEnemy.id && other.alive)));
+              // A miss visibly clears the target silhouette rather than
+              // using a near-center tracer that secretly does no damage.
+              const endTracer = hitSuccess
+                ? bestEnemy.eye.clone()
+                : getBotVisibleMissPoint(botEye, bestEnemy.eye, trackedEnemyEye, distToEnemy);
+              spawnTracer(getBotVisibleMuzzlePosition(bot, botEye.clone().addScaledVector(aimDir, 0.55)), endTracer, bw.category);
+
+              if (hitSuccess) {
+                const dmg = Math.round(bw.damage * 0.72);
+                if (bestEnemy.isPlayer) {
+                  applyDamageToPlayer(dmg, bot.name, bw.slotName, bot.pos, false, bot.team);
+                } else {
+                  const victimBot = bots.find((x) => x.id === bestEnemy.id);
+                  if (victimBot) {
+                    spawnCharacterHitFX(new THREE.Vector3(victimBot.pos.x, victimBot.pos.y + 1.15, victimBot.pos.z), false, distToEnemy);
+                    applyDamageToTarget(victimBot, dmg, false, bot.name, bot.team, bw.slotName, bot.pos);
+                  }
+                }
+              }
+            }
+          } else {
+            if(bot.foObjectiveDelay){bot.foObjectiveDelay.since=null;bot.foObjectiveDelay.until=0;}
+            desiredAimPitch=0;
+            bot.burstCount = 0;
+
+            const woundedThreshold = bot.classId === 'heavy' ? 52 : 42;
+            const isWounded = bot.hp < woundedThreshold;
+            const botEyeNoTarget = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+
+            if (isWounded && activeThreatPos) {
+              broadcastRetreatCoverRequest(bot, activeThreatPos, bot.memoryTargetId, nowSec);
+            }
+
+            let visibleEnemyDrone = null;
+            if (!isWounded && droneSystem.activeDrones.length > 0) {
+              let bestDroneDist = 32.0;
+              for (let dIdx = 0; dIdx < droneSystem.activeDrones.length; dIdx++) {
+                const candDrone = droneSystem.activeDrones[dIdx];
+                if (candDrone.resolved || candDrone.team === bot.team) continue;
+                const dDist = botEyeNoTarget.distanceTo(candDrone.pos);
+                if (dDist < bestDroneDist && hasLineOfSight(botEyeNoTarget, candDrone.pos)) {
+                  bestDroneDist = dDist;
+                  visibleEnemyDrone = candDrone;
+                }
+              }
+            }
+
+            if (visibleEnemyDrone) {
+              behaviorHint='ENGAGE';lookOwner='DRONE_TARGET';
+              foPriorityCombat=true;
+              setBotState(bot, 'ENGAGE', 0.7);
+              const dDist = botEyeNoTarget.distanceTo(visibleEnemyDrone.pos);
+              desiredUpperYaw = Math.atan2(visibleEnemyDrone.pos.x - bot.pos.x, visibleEnemyDrone.pos.z - bot.pos.z);
+              const dyDrone = visibleEnemyDrone.pos.y - (bot.pos.y + 1.42);
+              desiredAimPitch = Math.max(-0.85, Math.min(0.85, Math.atan2(dyDrone, Math.max(0.5, dDist))));
+              moveSpeed = 1.8;
+
+              // Drones use the same aim and ally-line rules as infantry.
+              const botWeaponId=botAmmoWeapon(bot,bot.classId === 'assault' ? 'hk416'
+                  : (bot.classId === 'medic' || bot.classId === 'engineer') ? 'mp7'
+                  : (bot.classId === 'sniper' ? 'glock18c' : 'minimi'));
+              if (bot.fireTimer <= 0 &&
+                  isBotAimAligned(bot, visibleEnemyDrone.pos) &&
+                  isBotFireLaneClear(bot, visibleEnemyDrone.pos)&&botTrySpendRound(bot,botWeaponId)) {
+                const bw = WEAPONS[botWeaponId];
+                bot.fireTimer = (60 / bw.rpm) * 2.2;
+                bot.muzzleTimer = 0.055;
+                bot.mesh.muzzleFlash.visible = true;
+                triggerV273BotFlash(bot,bw.id,bw.category);
+                sound.playGunshot(bw.category, botEyeNoTarget.distanceTo(camera.position), bw.id);
+                emitBotNoise(bot.team, bot.pos, bw.category === 'pistol' ? 'pistol' : 'gun', bot.id);
+
+                const aimDir = new THREE.Vector3().subVectors(visibleEnemyDrone.pos, botEyeNoTarget).normalize();
+                const hitChance = Math.max(0.18, 0.52 * (1 - dDist / 40));
+                const hitSuccess = Math.random() < hitChance;
+                recordBotShot(bot, hitSuccess && !visibleEnemyDrone.resolved, true);
+                const endPt = hitSuccess ? visibleEnemyDrone.pos.clone() : botEyeNoTarget.clone().addScaledVector(aimDir, dDist + 3);
+                spawnTracer(getBotVisibleMuzzlePosition(bot, botEyeNoTarget.clone().addScaledVector(aimDir, 0.55)), endPt, bw.category);
+
+                if (hitSuccess) {
+                  spawnImpactFX(visibleEnemyDrone.pos, aimDir.clone().negate(), true, dDist);
+                  droneSystem.damageDrone(visibleEnemyDrone, Math.round(bw.damage * 0.72), bot.name, aimDir);
+                }
+              }
+            } else {
+              const coverOpp = !isWounded
+                ? (findCoveringFireOpportunity(bot, botEyeNoTarget, nowSec) ||
+                   getTeamPinningOpportunity(bot, botEyeNoTarget, nowSec))
+                : null;
+              if (coverOpp) {
+                behaviorHint='ENGAGE';lookOwner='SUPPORT_TARGET';
+                foPriorityCombat=true;
+                setBotState(bot, 'SUPPORT_ALLY', 0.85);
+                bot.suppressTargetPos = coverOpp.threatPos;
+                bot.suppressThreatId = coverOpp.threatId;
+                const distSuppress = Math.hypot(coverOpp.threatPos.x - bot.pos.x, coverOpp.threatPos.z - bot.pos.z);
+                desiredUpperYaw = Math.atan2(coverOpp.threatPos.x - bot.pos.x, coverOpp.threatPos.z - bot.pos.z);
+                const dySup = coverOpp.targetEye.y - (bot.pos.y + 1.42);
+                desiredAimPitch = Math.max(-0.65, Math.min(0.65, Math.atan2(dySup, Math.max(0.5, distSuppress))));
+                moveSpeed = bot.classId === 'heavy' ? 1.4 : 2.4;
+                targetCrouch = bot.classId === 'heavy' ? 0.55 : 0;
+
+                // Suppressive tracers must not pass through teammates or
+                // start while the muzzle is still turning toward the threat.
+                if (isBotAimAligned(bot, coverOpp.targetEye) &&
+                    isBotFireLaneClear(bot, coverOpp.targetEye)) {
+                  bot.suppressFireTimer -= dt;
+                }
+                const supWeaponId=botAmmoWeapon(bot,bot.classId === 'heavy' ? 'minimi'
+                    : (bot.classId === 'medic' || bot.classId === 'engineer') ? 'mp7'
+                    : bot.classId==='sniper'?'mrad':'hk416');
+                if (bot.suppressFireTimer <= 0 &&
+                    isBotAimAligned(bot, coverOpp.targetEye) &&
+                    isBotFireLaneClear(bot, coverOpp.targetEye)&&botTrySpendRound(bot,supWeaponId)) {
+                  const sw = WEAPONS[supWeaponId];
+                  bot.suppressFireTimer = (60 / sw.rpm) * 2.5 + Math.random() * 0.08;
+                  bot.muzzleTimer = 0.055;
+                  bot.mesh.muzzleFlash.visible = true;
+                  triggerV273BotFlash(bot,sw.id,sw.category);
+
+                  sound.playGunshot(sw.category, botEyeNoTarget.distanceTo(camera.position), sw.id);
+                  emitBotNoise(bot.team, bot.pos, 'gun', bot.id);
+                  const aimDir = new THREE.Vector3().subVectors(coverOpp.targetEye, botEyeNoTarget).normalize();
+                  const jitteredDir = aimDir.clone().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.09,
+                    (Math.random() - 0.5) * 0.06,
+                    (Math.random() - 0.5) * 0.09
+                  )).normalize();
+                  spawnTracer(
+                    getBotVisibleMuzzlePosition(bot, botEyeNoTarget.clone().addScaledVector(aimDir, 0.55)),
+                    botEyeNoTarget.clone().addScaledVector(jitteredDir, Math.min(distSuppress + 3, 42)),
+                    sw.category
+                  );
+                }
+              } else if ((bot.state === 'TAKE_COVER' || bot.state === 'RETREAT') && bot.coverNode !== -1 && bot.investigateTimer > 1.2) {
+                behaviorHint=isWounded?'RETREAT':'COVER';lookOwner='LAST_CONTACT';
+                const cn = NAV_NODES[bot.coverNode];
+                const dCover = Math.hypot(cn.x - bot.pos.x, cn.z - bot.pos.z);
+                bot.investigateTimer -= dt;
+
+                if (dCover < 1.45 && Math.abs(cn.y - bot.pos.y) < 1.2 && (!isWounded||isBotDirectWalkingLineClear(bot.pos,cn))) {
+                  if (isWounded) {
+                    moveSpeed = 0;
+                    targetCrouch = 1;
+                  } else {
+                    const cycle=tickBotCoverCycle(bot,cn,activeThreatPos,dt,false,
+                      isBotDirectWalkingLineClear,(a,b)=>hasLineOfSight(new THREE.Vector3(a.x,a.y,a.z),new THREE.Vector3(b.x,b.y,b.z)));
+                    moveTargetPos=cycle.target?new THREE.Vector3(cycle.target.x,cycle.target.y,cycle.target.z):null;
+                    moveSpeed=cycle.speed;targetCrouch=cycle.crouch;coverFire=false;
+
+                  }
+                } else {
+                  moveSpeed = isWounded ? 5.6 : 4.8;
+                  if(isWounded){
+                    const wp=botRetreatWaypoint(bot,nowSec,isBotDirectWalkingLineClear,findNearestNavNode,findPathAStar);
+                    moveTargetPos=wp?new THREE.Vector3(wp.x,wp.y,wp.z):null;
+                    if(!wp)moveSpeed=0;
+                  }else{
+                    if (bot.path && bot.path[bot.pathIndex] !== undefined) {
+                      const wp = NAV_NODES[bot.path[bot.pathIndex]];
+                      moveTargetPos = new THREE.Vector3(wp.x, wp.y, wp.z);
+                      if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) < 1.35 && Math.abs(wp.y - bot.pos.y) < 1.5) {
+                        bot.pathIndex++;
+                      }
+                    } else {
+                      moveTargetPos = new THREE.Vector3(cn.x, cn.y, cn.z);
+                    }
+                  }
+                }
+
+                if (activeThreatPos) {
+                  desiredUpperYaw = Math.atan2(activeThreatPos.x - bot.pos.x, activeThreatPos.z - bot.pos.z);
+                }
+              } else if (freshLostContact) {
+                behaviorHint='CONTACT_HOLD';lookOwner='LAST_CONTACT';
+                // Briefly hold the last observed angle before chasing or returning to the objective.
+                bot.investigateTimer=Math.max(0,bot.investigateTimer-dt);
+                setBotState(bot,'INVESTIGATE',.75,true);
+                desiredUpperYaw=Math.atan2(bot.lastKnownEnemyPos.x-bot.pos.x,bot.lastKnownEnemyPos.z-bot.pos.z);
+                moveSpeed=0;targetCrouch=.2;foPriorityCombat=true;
+              } else if ((isFoBombMode() && foBotMissionEligible(bot) && (foMissionOrder=getFoBombBotOrder(bot,dt))) || (isFoRescueMode()&&(foMissionOrder=getFoRescueBotOrder(bot,dt)))) {
+                behaviorHint='ADVANCE';
+                // Objective mode owns quiet movement; avoid running legacy patrol and medic routes underneath it.
+                bot.coverNode=-1;
+                bot.coverPhase='NONE';
+                bot.rallyGoalNode=-1;
+                bot.supportGoalNode=-1;
+                bot.investigateTimer=Math.max(0,bot.investigateTimer-dt);
+                bot.hearingTimer=Math.max(0,bot.hearingTimer-dt);
+                if(bot.investigateTimer===0){bot.lastKnownEnemyPos=null;bot.memoryTargetId=null;}
+                if(bot.hearingTimer===0)bot.hearingPos=null;
+                setBotState(bot,foMissionOrder.speed>0?'ADVANCE':'DEFEND_HOLD',.5,true);
+              } else {
+                bot.coverNode = -1;
+                bot.coverPhase = 'NONE';
+
+                // FO_BOT02_BEGIN medic-ready-pursuit
+                // A Medic with an unavailable medkit keeps moving with the squad.
+                // Only resume patient pursuit shortly before treatment is ready.
+                const injuredAlly = bot.classId === 'medic' && bot.abilityCooldown <= 1.5
+                  ? selectBotMedicPatient(bot) : null;
+                // FO_BOT02_END medic-ready-pursuit
+                const nextPatientId = injuredAlly ? injuredAlly.id : null;
+                if (bot.supportAllyId !== nextPatientId) {
+                  bot.supportGoalNode = -1;
+                }
+                bot.supportAllyId = nextPatientId;
+                if (!injuredAlly) bot.supportGoalNode = -1;
+                if (injuredAlly) {
+                  behaviorHint='SUPPORT';
+                  setBotState(bot, 'SUPPORT_ALLY', 0.9);
+                  const allyEye = new THREE.Vector3(
+                    injuredAlly.pos.x, injuredAlly.pos.y + 1.0, injuredAlly.pos.z
+                  );
+                  const medicEye = new THREE.Vector3(
+                    bot.pos.x, bot.pos.y + 1.0, bot.pos.z
+                  );
+                  const canReachAllyDirectly =
+                    hasLineOfSight(medicEye, allyEye) &&
+                    isBotDirectWalkingLineClear(bot.pos, injuredAlly.pos);
+                  if (canReachAllyDirectly) {
+                    bot.supportGoalNode = -1;
+                    if(injuredAlly.dist<=2.5){moveTargetPos=null;moveSpeed=0;}
+                    else moveTargetPos = injuredAlly.pos.clone();
+                  } else {
+                    // Medics flank walls by nav nodes instead of pressing
+                    // indefinitely into the nearest obstacle.
+                    const allyNode = findNearestNavNode(injuredAlly.pos);
+                    if (bot.supportGoalNode !== allyNode ||
+                        !bot.path || bot.pathIndex >= bot.path.length) {
+                      bot.path = findPathAStar(
+                        findNearestNavNode(bot.pos, true), allyNode, bot.blockedNode
+                      );
+                      bot.pathIndex = 0;
+                      bot.supportGoalNode = allyNode;
+                    }
+                    while (bot.path && bot.path[bot.pathIndex] !== undefined) {
+                      const wp = NAV_NODES[bot.path[bot.pathIndex]];
+                      if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) >= 1.35 ||
+                          Math.abs(wp.y - bot.pos.y) >= 1.5) break;
+                      bot.pathIndex++;
+                    }
+                    const nextWpIdx = bot.path && bot.path[bot.pathIndex];
+                    if (nextWpIdx !== undefined) {
+                      const wp = NAV_NODES[nextWpIdx];
+                      moveTargetPos = new THREE.Vector3(wp.x, wp.y, wp.z);
+                    } else {
+                      moveSpeed = 0;
+                    }
+                  }
+                  if (injuredAlly.dist < 3.2 && Math.abs(injuredAlly.pos.y - bot.pos.y) < 1.35 &&
+                      canReachAllyDirectly && bot.abilityCooldown <= 0) {
+                    bot.abilityCooldown = 14;
+                    deployMedkit(bot.pos.clone(), bot.team);
+                  }
+                } else if (bot.lastKnownEnemyPos && bot.investigateTimer > 0) {
+                  behaviorHint='INVESTIGATE';lookOwner='LAST_CONTACT';
+                  setBotState(bot, 'INVESTIGATE', 0.9);
+                  bot.investigateTimer -= dt;
+
+                  // Advance toward the LAST OBSERVED position, not toward the
+                  // hidden target itself. If a wall blocks the route, follow
+                  // the existing A* navigation graph instead of running into it.
+                  const investigationPos = bot.lastKnownEnemyPos.clone();
+                  const routeFrom = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.0, bot.pos.z);
+                  const routeTo = new THREE.Vector3(
+                    investigationPos.x, investigationPos.y + 1.0, investigationPos.z
+                  );
+                  if (!hasLineOfSight(routeFrom, routeTo) || !isBotDirectWalkingLineClear(bot.pos,investigationPos)) {
+                    const investigationGoal = findNearestNavNode(investigationPos);
+                    if (bot.investigateGoalNode !== investigationGoal ||
+                        ((!bot.path || bot.pathIndex >= bot.path.length) && (bot.investigateRetryAt||0)<=nowSec)) {
+                      bot.investigateRetryAt=nowSec+.8;
+                      bot.path = findPathAStar(
+                        findNearestNavNode(bot.pos, true), investigationGoal, bot.blockedNode
+                      );
+                      bot.pathIndex = 0;
+                      bot.investigateGoalNode = investigationGoal;
+                    }
+                    while (bot.path && bot.path[bot.pathIndex] !== undefined) {
+                      const wp = NAV_NODES[bot.path[bot.pathIndex]];
+                      if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) >= 1.35 ||
+                          Math.abs(wp.y - bot.pos.y) >= 1.5) break;
+                      bot.pathIndex++;
+                    }
+                    const wpIdx = bot.path && bot.path[bot.pathIndex];
+                    if (wpIdx !== undefined) {
+                      const wp = NAV_NODES[wpIdx];
+                      moveTargetPos = new THREE.Vector3(wp.x, wp.y, wp.z);
+                    } else {
+                      // Next scan may regain line of sight; do not blindly
+                      // drive through blocked geometry on path exhaustion.
+                      moveSpeed = 0;
+                    }
+                  } else {
+                    bot.investigateGoalNode = -1;
+                    moveTargetPos = investigationPos;
+                  }
+
+                  moveSpeed=Math.min(moveSpeed,3.1);
+                  const dLastKnown = bot.pos.distanceTo(bot.lastKnownEnemyPos);
+                  if (bot.classId === 'assault' && bot.abilityCooldown <= 0 && dLastKnown >= 9 && dLastKnown <= 24) {
+                    const botEye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+                    const targetEst = new THREE.Vector3(bot.lastKnownEnemyPos.x, bot.lastKnownEnemyPos.y + 0.9, bot.lastKnownEnemyPos.z);
+                    if (hasLineOfSight(botEye, targetEst)) {
+                      bot.abilityCooldown = 18 + Math.random() * 5;
+                      const throwDir = targetEst.sub(botEye).normalize();
+                      throwGrenade(botEye.clone().addScaledVector(throwDir, 0.5), throwDir, bot.name, bot.team);
+                    }
+                  }
+
+                  if (dLastKnown < 2.2 || bot.investigateTimer <= 0) {
+                    bot.lastKnownEnemyPos = null;
+                    bot.memoryTargetId = null;
+                    bot.investigateTimer = 0;
+                    bot.investigateGoalNode = -1;
+                    assignBotTacticalGoal(bot);
+                  }
+                } else if (bot.hearingPos && bot.hearingTimer > 0) {
+                  behaviorHint='INVESTIGATE';lookOwner='SOUND';
+                  // Investigating sound is NOT visual contact: no damage,
+                  // perfect target information or grenades at an unseen enemy.
+                  bot.hearingTimer = Math.max(0, bot.hearingTimer - dt);
+                  bot.investigateGoalNode = -1;
+                  setBotState(bot, 'INVESTIGATE', 0.8);
+                  desiredUpperYaw = Math.atan2(
+                    bot.hearingPos.x - bot.pos.x, bot.hearingPos.z - bot.pos.z);
+                  const distanceToSound = Math.hypot(
+                    bot.hearingPos.x - bot.pos.x, bot.hearingPos.z - bot.pos.z);
+                  const canApproach = bot.classId !== 'sniper' &&
+                    bot.classId !== 'engineer' && bot.hp >= 55;
+                  if (distanceToSound < 3.4 || bot.hearingTimer <= 0) {
+                    if (distanceToSound < 3.4) recordBotMetric(bot,'heardArrived');
+                    bot.hearingPos = null;
+                    bot.hearingGoalNode = -1;
+                    bot.hearingRoute = [];
+                    bot.hearingTimer = 0;
+                    bot.hearingCommitUntil = nowSec + 1.1;
+                  } else if (canApproach) {
+                    moveTargetPos = getBotHearingWaypoint(bot);
+                    moveSpeed = bot.classId === 'heavy' ? 3.3 : 3.8;
+                    if (!moveTargetPos) moveSpeed = 0;
+                  } else {
+                    moveSpeed = 0;
+                    targetCrouch = bot.classId === 'sniper' ? 0.55 : 0.2;
+                  }
+                } else {
+                  const rallyKey = `${bot.team}_${bot.squadId}`;
+                  const isSquadLeader = squadLeaderId[rallyKey] === bot.id;
+                  const rallyPt = squadRallyPos[rallyKey];
+
+                  // FO_BOT02_BEGIN rally-stuck-fallback
+                  // After an actual blocked-route recovery, pursue the bot's own
+                  // tactical path until movement succeeds; do not chase a blocked
+                  // moving formation waypoint on every frame.
+                  if (!isSquadLeader && !(bot.stuckFailures>0) && rallyPt && bot.classId !== 'sniper' && bot.classId !== 'engineer') {
+                  // FO_BOT02_END rally-stuck-fallback
+                    const dRally = bot.pos.distanceTo(rallyPt);
+                    if (dRally > 6.5 && dRally < 28 && Math.abs(rallyPt.y - bot.pos.y) < 1.5) {
+                      // FO_BOT02_BEGIN rally-advance
+                      // Squad formation is movement, not a Medic SUPPORT task.
+                      // Preserve rally target, class eligibility and movement speed.
+                      behaviorHint='ADVANCE';
+                      setBotState(bot, 'ADVANCE', 0.8);
+                      // FO_BOT02_END rally-advance
+                      const members=squadMembers[rallyKey]||[];
+                      const leader=members.find(b=>b.id===squadLeaderId[rallyKey]);
+                      const slot=leader?chooseBotFormationPoint(bot,leader,members,isPositionWalkable):null;
+                      // FO_BOT02_BEGIN rally-direct-clear
+                      // V352 helped Heavy/Assault unstuck, but increased Medic
+                      // plan changes and idle time. Keep the V351 Medic path.
+                      const bot02NeedsSlotClear=bot.classId==='heavy'||bot.classId==='assault';
+                      if(slot && (!bot02NeedsSlotClear || isBotDirectWalkingLineClear(bot.pos,slot))){
+                      // FO_BOT02_END rally-direct-clear
+                        const formationPoint=new THREE.Vector3(slot.x,slot.y,slot.z);
+                        moveTargetPos = selectBotRallyWaypoint(bot, formationPoint);
+                        if(!moveTargetPos)moveSpeed=0;
+                        else moveSpeed=Math.min(moveSpeed,dRally<10?3.2:4.6);
+                      }else{behaviorHint='ADVANCE';bot.rallyGoalNode=-1;}
+                    }
+                  }
+
+                  if (!moveTargetPos && moveSpeed > 0) {
+                    behaviorHint='ADVANCE';
+                    bot.rallyGoalNode = -1;
+                    setBotState(bot, 'ADVANCE', 0.7);
+                    if (!bot.path || bot.pathIndex >= bot.path.length) {
+                      const arrivedNode = NAV_NODES[bot.goalNode];
+                      const isEngineerHoldNode = bot.classId === 'engineer' && arrivedNode && (
+                        arrivedNode.tag.endsWith('door') ||
+                        arrivedNode.tag.endsWith('entry') ||
+                        arrivedNode.tag === 'mid_cover'
+                      );
+                      if (arrivedNode && (arrivedNode.tag.startsWith('sniper') || arrivedNode.tag.endsWith('door') || isEngineerHoldNode)) {
+                        behaviorHint='HOLD';lookOwner='GUARD_SCAN';
+                        setBotState(bot, 'DEFEND_HOLD', 1.2);
+                        bot.stateTimer += dt;
+                        // 4B + V25: Drone Operator BOT deploys its 1-per-life 110 HP drone from safe hold
+                        if (bot.classId === 'engineer' && droneSystem.getRemainingCharges(bot.id) > 0 && bot.abilityCooldown <= 0 && bot.hp >= 60) {
+                          if ((!isFoBombMode()||(!['PLANT','DEFUSE'].includes(foBotPlan.orders.get(bot.id)?.role)&&bot.hearingTimer>0))&&droneSystem.tryDeployBotDrone(bot)) {
+                            bot.abilityCooldown = 12;
+                          }
+                        }
+                        if (bot.stateTimer > 5.5) {
+                          bot.stateTimer = 0;
+                          assignBotTacticalGoal(bot);
+                        }
+                        moveSpeed = 0;
+                        targetCrouch = bot.classId === 'sniper' ? 1 : 0;
+                        desiredUpperYaw = (bot.team === 'blue' ? Math.PI : 0) + Math.sin(botAiClockSec * 1.2 + bot.animPhase) * 0.65;
+                      } else {
+                        assignBotTacticalGoal(bot);
+                      }
+                    }
+
+                    if (moveSpeed > 0 && bot.path && bot.path[bot.pathIndex] !== undefined) {
+                      const wp = NAV_NODES[bot.path[bot.pathIndex]];
+                      moveTargetPos = new THREE.Vector3(wp.x, wp.y, wp.z);
+                      const dWp = Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z);
+                      if (dWp < 1.35 && Math.abs(wp.y - bot.pos.y) < 1.5) {
+                        bot.pathIndex++;
+                      }
+                    }
+                  }
+                }
+
+                if (bot.alertPos && bot.alertTimer > 0) {
+                  lookOwner='ALERT';
+                  desiredUpperYaw = Math.atan2(bot.alertPos.x - bot.pos.x, bot.alertPos.z - bot.pos.z);
+                } else if (bot.state === 'INVESTIGATE' && bot.lastKnownEnemyPos) {
+                  lookOwner='LAST_CONTACT';
+                  desiredUpperYaw = Math.atan2(bot.lastKnownEnemyPos.x - bot.pos.x, bot.lastKnownEnemyPos.z - bot.pos.z);
+                } else if (lookOwner!=='SOUND' && moveTargetPos && moveSpeed > 0) {
+                  lookOwner='ROUTE';
+                  desiredUpperYaw = Math.atan2(moveTargetPos.x - bot.pos.x, moveTargetPos.z - bot.pos.z);
+                }
+              }
+            }
+          }
+
+          // Ordinary mission movement never erases active combat or retreat.
+          // V75's separately gated bounded retry can own the route for an
+          // otherwise indefinitely delayed game operator. Firing is disabled
+          // during that retry; normal perception and look requests are retained.
+          const proposals=[{kind:behaviorHint,target:moveTargetPos,speed:moveSpeed,crouch:targetCrouch,yaw:desiredUpperYaw,lookOwner,
+            route:!(bot.coverPhase==='CROUCH_HOLD'||bot.coverPhase==='PEEK_FIRE')}];
+          if((isFoBombMode()&&foBotMissionEligible(bot)||isFoRescueMode())&&!bestEnemy&&!foPriorityCombat&&
+             !(bot.coverNode>=0&&bot.coverPhase!=='NONE'&&bot.investigateTimer>2.7)&&
+             !(bot.state==='RETREAT'&&bot.investigateTimer>1.2)){
+            foMissionOrder=foMissionOrder||(isFoRescueMode()?getFoRescueBotOrder(bot,dt):getFoBombBotOrder(bot,dt));
+            if(foMissionOrder){
+              const mission={kind:'MISSION',target:foMissionOrder.target,speed:foMissionOrder.speed,crouch:foMissionOrder.crouch||0,yaw:desiredUpperYaw,lookOwner:'MISSION_ROUTE'};
+              if(Number.isFinite(foMissionOrder.yaw))mission.yaw=foMissionOrder.yaw;
+              else if(mission.target)mission.yaw=Math.atan2(mission.target.x-bot.pos.x,mission.target.z-bot.pos.z);
+              const contact=bot.hearingPos&&bot.hearingTimer>0?bot.hearingPos:
+                (bot.lastKnownEnemyPos&&bot.investigateTimer>3.5?bot.lastKnownEnemyPos:null);
+              if(contact&&Math.hypot(contact.x-bot.pos.x,contact.z-bot.pos.z)<22){
+                mission.yaw=Math.atan2(contact.x-bot.pos.x,contact.z-bot.pos.z);
+                mission.speed=Math.min(mission.speed,2.5);mission.lookOwner='MISSION_CONTACT';
+              }
+              proposals.push(mission);
+            }
+          }
+          if(bot.coverNode<0||!['COVER','RETREAT'].includes(behaviorHint))resetBotCoverCycle(bot);
+          const selectedPlan=selectBotBehaviorPlan(bot,proposals,nowSec);
+          bot.behaviorPlan=selectedPlan;
+          if(selectedPlan.kind!=='MISSION')foMissionOrder=null;
+          moveTargetPos=selectedPlan.target;moveSpeed=selectedPlan.speed;
+          targetCrouch=selectedPlan.crouch;desiredUpperYaw=selectedPlan.yaw;
+          const lookRequests=[{owner:selectedPlan.lookOwner,yaw:selectedPlan.yaw,pitch:desiredAimPitch,targetId:bestEnemy?.id||null}];
+          if(bestEnemy&&trackedEnemyEye)lookRequests.push({owner:'VISIBLE_TARGET',targetId:bestEnemy.id,
+            yaw:Math.atan2(trackedEnemyEye.x-bot.pos.x,trackedEnemyEye.z-bot.pos.z),pitch:desiredAimPitch});
+          let mapLook=null;
+          if(!bestEnemy&&!foPriorityCombat&&['ROUTE','MISSION_ROUTE','GUARD_SCAN'].includes(selectedPlan.lookOwner)){
+            const profiles=getBotMapAwareness();
+            const leg=selectedPlan.route?getBotRouteLeg(bot,moveTargetPos,selectedPlan.kind):null;
+            const idx=leg?leg.path[leg.index]:selectedPlan.speed<=0?findNearestNavNode(bot.pos):-1;
+            mapLook=chooseBotMapLook(bot,selectedPlan,leg,profiles[idx],nowSec);
+            if(mapLook)lookRequests.push(mapLook);
+          }
+          lookRequests.push({owner:'ROUTE',yaw:bot.legYaw,pitch:0});
+          const activeLook=selectBotLookRequest(bot,lookRequests,nowSec);
+          desiredUpperYaw=activeLook.yaw;
+          if(mapLook&&activeLook.owner===mapLook.owner&&Number.isFinite(mapLook.speedCap))moveSpeed=Math.min(moveSpeed,mapLook.speedCap);
+          const legacyState=({ADVANCE:'ADVANCE',HOLD:'DEFEND_HOLD',SUPPORT:'SUPPORT_ALLY',INVESTIGATE:'INVESTIGATE',CONTACT_HOLD:'INVESTIGATE',ENGAGE:'ENGAGE',FLANK:'ENGAGE',COVER:'TAKE_COVER',RETREAT:'RETREAT',MISSION:moveSpeed>0?'ADVANCE':'DEFEND_HOLD'})[selectedPlan.kind];
+          if(legacyState&&bot.state!==legacyState)setBotState(bot,legacyState,.5,true);
+          // New contact cancels obsolete navigation detours, but not an active escape from cover.
+          if(bestEnemy && bot.coverPhase!=='MOVE_TO_COVER' && bot.telemetryTargetId!==previousTarget){
+            bot.unstuckTarget=null;bot.unstuckTimer=0;
+            bot.passageStepTarget=null;bot.passageStepTimer=0;
+          }
+          // Complete a short walkable lateral sidestep before retrying A*.
+          if(freshLostContact){bot.unstuckTarget=null;bot.unstuckTimer=0;bot.passageStepTarget=null;bot.passageStepTimer=0;}
+          if(!selectedPlan.route){bot.unstuckTarget=null;bot.unstuckTimer=0;bot.passageStepTarget=null;bot.passageStepTimer=0;bot.passageWaitTimer=0;}
+          if (bot.unstuckTarget && bot.unstuckTimer > 0) {
+            bot.unstuckTimer = Math.max(0, bot.unstuckTimer - dt);
+            const remaining = Math.hypot(
+              bot.unstuckTarget.x - bot.pos.x,
+              bot.unstuckTarget.z - bot.pos.z
+            );
+            if (remaining > 0.32 && bot.unstuckTimer > 0) {
+              const local=resolveBotLocalMovement(selectedPlan,{target:bot.unstuckTarget,speed:Math.max(3.8,moveSpeed),kind:'UNSTUCK'});
+              moveTargetPos=local.target;moveSpeed=local.speed;bot.behaviorPlan=local;
+            } else {
+              bot.unstuckTarget = null;
+              bot.unstuckTimer = 0;
+            }
+          }
+
+          // A route follower can skip a nearby corner only after checking body clearance.
+          let routeLeg=selectedPlan.route&&!bot.unstuckTarget&&!bot.passageStepTarget?getBotRouteLeg(bot,moveTargetPos,selectedPlan.kind):null;
+          const mapMomentum=botMapMomentumPolicy(isFoBombMode()?'bomb':'marien');
+          const ahead=chooseBotRouteLookahead(bot,routeLeg,mapMomentum);
+          if(ahead){
+            bot[routeLeg.key]=Math.max(bot[routeLeg.key]||0,routeLeg.index+1);
+            moveTargetPos=new THREE.Vector3(ahead.x,ahead.y,ahead.z);
+            routeLeg=getBotRouteLeg(bot,moveTargetPos,selectedPlan.kind);
+            bot.behaviorPlan={...selectedPlan,target:moveTargetPos};
+          }
+          // Negotiation occurs after tactical routing and before physics.
+          // An intentional yield is not a navigation failure (no stuck timer).
+          const soundRoute=botOwnsSoundRoute(bot,selectedPlan.kind);
+          let passageHolding = false;
+          if (bot.passageStepTarget && bot.passageStepTimer > 0) {
+            bot.passageStepTimer = Math.max(0, bot.passageStepTimer - dt);
+            if (Math.hypot(bot.passageStepTarget.x - bot.pos.x,
+                           bot.passageStepTarget.z - bot.pos.z) > 0.35 &&
+                bot.passageStepTimer > 0) {
+              const local=resolveBotLocalMovement(selectedPlan,{target:bot.passageStepTarget,speed:Math.max(moveSpeed,3.0),kind:'SIDESTEP'});
+              moveTargetPos=local.target;moveSpeed=local.speed;bot.behaviorPlan=local;
+            } else {
+              bot.passageStepTarget = null;
+              bot.passageStepTimer = 0;
+            }
+          }
+          if (selectedPlan.route && !bot.passageStepTarget && !bot.unstuckTarget && moveTargetPos && moveSpeed > 2.2 && (!bestEnemy || bot.coverPhase==='MOVE_TO_COVER' || bot.teamFlankGoalNode>=0)) {
+            const passage = inspectBotPassage(bot, moveTargetPos, moveSpeed);
+            if (passage && passage.mode === 'follow') {
+              // Keep route, waypoint and behavior owner; only regulate speed.
+              moveSpeed=Math.min(moveSpeed,passage.speed);
+              bot.passageWaitTimer=0;
+              bot.behaviorPlan={...bot.behaviorPlan,speed:moveSpeed};
+            } else if (passage && passage.mode === 'sidestep') {
+              bot.passageStepTarget = passage.point;
+              bot.passageStepTimer = 0.9;
+              bot.passageWaitTimer = 0;
+              const local=resolveBotLocalMovement(selectedPlan,{target:passage.point,speed:Math.max(moveSpeed,3.0),kind:'SIDESTEP'});
+              moveTargetPos=local.target;moveSpeed=local.speed;bot.behaviorPlan=local;
+            } else if (passage && passage.mode === 'yield') {
+              passageHolding = true;
+              bot.passageWaitTimer += dt;
+              const local=resolveBotLocalMovement(selectedPlan,{yield:true});
+              moveTargetPos=local.target;moveSpeed=local.speed;bot.behaviorPlan=local;
+              if (bot.passageWaitTimer >= 1.6 && bot.passageRepathCooldown <= 0) {
+                const goal=botRecoveryGoal(bot,selectedPlan.kind,foMissionOrder?.goal);
+                const occupied = bots.find((b) => b.id === passage.blockerId);
+                if (occupied && goal >= 0 && goal < NAV_NODES.length) {
+                  const avoidNode = findNearestNavNode(occupied.pos);
+                  if (avoidNode !== goal) {
+                    const alternative = findPathAStar(findNearestNavNode(bot.pos, true), goal, avoidNode);
+                    if (alternative.length > 1 && alternative[alternative.length - 1] === goal &&
+                        alternative.some((node, index) => node !== getBotActiveRoute(bot,selectedPlan.kind).path[index])) {
+                      if(foMissionOrder){bot.foObjectivePath=alternative;bot.foObjectiveIndex=0;bot.foObjectiveRepath=.65;}
+                      else if(selectedPlan.kind==='FLANK'){bot.teamFlankRoute=alternative;bot.teamFlankPathIndex=0;}
+                      else if(soundRoute)setBotSoundRecoveryRoute(bot,goal,alternative);
+                      else {bot.path = alternative;bot.pathIndex = 0;}
+                    }
+                  }
+                }
+                bot.passageRepathCooldown = 2.3;
+              }
+            } else {
+              bot.passageWaitTimer = 0;
+            }
+          }
+          // Turn-aware approach: brake before abrupt route changes, without slowing straight movement.
+          if(moveTargetPos&&!bestEnemy&&moveSpeed>2.2){
+            moveSpeed=limitBotCornerSpeed(bot,moveTargetPos,moveSpeed);
+            if(!bot.behaviorPlan.local)moveSpeed=botRouteCornerLimit(bot,getBotRouteLeg(bot,moveTargetPos,selectedPlan.kind),moveSpeed,mapMomentum);
+          }
+          const locomotion=resolveBotLocomotion(bot,selectedPlan,moveTargetPos,moveSpeed,targetCrouch,desiredUpperYaw);
+          bot.locomotionMode=locomotion.mode;moveSpeed=locomotion.speed;
+          const holding=locomotion.mode==='HOLD';
+          const hasRouteIntent = selectedPlan.route && moveTargetPos && moveSpeed > .8 &&
+            Math.hypot(moveTargetPos.x - bot.pos.x, moveTargetPos.z - bot.pos.z) > .55;
+          let moveX = 0;
+          let moveZ = 0;
+          if (moveTargetPos && moveSpeed > 0) {
+            const dx = moveTargetPos.x - bot.pos.x;
+            const dz = moveTargetPos.z - bot.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.15) {
+              moveX = (dx / d) * moveSpeed;
+              moveZ = (dz / d) * moveSpeed;
+            }
+          }
+
+          for (let j = 0; j < bots.length; j++) {
+            if (i === j || !bots[j].alive || Math.abs(bot.pos.y - bots[j].pos.y) > 1.45) continue;
+            const sx = bot.pos.x - bots[j].pos.x;
+            const sz = bot.pos.z - bots[j].pos.z;
+            const sd = Math.hypot(sx, sz);
+            if (sd > 0.001 && sd < 1.15) {
+              const push = botSeparationStrength(sd,holding,passageHolding);
+              moveX += (sx / sd) * push;
+              moveZ += (sz / sd) * push;
+            }
+          }
+          if (player.alive && Math.abs(bot.pos.y - player.pos.y) <= 1.45) {
+            const px = bot.pos.x - player.pos.x;
+            const pz = bot.pos.z - player.pos.z;
+            const pd = Math.hypot(px, pz);
+            if (pd > 0.001 && pd < 1.1) {
+              const push = botSeparationStrength(pd,holding,passageHolding);
+              moveX += (px / pd) * push;
+              moveZ += (pz / pd) * push;
+            }
+          }
+
+          const beforeMoveX = bot.pos.x;
+          const beforeMoveZ = bot.pos.z;
+          const beforeMoveY = bot.pos.y;
+          const motionLeg=selectedPlan.route&&!bot.behaviorPlan.local?getBotRouteLeg(bot,moveTargetPos,selectedPlan.kind):null;
+          const navNode=motionLeg?.node;
+          const isIntermediateWaypoint = !!(navNode && moveTargetPos && motionLeg.next &&
+            Math.hypot(navNode.x - moveTargetPos.x, navNode.z - moveTargetPos.z) < 0.2);
+          // Limit combined overlap nudges, so a crowd cannot push a stationary soldier into a run.
+          if(holding){const push=Math.hypot(moveX,moveZ);if(push>.65){moveX*=.65/push;moveZ*=.65/push;}}
+          const steer = computeBotSteeringVelocity(
+            bot, moveTargetPos, moveSpeed, moveX, moveZ, dt, isIntermediateWaypoint
+          );
+          bot.pos.x += steer.x * dt;
+          bot.pos.z += steer.z * dt;
+          resolveHorizontalCollision(bot.pos, 0.42, 1.7);
+          // Avoid carrying fictitious momentum through solid walls.
+          if (dt > 0.001) {
+            const vx = (bot.pos.x - beforeMoveX) / dt;
+            const vz = (bot.pos.z - beforeMoveZ) / dt;
+            if (Math.abs(vx - steer.x) > 0.4) bot.moveVelX = vx;
+            if (Math.abs(vz - steer.z) > 0.4) bot.moveVelZ = vz;
+          }
+
+          const targetFloorY = getFloorHeightAt(bot.pos.x, bot.pos.z, bot.pos.y + 0.45);
+          if (bot.pos.y < targetFloorY) {
+            bot.pos.y = Math.min(targetFloorY, bot.pos.y + 7.5 * dt);
+            bot.velY = 0;
+          } else if (bot.pos.y > targetFloorY) {
+            bot.velY -= 20.5 * dt;
+            bot.pos.y = Math.max(targetFloorY, bot.pos.y + bot.velY * dt);
+          }
+
+          if (hasRouteIntent) {
+            const forwardProgress=botRouteProgress(bot,moveTargetPos,dt,!!bot.behaviorPlan.local);
+            bot.stuckTimer += dt;
+            if (forwardProgress!==null || bot.stuckTimer >= 2.2) {
+              const actualMoved = Math.hypot(
+                bot.pos.x - bot.lastCheckPos.x, bot.pos.z - bot.lastCheckPos.z
+              );
+              // A soldier circling the same waypoint is stuck even when feet are moving.
+              const movedDist=forwardProgress===null?actualMoved:Math.min(actualMoved,forwardProgress*2);
+              bot.lastCheckPos.copy(bot.pos);
+              bot.stuckTimer = 0;
+              if (movedDist < 0.55) {
+                bot.stuckFailures++;
+                recordBotMetric(bot, 'stuckRecoveries');
+                const obstructedWp=botRecoveryWaypoint(motionLeg,bot.behaviorPlan.local);
+                recordBotStuckHotspot(bot, obstructedWp);
+                recordBotStuckContext(bot, moveTargetPos, obstructedWp, nowSec,{
+                  trigger:forwardProgress===null?'displacement':'waypoint_progress',
+                  actualMoved,forwardProgress,movedDist,plannedSpeed:moveSpeed,
+                  velocity:Math.hypot(bot.moveVelX||0,bot.moveVelZ||0),
+                  local:bot.behaviorPlan.local||null,route: selectedPlan.kind
+                });
+                if (obstructedWp !== undefined) {
+                  bot.blockedNode = obstructedWp;
+                  bot.blockedNodeTimer = 4.5;
+                }
+
+                // Preserve the tactical objective: seek a different route
+                // before requesting a new random assignment.
+                const goal=botRecoveryGoal(bot,selectedPlan.kind,foMissionOrder?.goal);
+                if (goal >= 0 && goal < NAV_NODES.length) {
+                  const recovered = findPathAStar(findNearestNavNode(bot.pos, true), goal, bot.blockedNode);
+                  if(foMissionOrder){bot.foObjectivePath=recovered.length===1&&!foBotSegmentClear(bot.pos,NAV_NODES[goal])?[]:recovered;bot.foObjectiveIndex=0;bot.foObjectiveRepath=.65;}
+                  else if (selectedPlan.kind==='FLANK') {
+                    bot.teamFlankRoute = recovered;
+                    bot.teamFlankPathIndex = 0;
+                  } else if(soundRoute){
+                    setBotSoundRecoveryRoute(bot,goal,recovered);
+                  } else {
+                    bot.path = recovered;
+                    bot.pathIndex = 0;
+                  }
+                }
+                const escape = findBotEscapePoint(bot, moveTargetPos);
+                if (escape) {
+                  bot.unstuckTarget = escape;
+                  bot.unstuckTimer = 0.95;
+                }
+                if (bot.stuckFailures >= 4) {
+                  // Escalate after repeated failed recoveries even if a
+                  // lateral step was previously reachable.
+                  bot.stuckFailures = 0;
+                  bot.coverNode = -1;
+                  bot.coverPhase = 'NONE';
+                  bot.investigateGoalNode = -1;
+                  bot.supportGoalNode = -1;
+                  bot.teamFlankGoalNode = -1;
+                  bot.teamFlankRoute = [];
+                  bot.teamFlankRestUntil = nowSec + 3;
+                  if(foMissionOrder){bot.foObjectiveGoal=-1;bot.foObjectiveRepath=0;}
+                  else if(soundRoute){resetBotHearing(bot);bot.hearingCommitUntil=nowSec+1.1;}
+                  else assignBotTacticalGoal(bot);
+                }
+              } else {
+                bot.stuckFailures = 0;
+              }
+            }
+          } else {
+            bot.stuckTimer = 0;bot.routeProgress=null;
+            bot.lastCheckPos.copy(bot.pos);
+          }
+
+          observeBotCoverLifecycle(bot,nowSec);
+          recoverBotStalledCover(bot,nowSec);
+          // Animate actual resolved movement, not attempted movement into a wall.
+          const actualSpeed = Math.hypot(
+            bot.pos.x - beforeMoveX, bot.pos.z - beforeMoveZ
+          ) / Math.max(0.001, dt);
+          bot.locomotionSpeed=actualSpeed;
+          if (actualSpeed > 0.35) {
+            const targetLegYaw = bestEnemy || foPriorityCombat ? desiredUpperYaw : Math.atan2(bot.moveVelX, bot.moveVelZ);
+            bot.legYaw = lerpAngle(bot.legYaw, targetLegYaw, 1-Math.exp(-dt * (bestEnemy?13:8)));
+          } else {
+            bot.legYaw = lerpAngle(bot.legYaw, desiredUpperYaw, dt * 5);
+          }
+          // Convert desired visual elevation into weapon-pivot angle, compensating torso crouch.
+          const pitchCommand=Math.max(-1.1,Math.min(1.1,(activeLook.pitch+bot.crouchAmt*.22)/.75));
+          updateBotLookController(bot,{...activeLook,pitch:pitchCommand},dt);
+          // Combat strafing moves the legs sideways, not the muzzle.
+          // Rotate the body base enough to stay inside the torso's twist range.
+          if(bestEnemy||foPriorityCombat||bot.state==='ENGAGE'){
+            const twist=normalizeAngle(bot.upperYaw-bot.legYaw);
+            if(Math.abs(twist)>.92)bot.legYaw=normalizeAngle(bot.upperYaw-Math.sign(twist)*.92);
+          }
+          bot.crouchAmt += (targetCrouch - bot.crouchAmt) * Math.min(1, dt * 10);
+
+          bot.mesh.root.position.set(bot.pos.x, bot.pos.y - bot.crouchAmt * 0.32, bot.pos.z);
+          bot.mesh.root.rotation.set(0, bot.legYaw, 0);
+
+          const relUpperYaw = normalizeAngle(bot.upperYaw - bot.legYaw);
+          const lastVisualYaw=Number.isFinite(bot.lastVisualLegYaw)?bot.lastVisualLegYaw:bot.legYaw;
+          const visualTurnRate=normalizeAngle(bot.legYaw-lastVisualYaw)/Math.max(.001,dt);
+          bot.lastVisualLegYaw=bot.legYaw;
+          const quietCarry=!bestEnemy&&!foPriorityCombat&&!bot.botReload&&!(bot.muzzleTimer>0)&&bot.state!=='ENGAGE';
+          const visualStance=foVisual05Stance(bot.classId,nowSec*2.7+bot.animPhase,actualSpeed,bot.crouchAmt,visualTurnRate,quietCarry);
+          const visualMotion=botVisualTransition(bot.visualTransition,actualSpeed,dt,bot.coverPhase,bot.crouchAmt,bot.classId);
+          bot.visualTransition=visualMotion;
+          // Advance contact phase from measured travel before applying IK and
+          // torso lean, so slow software WebGL frames do not lag one footstep.
+          if(actualSpeed>.4){
+            const strideRate=(bot.classId==='heavy'?2.13:bot.classId==='sniper'?2.25:2.35)*(1-.16*bot.crouchAmt);
+            bot.visualGaitPhase=((bot.visualGaitPhase??bot.animPhase)+
+              Math.max(0,actualSpeed)*Math.max(0,dt)*strideRate)%(Math.PI*2);
+          }
+          // V253: weight transfers between planted boots even during braking
+          // and direction changes. This drives visuals only, never movement.
+          const plant=botVisualFootPlants(bot.visualFootPlants,bot.visualGaitPhase??bot.animPhase,
+            actualSpeed,bot.visualDirection?.forward??0,bot.visualDirection?.side??0,
+            bot.crouchAmt,visualTurnRate,dt,bot.classId);
+          bot.visualFootPlants=plant;
+          // V152: lower carry gradually, raise quickly on contact; gameplay aim remains unchanged.
+          const carryTarget=quietCarry?visualStance.carry:0;
+          bot.visualCarry=foVisual05Carry(bot.visualCarry,carryTarget,dt,quietCarry);
+          const oldBob=Number.isFinite(bot.visualBob)?bot.visualBob:0;
+          bot.mesh.upperBody.rotation.y = Math.max(-1.15, Math.min(1.15, relUpperYaw));
+          bot.mesh.upperBody.rotation.x = bot.crouchAmt * 0.22 + bot.hitFlinchPitch + plant.lean;
+          bot.mesh.upperBody.rotation.z = bot.hitFlinchRoll + plant.bank;
+          bot.mesh.weaponPivot.rotation.x = -bot.aimPitch * 0.75 + (bot.visualCarry||0)*.16;
+          if(bot.mesh.setVisualCombatPose){
+            const reload=bot.botReload;
+            bot.mesh.setVisualCombatPose({...botVisualCombatPose(bot.muzzleTimer,reload?.left||0,reload?WEAPONS[reload.id]?.reloadTime||0:0,bot.classId),carry:bot.visualCarry});
+          }else if(bot.mesh.updateVisualGrip)bot.mesh.updateVisualGrip(bot.mesh.weaponPivot.rotation.x);
+          bot.mesh.head.rotation.x = -bot.aimPitch * 0.65;
+          bot.mesh.head.rotation.z = bot.hitFlinchRoll*.46;
+
+          // Ground movement produces approximate audible footsteps only
+          // when fast enough; the player shares the same acoustic cue model.
+          if (actualSpeed > 3.1 && bot.state !== 'RETREAT' &&
+              Math.abs(bot.pos.y - getFloorHeightAt(bot.pos.x, bot.pos.z, bot.pos.y + 0.45)) < 0.25) {
+            bot.stepDistance += actualSpeed * dt;
+            if (bot.stepDistance > 2.8) {
+              bot.stepDistance = 0;
+              emitBotNoise(bot.team, bot.pos, 'sprint', bot.id);
+            }
+          } else {
+            bot.stepDistance = 0;
+          }
+          const crouchPose=foVisual05Crouch(bot.crouchAmt,actualSpeed,bot.classId);
+          if (actualSpeed > 0.4) {
+            bot.mesh.upperBody.position.y = 0.93;
+            bot.animPhase += dt * actualSpeed * 2.35;
+            const resolved=botLocomotionPose((bot.pos.x-beforeMoveX)/Math.max(.001,dt),(bot.pos.z-beforeMoveZ)/Math.max(.001,dt),bot.legYaw,actualSpeed);
+            const pose=botVisualDirection(bot.visualDirection,resolved.forward,resolved.side,dt);
+            bot.visualDirection=pose;
+            const gait=foVisual05Gait(bot.visualGaitPhase,visualMotion.speed,pose.forward,pose.side,bot.crouchAmt,bot.classId);
+            const grade=(bot.pos.y-beforeMoveY)/Math.max(.04,actualSpeed*dt);
+            const ground=botVisualGroundMotion(bot.visualGaitPhase,actualSpeed,pose.forward,pose.side,bot.crouchAmt,grade,bot.classId);
+            // Lower-body and ankle details move; the combat torso/aim direction remains unchanged.
+            gait.leftHip+=ground.leftHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;gait.rightHip+=ground.rightHip+visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip;
+            gait.leftKnee+=ground.leftKnee+visualMotion.kneeBias+crouchPose.flex;gait.rightKnee+=ground.rightKnee+visualMotion.kneeBias+crouchPose.flex;
+            gait.leftSide+=ground.weightShift-crouchPose.spread;gait.rightSide+=ground.weightShift+crouchPose.spread;
+            // V151: damp ankle orientation across movement/stop boundaries.
+            const ankleBlend=1-Math.exp(-Math.max(0,dt)*18);
+            bot.visualAnkleLeft=(bot.visualAnkleLeft||0)+(ground.leftFoot*visualMotion.footDamp-(bot.visualAnkleLeft||0))*ankleBlend;
+            bot.visualAnkleRight=(bot.visualAnkleRight||0)+(ground.rightFoot*visualMotion.footDamp-(bot.visualAnkleRight||0))*ankleBlend;
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(bot.visualAnkleLeft,bot.visualAnkleRight);
+            bot.visualBob=quietCarry?oldBob+(ground.bob-oldBob)*(1-Math.exp(-dt*14)):0;
+            bot.mesh.upperBody.position.y=.93+bot.visualBob;
+            const smooth=1-Math.exp(-dt*19);
+            const blend=(obj,key,target)=>obj[key]+=(target-obj[key])*smooth;
+            blend(bot.mesh.leftHip.rotation,'x',gait.leftHip);blend(bot.mesh.rightHip.rotation,'x',gait.rightHip);
+            blend(bot.mesh.leftHip.rotation,'z',gait.leftSide-visualStance.stanceWidth*.35);blend(bot.mesh.rightHip.rotation,'z',gait.rightSide+visualStance.stanceWidth*.35);
+            blend(bot.mesh.leftKnee.rotation,'x',gait.leftKnee);blend(bot.mesh.rightKnee.rotation,'x',gait.rightKnee);
+          } else {
+            bot.visualAnkleLeft=(bot.visualAnkleLeft||0)*Math.exp(-Math.max(0,dt)*16);
+            bot.visualAnkleRight=(bot.visualAnkleRight||0)*Math.exp(-Math.max(0,dt)*16);
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(bot.visualAnkleLeft,bot.visualAnkleRight);
+            bot.visualDirection=botVisualDirection(bot.visualDirection,0,0,dt);
+            const stanceBlend=1-Math.exp(-dt*12);
+            bot.mesh.leftHip.rotation.z+=(-visualStance.stanceWidth-crouchPose.spread-bot.mesh.leftHip.rotation.z)*stanceBlend;
+            bot.mesh.rightHip.rotation.z+=(visualStance.stanceWidth+crouchPose.spread-bot.mesh.rightHip.rotation.z)*stanceBlend;
+            const breath=visualStance.breath;
+            bot.mesh.leftHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.leftHip.rotation.x)*(1-Math.exp(-10*dt));
+            bot.mesh.rightHip.rotation.x+=(visualMotion.hipBias-crouchPose.flex*.5+crouchPose.hip-bot.mesh.rightHip.rotation.x)*(1-Math.exp(-10*dt));
+            const kneeBlend=1-Math.exp(-dt*13);
+            bot.mesh.leftKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnLeft+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.leftKnee.rotation.x)*kneeBlend;
+            bot.mesh.rightKnee.rotation.x += (bot.crouchAmt*.45+visualStance.turnRight+visualStance.kneeBias+visualMotion.kneeBias+crouchPose.flex-bot.mesh.rightKnee.rotation.x)*kneeBlend;
+            bot.visualBob=quietCarry?oldBob+(breath-oldBob)*(1-Math.exp(-dt*12)):0;
+            bot.mesh.upperBody.position.y = .93+bot.visualBob;
+          }
+          // Near/medium visual contact only. Never change bot.pos, collision, speed or aim.
+          if(bot.mesh.visualDetailLevel<2&&Math.abs(bot.pos.y-targetFloorY)<.12){
+            const phase=bot.visualGaitPhase??0;
+            const feet=bot.visualFootPlants||{left:.70,right:.70};
+            const rootOffset=bot.crouchAmt*.32;
+            const groundSample=bot.visualGroundSample;
+            if(!groundSample||nowSec-groundSample.at>.10){
+              const yaw=bot.legYaw,c=Math.cos(yaw),s=Math.sin(yaw);
+              const sample=hip=>{
+                const k=hip===bot.mesh.leftHip?bot.mesh.leftKnee:bot.mesh.rightKnee;
+                const x=hip.position.x,z=-.37*Math.sin(hip.rotation.x)-.36*Math.sin(hip.rotation.x+k.rotation.x);
+                return Math.max(-.10,Math.min(.10,getFloorHeightAt(bot.pos.x+x*c+z*s,bot.pos.z-x*s+z*c,bot.pos.y+.30)-targetFloorY));
+              };
+              bot.visualGroundSample={at:nowSec,left:sample(bot.mesh.leftHip),right:sample(bot.mesh.rightHip)};
+            }
+            const g=bot.visualGroundSample;
+            const contact=(hip,knee,delta,weight)=>{
+              const w=foVisual05ContactWeight(weight,actualSpeed);
+              const p=botVisualLegContact(hip.rotation.x,knee.rotation.x,rootOffset,delta,w);
+              hip.rotation.x=p.hip;knee.rotation.x=p.knee;return p.foot;
+            };
+            const lf=contact(bot.mesh.leftHip,bot.mesh.leftKnee,g.left,feet.left);
+            const rf=contact(bot.mesh.rightHip,bot.mesh.rightKnee,g.right,feet.right);
+            if(bot.mesh.setVisualFootPose)bot.mesh.setVisualFootPose(bot.visualAnkleLeft+lf,bot.visualAnkleRight+rf);
+          }else bot.visualGroundSample=null;
+          if(bot.mesh.updateVisualJointFit)bot.mesh.updateVisualJointFit();
+          if(bot.mesh.setVisualSecondary)bot.mesh.setVisualSecondary(bot.visualGaitPhase??0,bot.mesh.visualDetailLevel<2?Math.min(1,visualMotion.speed/4):0);
+        }
+        sampleBotMetrics(dt,bots);
+        if(typeof updateFoExperimentalBotRigs==='function')updateFoExperimentalBotRigs();
+      }
+

@@ -1,0 +1,434 @@
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Screen Flashes & Damage Indicator -->
+  <div id="damage-flash"></div>
+  <div id="blast-flash"></div>
+  <div id="heal-flash"></div>
+  <div id="damage-dir">
+    <svg viewBox="0 0 220 220" class="w-full h-full">
+      <path d="M 82 14 Q 110 4 138 14 L 130 28 Q 110 21 90 28 Z" fill="rgba(239,68,68,0.92)" />
+    </svg>
+  </div>
+
+  <!-- Sniper 2-Stage Scope Overlay -->
+  <div id="sniper-scope">
+    <div class="scope-line-h"></div>
+    <div class="scope-line-v"></div>
+    <div class="scope-mil"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-red-500"></div>
+    <div id="scope-zoom-label" class="mono absolute bottom-12 left-1/2 -translate-x-1/2 text-xs tracking-widest text-sky-300 bg-slate-950/80 px-3 py-1 rounded border border-sky-500/30">
+      ZOOM: 4.0X [SAĞ TIK: KADEMELİ]
+    </div>
+  </div>
+
+  <!-- FPV Drone Telemetry & Recon HUD Overlay (4A + V24 + V25) -->
+  <div id="drone-hud">
+    <!-- Subtle Frame Corners -->
+    <div class="drone-corner top-16 left-6 border-t-2 border-l-2"></div>
+    <div class="drone-corner top-16 right-6 border-t-2 border-r-2"></div>
+    <div class="drone-corner bottom-24 left-6 border-b-2 border-l-2"></div>
+    <div class="drone-corner bottom-24 right-6 border-b-2 border-r-2"></div>
+
+    <!-- Top Mode & Warning Banner -->
+    <div class="absolute top-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-full max-w-md px-3">
+      <div id="drone-mode-badge" class="mono text-xs font-extrabold tracking-widest uppercase px-4 py-1 rounded-full bg-slate-950/88 border border-cyan-400/60 text-cyan-300 shadow-lg">
+        DRONE FEED // KEŞİF MODU (0/1)
+      </div>
+      <div id="drone-signal-warn" class="hidden mono text-[11px] font-extrabold tracking-widest uppercase px-3 py-0.5 rounded bg-amber-950/90 border border-amber-400/70 text-amber-300">
+        ⚠ SİNYAL ZAYIFLIYOR — KONTROL SINIRINA YAKLAŞILDI
+      </div>
+      <div id="drone-operator-alert" class="hidden mono text-[11px] font-extrabold tracking-widest uppercase px-3 py-1 rounded bg-rose-950/92 border border-rose-500/80 text-rose-200 animate-pulse">
+        ⚠ OPERATÖR BEDENİ HASAR ALIYOR! [R: GERİ ÇAĞIR]
+      </div>
+    </div>
+
+    <!-- Center Subtle FPV Reticle -->
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center">
+      <div class="w-10 h-10 rounded-full border border-cyan-400/45"></div>
+      <div class="absolute w-1.5 h-1.5 rounded-full bg-cyan-300"></div>
+      <div class="absolute -left-3 w-2.5 h-[1px] bg-cyan-400/60"></div>
+      <div class="absolute -right-3 w-2.5 h-[1px] bg-cyan-400/60"></div>
+    </div>
+
+    <!-- Visible Line-of-Sight Target Bracket (No Wallhack) -->
+    <div id="drone-target-box" class="hidden fixed w-14 h-16 -ml-7 -mt-8 border-2 border-amber-400/90 rounded pointer-events-none">
+      <div id="drone-target-label" class="mono text-[9px] font-extrabold text-amber-300 bg-slate-950/85 px-1 rounded -mt-4 whitespace-nowrap text-center">
+        [F] İŞARETLE
+      </div>
+    </div>
+
+    <!-- Bottom Telemetry & Keybind Strip -->
+    <div class="absolute bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-full max-w-xl px-3">
+      <div class="hud-glass rounded-xl px-4 py-2 grid grid-cols-3 gap-4 w-full text-center">
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">BATARYA</div>
+          <div id="drone-bat-text" class="mono text-xs font-extrabold text-cyan-300">20.0s</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-bat-bar" class="h-full bg-cyan-400" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">MENZİL (MAX 40M)</div>
+          <div id="drone-dist-text" class="mono text-xs font-extrabold text-emerald-300">0m / 40m</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-dist-bar" class="h-full bg-emerald-400" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">DRONE GÖVDE</div>
+          <div id="drone-hp-text" class="mono text-xs font-extrabold text-amber-300">110 / 110</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-hp-bar" class="h-full bg-amber-400" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="drone-controls-hint" class="mono text-[10px] font-bold text-slate-200 bg-slate-950/85 px-3 py-1 rounded-lg border border-cyan-500/35 text-center">
+        WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Crosshair & Hitmarker -->
+  <div id="crosshair">
+    <div id="ch-top" class="ch-bar"></div>
+    <div id="ch-bottom" class="ch-bar"></div>
+    <div id="ch-left" class="ch-bar"></div>
+    <div id="ch-right" class="ch-bar"></div>
+    <div id="ch-dot"></div>
+  </div>
+
+  <div id="hitmarker">
+    <div id="hitmarker-ring"></div>
+    <svg viewBox="0 0 28 28" class="w-full h-full">
+      <line x1="4" y1="4" x2="10" y2="10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="24" y1="4" x2="18" y2="10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="4" y1="24" x2="10" y2="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="24" y1="24" x2="18" y2="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+    </svg>
+  </div>
+
+  <!-- Kill / Headshot Banner -->
+  <div id="kill-banner" class="fixed top-24 left-1/2 -translate-x-1/2 pointer-events-none z-25 opacity-0 transition-opacity duration-150">
+    <div id="kill-banner-text" class="mono text-xs sm:text-sm font-extrabold tracking-widest uppercase px-4 py-1 rounded bg-slate-950/85 border border-amber-400/50 text-amber-300 shadow-lg">
+      ELİMİNASYON +100
+    </div>
+  </div>
+
+  <!-- HUD Overlay -->
+  <div id="hud" class="fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-4">
+    <!-- Top Row: Radar (Left), Score & Timer (Center), Killfeed (Right) -->
+    <div class="flex items-start justify-between gap-2">
+      <!-- Top-Left: Live 2D Tactical Radar -->
+      <div class="flex flex-col items-start gap-1.5">
+        <div class="hud-glass rounded-xl p-1.5 relative">
+          <canvas id="radar-canvas" width="136" height="136" class="rounded-lg block bg-slate-950/90"></canvas>
+          <div class="mono text-[10px] text-slate-400 text-center mt-1 tracking-wider font-semibold">
+            <span id="fo-radar-map">MARIEN • CQC</span>
+          </div>
+          <div class="fo-radar-legend" aria-label="Radar: daire dost, kare yakın rakip, boş kare ateş olayı, sarı elmas drone son gözlemi"><span>● DOST</span><span>■ RAKİP / □ ATEŞ</span></div>
+          <div id="fo-radar-extra" style="font-size:8px;text-align:center;color:#d3be91;line-height:1.2;">◇ DRONE İZİ</div>
+        </div>
+        <div id="zone-indicator" class="hud-glass rounded-lg px-2.5 py-1 mono text-[10px] font-bold tracking-wider text-slate-300">
+          ASKER ÜSSÜ (GÜNEY)
+        </div>
+      </div>
+
+      <!-- Top-Center: 6v6 Team Deathmatch Scoreboard Bar -->
+      <div id="fo-live-scoreboard" class="hud-glass fo-scoreboard rounded-xl px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-5" data-objective="0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+          <div class="text-right">
+            <div id="fo-live-team-blue" class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">ASKER</div>
+            <div id="score-blue" class="mono text-xl sm:text-2xl font-extrabold text-white leading-none">0</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center border-x border-slate-700/70 px-3 sm:px-4">
+          <div id="fo-score-rule" class="mono text-[10px] text-amber-400 font-bold tracking-widest">HEDEF: 50</div>
+          <div id="fo-bomb-status" class="hidden mono text-[10px] text-slate-300 text-center" aria-live="polite"></div>
+          <div id="match-timer" class="mono text-base sm:text-lg font-extrabold text-slate-100 leading-tight">10:00</div>
+
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="text-left">
+            <div id="fo-live-team-red" class="text-[10px] uppercase tracking-wider text-rose-400 font-bold">MİLİS</div>
+            <div id="score-red" class="mono text-xl sm:text-2xl font-extrabold text-white leading-none">0</div>
+          </div>
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Killfeed & Quick Controls -->
+      <div class="flex flex-col items-end gap-1.5 max-w-[210px] sm:max-w-[270px]">
+        <div id="killfeed" class="flex flex-col items-end gap-1 w-full"></div>
+        <div class="hidden sm:flex fo-top-shortcuts items-center gap-1.5 text-[10px] mono text-slate-400 bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
+          <span id="fo-class-shortcut">[B] SINIF ·</span>
+          <span>[TAB] SKOR</span>
+          <span>•</span>
+          <span>[Q/E] TAKLA</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Reload / Roll / Low HP Prompt -->
+    <div class="flex flex-col items-center justify-center my-auto gap-2">
+      <div id="reload-indicator" class="hidden hud-glass px-4 py-1.5 rounded-full mono text-xs font-bold text-amber-300 tracking-widest">
+        ŞARJÖR DEĞİŞTİRİLİYOR...
+      </div>
+      <div id="low-hp-warning" class="hidden px-3 py-1 rounded bg-rose-950/85 border border-rose-500/60 mono text-xs font-extrabold text-rose-300 tracking-widest animate-pulse">
+        KRİTİK CAN!
+      </div>
+    </div>
+
+    <!-- Bottom Row: HP & Stamina (Left), 4-Slot Bar (Center), Weapon & Ammo (Right) -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2.5">
+      <!-- Bottom-Left: Health & Stamina (SP) -->
+      <div class="hud-glass fo-status-panel rounded-xl p-3 w-full sm:w-64">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] font-bold tracking-wider uppercase text-slate-300">CAN</span>
+          <span id="hp-value" class="mono text-lg font-extrabold text-emerald-400">100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70 mb-2.5">
+          <div id="hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between mb-1">
+          <span id="fo-stamina-label" class="text-[11px] font-bold tracking-wider uppercase text-slate-300">DAYANIKLILIK</span>
+          <span id="sp-value" class="mono text-xs font-bold text-sky-300">100%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70">
+          <div id="sp-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-75" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: Front Operation 4-Slot Inventory Bar -->
+      <div id="slot-bar" class="flex fo-inventory items-center justify-center gap-1.5 sm:gap-2">
+        <div id="slot-box-1" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px] border-amber-400/80">
+          <div class="flex items-center justify-between text-[10px] mono text-amber-400 font-bold">
+            <span>[1]</span>
+            <span>ANA</span>
+          </div>
+          <div id="slot-name-1" class="text-[11px] font-bold text-white truncate">HK416A5</div>
+        </div>
+
+        <div id="slot-box-2" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold">
+            <span>[2]</span>
+            <span>2. SİLAH</span>
+          </div>
+          <div id="slot-name-2" class="text-[11px] font-bold text-slate-200 truncate">P320</div>
+        </div>
+
+        <div id="slot-box-3" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold">
+            <span>[3]</span>
+            <span>+%15 HIZ</span>
+          </div>
+          <div id="slot-name-3" class="text-[11px] font-bold text-slate-200 truncate">BIÇAK</div>
+        </div>
+
+        <div id="slot-box-4" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[84px] sm:min-w-[116px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold gap-1">
+            <span>[4]</span>
+            <span id="slot-sub-4">ÖZEL</span>
+          </div>
+          <div id="slot-name-4" class="text-[11px] font-bold text-slate-200 truncate">M67 BOMBA</div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Active Class, Weapon & Ammo -->
+      <div class="hud-glass fo-ammo-panel rounded-xl p-3 w-full sm:w-64 text-right">
+        <div class="flex items-center justify-between mb-0.5">
+          <span id="hud-class-badge" class="mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
+            ASSAULT
+          </span>
+          <span id="hud-weapon-name" class="text-xs font-extrabold tracking-wide text-slate-200">HK416A5</span>
+        </div>
+        <div class="flex items-baseline justify-end gap-1.5 mt-1">
+          <span id="ammo-mag" class="mono text-2xl sm:text-3xl font-black text-white leading-none">30</span>
+          <span class="mono text-sm text-slate-400 font-bold">/</span>
+          <span id="ammo-reserve" class="mono text-sm sm:text-base font-bold text-slate-300 leading-none">120</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile / Tablet Touch Controls -->
+  <div id="touch-controls" class="hidden fixed inset-0 pointer-events-none z-20">
+    <div id="touch-move-zone" class="pointer-events-auto fixed bottom-28 left-4 w-28 h-28 rounded-full bg-slate-900/55 border border-slate-500/40 flex items-center justify-center">
+      <div id="touch-move-knob" class="w-11 h-11 rounded-full bg-sky-400/60 border border-white/50"></div>
+    </div>
+    <div class="pointer-events-auto fixed bottom-28 right-4 flex flex-col gap-2 items-end">
+      <div id="touch-drone-alt-row" class="hidden flex gap-2">
+        <button id="btn-touch-drone-down" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-cyan-400/50 text-xs font-bold text-cyan-300">ALÇAL</button>
+        <button id="btn-touch-drone-up" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-cyan-400/50 text-xs font-bold text-cyan-300">YÜKSEL</button>
+        <button id="btn-touch-drone-spot" class="px-3 py-2 rounded-lg bg-slate-900/85 border border-amber-400/50 text-xs font-bold text-amber-300">İŞARET</button>
+      </div>
+      <button id="btn-touch-objective" aria-label="Görev etkileşimi, basılı tut" class="hidden px-4 py-2 rounded-lg bg-slate-900/85 border border-amber-400/60 text-xs font-bold text-amber-300">GÖREV · BASILI TUT</button>
+      <div class="flex gap-2">
+        <button id="btn-touch-pause" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-white">DURAKLAT</button>
+        <button id="btn-touch-class" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-amber-300">SINIF</button>
+        <button id="btn-touch-roll" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-sky-400/50 text-xs font-bold text-sky-300">TAKLA</button>
+        <button id="btn-touch-jump" class="px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-white">ZIPLA</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-touch-reload" class="px-3.5 py-2.5 rounded-lg bg-slate-900/80 border border-slate-500/50 text-xs font-bold text-slate-200">R</button>
+        <button id="btn-touch-ads" class="px-3.5 py-2.5 rounded-lg bg-slate-900/80 border border-amber-400/50 text-xs font-bold text-amber-300">NİŞAN</button>
+        <button id="btn-touch-fire" class="px-5 py-3 rounded-xl bg-rose-600/85 border border-rose-300/60 text-sm font-black text-white shadow-lg">ATEŞ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V29 KISS Pause: one clearly prioritized action, two secondary paths. -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="fo-pause-panel">
+      <div class="fo-pause-eyebrow" id="fo-pause-map-name">FRONT OPERATION · MARIEN</div>
+      <h2 id="pause-title">DURAKLATILDI</h2>
+      <p>Maç beklemede. Hazır olduğunda devam et.</p>
+      <div class="fo-pause-score" aria-label="Geçerli maç bilgileri">
+        <span><b id="pause-blue-score">0</b><small>ASKER</small></span>
+        <span class="fo-pause-clock" id="pause-timer">10:00</span>
+        <span><b id="pause-red-score">0</b><small>MİLİS</small></span>
+      </div>
+      <button type="button" id="btn-pause-resume" class="fo-pause-primary">OYUNA DEVAM ET <span>ESC</span></button>
+      <button type="button" id="btn-pause-class" class="fo-pause-secondary">Sınıf Değiştir <span>B</span></button>
+      <button type="button" id="btn-pause-map" class="fo-pause-secondary">Harita Değiştir</button>
+      <button type="button" id="btn-pause-score" class="fo-pause-secondary">Skor Tablosu <span>TAB</span></button>
+    </div>
+  </div>
+
+  <!-- TAB Scoreboard Modal -->
+  <div id="scoreboard-overlay" class="hidden fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="hud-glass rounded-2xl w-full max-w-3xl p-5 border border-slate-600/50">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-black tracking-wide text-white">SKOR TABLOSU</h2>
+          <p id="fo-score-map-name" class="text-xs text-slate-400">MARIEN • 6v6 • HEDEF 50</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="mono text-sm font-semibold text-slate-300" id="sb-timer">10:00</span>
+          <button type="button" id="btn-score-close" class="fo-score-close" aria-label="Skor tablosunu kapat">Kapat</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="fo-team-score fo-team-blue">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+            <span class="fo-team-title">ASKER</span>
+            <span id="sb-blue-score" class="mono text-base font-black text-white">0</span>
+          </div>
+          <div class="fo-score-column"><span>OYUNCU</span><span>EL / ÖL</span></div>
+          <div id="sb-blue-list" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <div class="fo-team-score fo-team-red">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+            <span class="fo-team-title">MİLİS</span>
+            <span id="sb-red-score" class="mono text-base font-black text-white">0</span>
+          </div>
+          <div class="fo-score-column"><span>OYUNCU</span><span>EL / ÖL</span></div>
+          <div id="sb-red-list" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bomb spectator: small read-only HUD, no full-screen death mask. -->
+  <div id="fo-spectator-hud" class="hidden" style="position:fixed;bottom:7%;left:50%;transform:translateX(-50%);z-index:24;pointer-events:none;text-align:center;padding:10px 18px;background:rgba(11,15,20,.78);border-radius:9px;color:#e4e8e9;font-size:12px;">
+    <div id="fo-spectator-name" style="font-size:15px;font-weight:800;">İZLEYİCİ</div>
+    <div style="margin-top:5px;color:#adb8c0;">[C] Serbest / Takım · [Sol/Sağ tık] Önceki / Sonraki · WASD / Space / Ctrl</div>
+  </div>
+  <!-- Respawn Banner -->
+  <div id="respawn-overlay" class="hidden fixed inset-0 z-25 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-4">
+    <div class="hud-glass rounded-2xl px-6 py-5 text-center max-w-md border border-rose-500/40">
+      <div class="mono text-xs font-bold text-rose-400 tracking-widest uppercase mb-1">ELİMİNE EDİLDİN</div>
+      <div id="killer-info" class="text-base font-extrabold text-white mb-3">Vuran: —</div>
+      <div class="mono text-2xl font-black text-amber-400 mb-2" id="respawn-countdown">3.0</div>
+      <div id="fo-death-hint" class="text-xs text-slate-300">Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas</div>
+    </div>
+  </div>
+
+  <!-- V31: approved KISS horizontal class tabs — no individual card frames. -->
+  <div id="menu-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="fo-menu-panel my-auto" role="region" aria-label="Sınıf seçimi">
+      <div class="fo-menu-header">
+        <h1 id="menu-title">SINIF SEÇİMİ</h1>
+        <span class="fo-map-caption">MARIEN • 6V6</span>
+      </div>
+      <label id="fo-mode-picker" style="display:flex;align-items:center;gap:12px;margin:12px 0;color:#aebcbe;font-size:12px;font-weight:600;">
+        OYUN MODU
+        <select id="fo-game-mode" aria-label="Oyun modu" style="flex:1;background:#18232a;color:#e5e9e7;border:1px solid #46565b;border-radius:6px;padding:9px;font:inherit;">
+          <option value="deathmatch">Ölüm maçı • Marien</option>
+          <option value="bomb">Bomba • Tersane</option>
+          <option value="rescue">Esir Kurtarma • Cezaevi</option>
+        </select>
+      </label>
+      <!-- FO_FACTION01 team choice appears for each new match, not mid-round. -->
+      <fieldset id="fo-faction-picker" aria-label="Takım seç" style="display:flex;gap:8px;border:0;padding:0;margin:10px 0 9px;">
+        <legend style="color:#aebcbe;font-size:11px;font-weight:700;margin-bottom:5px;">TAKIMINI SEÇ</legend>
+        <label id="fo-faction-blue-label" style="flex:1;cursor:pointer;background:#213747;border:1px solid #6b9bb1;color:#dbeaf3;border-radius:7px;padding:9px 12px;font-size:12px;font-weight:800;text-align:center;">
+          <input id="fo-faction-blue" type="radio" name="fo-faction" value="blue" checked style="accent-color:#80bdde;"> ASKER
+          <span id="fo-role-blue" style="display:block;font-size:10px;font-weight:500;margin-top:3px;">Rakibi yen</span>
+        </label>
+        <label id="fo-faction-red-label" style="flex:1;cursor:pointer;background:#2b2927;border:1px solid #4e4944;color:#d4c3b0;border-radius:7px;padding:9px 12px;font-size:12px;font-weight:800;text-align:center;">
+          <input id="fo-faction-red" type="radio" name="fo-faction" value="red" style="accent-color:#dca17d;"> MİLİS
+          <span id="fo-role-red" style="display:block;font-size:10px;font-weight:500;margin-top:3px;">Rakibi yen</span>
+        </label>
+      </fieldset>
+      <p id="menu-subtitle" class="fo-menu-status hidden">Sınıfını seç, çatışmaya katıl.</p>
+      <div id="match-result-badge" class="hidden fo-match-result">
+        <span>MAÇ SONUCU</span>
+        <strong id="match-result-text">ASKER KAZANDI</strong>
+      </div>
+      <div id="class-grid" class="fo-class-grid" role="tablist" aria-label="Piyade sınıfları">
+        <div class="class-card selected" data-class="assault" id="fo-class-tab-assault" role="tab" tabindex="0" aria-selected="true" aria-controls="class-detail" aria-label="Hücum sınıfını seç">
+          <svg class="fo-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+          <span class="fo-card-name">HÜCUM</span>
+        </div>
+        <div class="class-card" data-class="medic" id="fo-class-tab-medic" role="tab" tabindex="-1" aria-selected="false" aria-controls="class-detail" aria-label="Sıhhiye sınıfını seç">
+          <svg class="fo-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 7.1a5.2 5.2 0 0 0-8.8-1.5 5.2 5.2 0 0 0-8.8 1.5c-1.3 3.1.2 6 2.8 8.5L12 21l6-5.4c2.6-2.5 4.1-5.4 2.8-8.5Z"/><path d="M3.7 12h4l2-3.4 3.1 6.8 2.1-3.4h5.4"/></svg>
+          <span class="fo-card-name">SIHHİYE</span>
+        </div>
+        <div class="class-card" data-class="engineer" id="fo-class-tab-engineer" role="tab" tabindex="-1" aria-selected="false" aria-controls="class-detail" aria-label="Drone sınıfını seç">
+          <svg class="fo-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8m-3 8h6M10.2 13.5l1.8-3.5 1.8 3.5"/><path d="M7.8 8.5a6 6 0 0 1 8.4 0M5 5.5a10 10 0 0 1 14 0"/><circle cx="12" cy="10" r="1"/></svg>
+          <span class="fo-card-name">DRONE</span>
+        </div>
+        <div class="class-card" data-class="sniper" id="fo-class-tab-sniper" role="tab" tabindex="-1" aria-selected="false" aria-controls="class-detail" aria-label="Sniper sınıfını seç">
+          <svg class="fo-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/><circle cx="12" cy="12" r="3"/><path d="M12 6v2m0 8v2M6 12h2m8 0h2"/></svg>
+          <span class="fo-card-name">SNIPER</span>
+        </div>
+        <div class="class-card" data-class="heavy" id="fo-class-tab-heavy" role="tab" tabindex="-1" aria-selected="false" aria-controls="class-detail" aria-label="Heavy sınıfını seç">
+          <svg class="fo-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 7v10m-4-5h8"/></svg>
+          <span class="fo-card-name">HEAVY</span>
+        </div>
+      </div>
+      <div id="class-detail" class="fo-class-detail" role="tabpanel" aria-labelledby="fo-class-tab-assault" aria-live="polite">
+        <div class="fo-class-summary">
+          <h2 id="selected-class-title">Hücum Piyadesi</h2>
+          <span id="selected-class-description">ÇOK YÖNLÜ</span>
+        </div>
+        <div id="fo-class-faction-note" style="font-size:9px;color:#aebcbe;margin:3px 0;"></div>
+        <div id="selected-class-loadout" class="fo-slot-list">
+          <span><b>1.</b> HK416A5</span>
+          <span><b>2.</b> P320</span>
+          <span><b>3.</b> Bıçak</span>
+          <span><b>4.</b> M67</span>
+        </div>
+      </div>
+      <button id="btn-deploy" class="fo-deploy" type="button">ÇATIŞMAYA KATIL</button>
+      <button id="btn-map-cancel" type="button" class="hidden" style="width:100%;margin-top:8px;padding:9px;border:1px solid #3c4b55;border-radius:6px;color:#d4dfe1;background:#27343d;">Vazgeç</button>
+    </div>
+  </div>
+
+  <div id="fo-boot-error" role="alert" style="display:none;position:fixed;inset:0;z-index:9999;background:#17212a;color:#e8edf1;padding:24px;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:16px system-ui,sans-serif;">
+    <strong style="font-size:22px;">OYUN AÇILAMADI</strong>
+    <p id="fo-boot-error-text">Bağlantıyı kontrol edip tekrar dene.</p>
+    <button type="button" onclick="location.reload()" style="padding:12px 20px;background:#a4b9b7;border:0;border-radius:6px;color:#17212a;font-weight:bold;cursor:pointer;">TEKRAR DENE</button>
+  </div>
+  <script>
