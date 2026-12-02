@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import * as config from '../src/game/config/definitions.mjs';
+import * as timing from '../src/game/core/timing.mjs';
+import { readManifest, readPart } from '../scripts/source-linker.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
+const json=x=>JSON.parse(JSON.stringify(x));
+const legacy=p=>vm.runInNewContext(readPart(root,m,p).toString('utf8')+'\n;({'+m.moduleExports[p].join(',')+'})');
+const cp='src/game/config/definitions.mjs',tp='src/game/core/timing.mjs';
+test('Config native module explicit API and legacy data parity',()=>{
+  assert.deepEqual(Object.keys(config).sort(),[...m.moduleExports[cp]].sort());
+  const old=legacy(cp);
+  for(const k of m.moduleExports[cp])if(typeof config[k]==='function')assert.equal(typeof old[k],'function');else assert.deepEqual(json(config[k]),json(old[k]),k);
+});
+test('Timing native module explicit API',()=>assert.deepEqual(Object.keys(timing).sort(),[...m.moduleExports[tp]].sort()));
+test('Elapsed time and invalid input',()=>{
+  for(const t of [-1,NaN,Infinity,-Infinity,0,.016,.5,1,100])for(const h of [false,true])for(const c of [false,true])assert.equal(timing.foMatchElapsed(t,h,c),h||c||!Number.isFinite(t)||t<0?0:t);
+});
+test('Frame budget conserves time and bounds catch-up',()=>{
+  const old=legacy(tp);
+  for(const e of [-1,NaN,Infinity,0,.016,.05,.051,.25,.5,.501,1,100])for(const d of [-1,NaN,Infinity,0,.001,.049,.05,.5,1,100]){
+    const r=timing.foFrameBudget(e,d);
+    assert.deepEqual(json(r),json(old.foFrameBudget(e,d)));
+    const total=Math.max(0,Number.isFinite(e)?e:0)+Math.max(0,Number.isFinite(d)?d:0);
+    assert(r.count>=0&&r.count<=10);assert(r.dt>=0&&r.dt<=.050000000001);assert(Math.abs(r.count*r.dt+r.debt-total)<1e-9);
+  }
+});
+test('Source linker preserves checked-in HTML',()=>assert(Buffer.concat(m.parts.map(p=>readPart(root,m,p))).equals(fs.readFileSync(path.join(root,m.output)))));

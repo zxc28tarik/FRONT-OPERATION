@@ -37,4 +37,7 @@ Tablo başlangıç noktasıdır, bağımlılık garantisi değildir. Orijinal b�
 MOD02–05 bu commit'te uygulanmış değildir. Başka aktif dalların geliştirmelerini otomatik birleştirme; main dalına kabul edilmemiş kod birleştirme. Yeni mimari tek başına token veya FPS kazancı garantisi değildir.
 
 
-MOD02 kaynak incelemesi ve analiz aracı: [MOD02_DEPENDENCIES_TR.md](MOD02_DEPENDENCIES_TR.md). AST raporu ve CI kabulü henüz açık.
+MOD02 kaynak incelemesi ve analiz aracı: [MOD02_DEPENDENCIES_TR.md](MOD02_DEPENDENCIES_TR.md). AST raporu ve CI PASS (46837174277, 46837174160).
+
+
+MOD03A: [Bağımsız kaynak modülleri](MOD03A_MODULES_TR.md). Manifest v2 kayıtlı .mjs export footer'larını kaldırır; çalışma zamanı kapsamı değişmez.

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "output": "index.html",
   "baseline": {
     "commit": "e42eef2e8e8746083d622475fe57f76d23a70d93",
@@ -10,7 +10,7 @@
     "src/ui/styles.css",
     "src/shell/body.html.part",
     "src/game/core/bootstrap.js.part",
-    "src/game/config/definitions.js.part",
+    "src/game/config/definitions.mjs",
     "src/game/audio/engine.js.part",
     "src/game/rendering/scene.js.part",
     "src/game/rendering/textures.js.part",
@@ -32,6 +32,24 @@
     "src/game/ui/hud.js.part",
     "src/game/player/input.js.part",
     "src/game/core/loop.js.part",
+    "src/game/core/timing.mjs",
+    "src/game/core/loop-render.js.part",
     "src/shell/end.html.part"
-  ]
+  ],
+  "moduleExports": {
+    "src/game/config/definitions.mjs": [
+      "DRONE_CONFIG",
+      "WEAPONS",
+      "FO_FACTION_WEAPON_LIST",
+      "FO_FACTION_WEAPON_BASE",
+      "FO_MILIS_LOADOUTS",
+      "foFactionSlots",
+      "foFactionWeapon",
+      "CLASSES"
+    ],
+    "src/game/core/timing.mjs": [
+      "foMatchElapsed",
+      "foFrameBudget"
+    ]
+  }
 }

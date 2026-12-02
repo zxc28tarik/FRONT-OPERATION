@@ -1,6 +1,6 @@
 # MOD02 — Bağımlılık ve sahiplik analizi
 
-Durum: ilk kaynak incelemesi ve tekrarlanabilir AST analiz aracı hazır; tam kaynak AST sonucu ve CI kabulü bekleniyor. Üretim kodu değişmedi.
+Durum: MOD02 AST ve genel CI PASS; 637 binding, 168 bağlantı, 19 parçalı güçlü bağlı grup, 0 belirsiz sahiplik. [CI](https://github.com/zxc28tarik/FRONT-OPERATION/actions/runs/46837174277). Üretim kodu değişmedi.
 
 ## Kaynakta doğrulanan sınırlar
 | Alan | Mevcut sahiplik / örnek bağlantı | Hedef sözleşme |

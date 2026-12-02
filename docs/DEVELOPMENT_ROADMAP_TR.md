@@ -446,3 +446,7 @@ A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, ç
 
 ### MOD02 — Bağımlılık analizi (2 Aralık 2026)
 - MOD01 iki genel CI çalışması PASS (46835669923, 46835651578); tarayıcı kabulü ayrıca açık. MOD02 ilk kaynak incelemesi, sahiplik tablosu ve AST tabanlı bağımlılık analiz aracı eklendi; analiz CI raporu ve kabulü beklenir. Üretim HTML, kaynak parçaları ve diğer aktif dallar değişmedi. [Rapor](MOD02_DEPENDENCIES_TR.md).
+
+
+### MOD03A — Bağımsız config ve timing kaynak modülleri (2 Aralık 2026)
+- MOD02 AST ve genel CI PASS (46837174277, 46837174160). Config/timing native ESM API, manifest v2, kontrollü linker ve bağımsız testler eklendi. HTML aynı; runtime izolasyonu ve CI kabulü açık. [Rapor](MOD03A_MODULES_TR.md).

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { readManifest, readPart } from './source-linker.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require(process.env.FO_TYPESCRIPT_PATH || 'typescript');
@@ -146,8 +147,8 @@ assert.equal(fixture.edges[0].references,2);
 assert.equal(fixture.edges[0].writes,1);
 assert.equal(fixture.cycles.length,0);
 
-const manifest=JSON.parse(fs.readFileSync(path.join(root,'src/manifest.json'),'utf8'));
-const parts=manifest.parts.filter(p=>p.endsWith('.js.part')).map(p=>({path:p,text:fs.readFileSync(path.join(root,p),'utf8')}));
+const manifest=readManifest(root);
+const parts=manifest.parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).map(p=>({path:p,text:readPart(root,manifest,p).toString('utf8')}));
 const result=analyze(parts);
 assert.equal(result.parts.length,parts.length);
 assert(result.bindingCount>0 && result.edges.length>0,'Empty dependency inventory');

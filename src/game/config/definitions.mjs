@@ -529,3 +529,4 @@
         }
       };
 
+export { DRONE_CONFIG, WEAPONS, FO_FACTION_WEAPON_LIST, FO_FACTION_WEAPON_BASE, FO_MILIS_LOADOUTS, foFactionSlots, foFactionWeapon, CLASSES };
