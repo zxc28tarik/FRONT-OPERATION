@@ -186,7 +186,7 @@
           player.reloading = false;
           player.sprinting = false;
           player.crouching = false;
-          mouseDownLeft = false;
+          foInputButtons.left = false;
 
           const drone = this._spawnDrone({
             ownerId: 'player',

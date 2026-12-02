@@ -115,9 +115,9 @@
         e.preventDefault();
         if(!gameplayInputAllowed()||!player.alive||foTouchState.fireTouchId!==null)return;
         const t=e.changedTouches[0];if(!t)return;
-        foTouchState.fireTouchId=t.identifier;sound.init();mouseDownLeft=true;playerPrimaryAction();
+        foTouchState.fireTouchId=t.identifier;sound.init();foInputButtons.left=true;playerPrimaryAction();
       },{passive:false});
-      const resetTouchFire=e=>{if(foChangedTouchHas(e,foTouchState.fireTouchId)){foTouchState.fireTouchId=null;mouseDownLeft=false;}};
+      const resetTouchFire=e=>{if(foChangedTouchHas(e,foTouchState.fireTouchId)){foTouchState.fireTouchId=null;foInputButtons.left=false;}};
       touchFire.addEventListener('touchend',resetTouchFire);
       touchFire.addEventListener('touchcancel',resetTouchFire);
       document.getElementById('btn-touch-ads').addEventListener('click', () => {

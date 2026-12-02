@@ -122,3 +122,7 @@ class-menu-controller.mjs sınıf menüsü DOM çizimi, sekme event'leri, factio
 
 ### MOD05D-1 — Ortak arayüz servisleri
 Duraklatma ve menü görünürlüğü, DOM üzerinden ortak okuma/yazma arayüzü sunan pause-view.mjs servisine taşındı; yeni paralel görünürlük durumu oluşturulmadı. Duraklatma özeti mevcut durum referansı ve açık bağımlılıklar ile üretilir. Boot hata sunumu boot-status.mjs içinde belge bağımlılığı açık biçimde alınır. Eski dış fonksiyonlar ve sınıf onay fixture sınırı korunur. Bu paket genel ortak oyun durumu, fare düğmeleri ve config izolasyonunu tamamlamaz. Kullanıcı talimatıyla test/CI kabulü çalıştırılmadı; davranış eşdeğerliği doğrulanmış değildir.
+
+
+### MOD05D-2–5 — Ortak durum ve sunum ayrıştırması
+MOD05D-2: input-buttons.mjs fare/dokunmatik tarafından paylaşılan iki düğme durumunun tek sahibidir; mevcut okuma/yazma sırası korunarak tüm üretim referansları açık accessor üzerinden geçirilmiştir. MOD05D-3: match-state.mjs mevcut maç durumunu aynı başlangıç alanlarıyla oluşturur. MOD05D-4: player-state.mjs mevcut oyuncu durumunu ve vektörlerini açık THREE bağımlılığı ile oluşturur; dış nesne kimliği ve alan erişimi korunur. MOD05D-5: scoreboard-view.mjs skor tablosu DOM sunumunu mevcut maç/oyuncu/bot referanslarıyla ayrı modüle taşır. Dört modül runtime izoledir. Oyun kuralları ve içerik değerleri değiştirilmedi. Eski keys alias, config runtime izolasyonu ve daha geniş ortak state erişimi açıktır. Yeni test çalıştırılmadı; eski metin tabanlı fixture uyumu dahil çalışma zamanı kabulü doğrulanmamıştır.

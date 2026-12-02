@@ -71,9 +71,11 @@
     "src/game/rendering/characters/08-militia-finishes.js.part",
     "src/game/rendering/characters/09-soldier-assembly.js.part",
     "src/game/physics/collision.js.part",
+    "src/game/core/match-state.mjs",
     "src/game/core/state.js.part",
     "src/game/core/state/01-match-state-support.js.part",
     "src/game/core/state/02-rescue-state.js.part",
+    "src/game/player/player-state.mjs",
     "src/game/core/state/03-rescue-lifecycle.js.part",
     "src/game/core/state/04-player-state-final.js.part",
     "src/game/equipment/drone.js.part",
@@ -100,6 +102,7 @@
     "src/game/rendering/effects/04-entity-effects.js.part",
     "src/game/player/keyboard-state.mjs",
     "src/game/player/update.js.part",
+    "src/game/player/input-buttons.mjs",
     "src/game/player/update/01-update-02.js.part",
     "src/game/bots/update.js.part",
     "src/game/bots/update/01-update-support-a.js.part",
@@ -125,6 +128,7 @@
     "src/game/ui/hud/01-mode-presentation/01-result-and-hud.js.part",
     "src/game/ui/hud-context.mjs",
     "src/game/ui/hud/01-mode-presentation/02-hud-update.js.part",
+    "src/game/ui/scoreboard-view.mjs",
     "src/game/ui/hud/02-radar.js.part",
     "src/game/player/pointer-state.mjs",
     "src/game/player/pointer-state-wiring.js.part",
@@ -231,6 +235,18 @@
     ],
     "src/game/ui/pause-view.mjs": [
       "createPauseView"
+    ],
+    "src/game/core/match-state.mjs": [
+      "createMatchState"
+    ],
+    "src/game/player/player-state.mjs": [
+      "createPlayerState"
+    ],
+    "src/game/player/input-buttons.mjs": [
+      "createInputButtonState"
+    ],
+    "src/game/ui/scoreboard-view.mjs": [
+      "renderScoreboard"
     ]
   },
   "isolatedModules": [
@@ -252,7 +268,11 @@
     "src/game/player/class-menu-controller.mjs",
     "src/game/core/boot-status.mjs",
     "src/game/rendering/viewport.mjs",
-    "src/game/ui/pause-view.mjs"
+    "src/game/ui/pause-view.mjs",
+    "src/game/core/match-state.mjs",
+    "src/game/player/player-state.mjs",
+    "src/game/player/input-buttons.mjs",
+    "src/game/ui/scoreboard-view.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [

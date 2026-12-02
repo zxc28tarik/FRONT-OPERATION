@@ -10719,21 +10719,30 @@
         return true;
       }
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { createMatchState } = (() => {
+      function createMatchState(MATCH_DURATION_SEC){
+        return {
+          started: false,
+          ended: false,
+          mode: 'deathmatch',
+          scoreBlue: 0,
+          scoreRed: 0,
+          timeRemaining: MATCH_DURATION_SEC,
+          killStreak: 0
+        };
+      }
+
+      return { createMatchState };
+      })();
+      // FO_MODULE_SCOPE_END
       // =========================================================================
       // 9. MATCH STATE, PLAYER STATE & LOADOUT MANAGEMENT
       // =========================================================================
       const MATCH_TARGET_SCORE = 50;
       const MATCH_DURATION_SEC = 600;
 
-      const matchState = {
-        started: false,
-        ended: false,
-        mode: 'deathmatch',
-        scoreBlue: 0,
-        scoreRed: 0,
-        timeRemaining: MATCH_DURATION_SEC,
-        killStreak: 0
-      };
+      const matchState = createMatchState(MATCH_DURATION_SEC);
 
 
       // Fictional game objective: one life per match, two capture sites.
@@ -10785,7 +10794,7 @@
         // FO_INTERACT_F_BEGIN bomb: only a held F key lets the player plant.
         if(actor.player)return foObjectiveInteractHeld()&&gameplayInputAllowed()&&
           !droneSystem.isPlayerControlling()&&!player.reloading&&
-          !mouseDownLeft&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
+          !foInputButtons.left&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
         // FO_INTERACT_F_END bomb
         return !actor.visibleEnemy&&!actor.activeDroneId&&!(actor.unstuckTimer>0)&&
           Math.hypot(actor.moveVelX||0,actor.moveVelZ||0)<1.0&&
@@ -11315,6 +11324,76 @@
         }
       }
       // FO_INTERACT_F_END escort
+      // FO_MODULE_SCOPE_BEGIN
+      const { createPlayerState } = (() => {
+      function createPlayerState(THREE){
+        return {
+          name: 'SEN (OYUNCU)',
+          team: 'blue',
+          classId: 'assault',
+          nextClassId: null,
+          slot: 1,
+          hp: 100,
+          maxHp: 100,
+          sp: 100,
+          maxSp: 100,
+          alive: true,
+          respawnTimer: 0,
+          kills: 0,
+          deaths: 0,
+          pos: new THREE.Vector3(0, 0, 50),
+          vel: new THREE.Vector3(0, 0, 0),
+          yaw: 0,
+          pitch: 0,
+          grounded: true,
+          crouching: false,
+          sprinting: false,
+          ads: false,
+          scopeStage: 0,
+          fireCooldown: 0,
+          reloading: false,
+          reloadTimer: 0,
+          reloadDuration: 0,
+          reloadStageTriggered: { mid: false, end: false },
+          ammoState: {},
+          spreadCurrent: 0.005,
+          recoilVelPitch: 0,
+          recoilVelYaw: 0,
+          recoilRecoveryPitch: 0,
+          recoilRecoveryYaw: 0,
+          recoilRecoveryDelayTimer: 0,
+          consecutiveShots: 0,
+          recoilResetTimer: 0,
+          fovKickCurrent: 0,
+          sprintStopTimer: 0,
+          wasSprinting: false,
+          vmOffsetZ: 0,
+          vmOffsetY: 0,
+          vmRotX: 0,
+          vmRotY: 0,
+          vmRotZ: 0,
+          vmVelZ: 0,
+          vmVelY: 0,
+          vmVelRotX: 0,
+          vmVelRotY: 0,
+          vmVelRotZ: 0,
+          recoilKickZ: 0,
+          recoilRotX: 0,
+          slideKick: 0,
+          boltAnimTimer: 0,
+          switchAnim: 0,
+          knifeSwingTimer: 0,
+          rollTimer: 0,
+          rollDir: 0,
+          bobTimer: 0,
+          stepTimer: 0,
+          smoothMoveIntensity: 0
+        };
+      }
+
+      return { createPlayerState };
+      })();
+      // FO_MODULE_SCOPE_END
       function stepFoRescue(state,dt,remaining,actors,canPickup){
         if(state.captives.every(p=>p.saved))return {winner:'blue',reason:'İki esir kurtarıldı'};
         if(!actors.some(a=>a.alive&&a.team==='blue'))return {winner:'red',reason:'Kurtarma ekibi elendi'};
@@ -11353,7 +11432,7 @@
         const result=stepFoRescue(foRescue,dt,matchState.timeRemaining,actors,(a,p)=>{
           if(!hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)))return false;
           return a.player?foObjectiveInteractHeld()&&gameplayInputAllowed()&&
-            !droneSystem.isPlayerControlling()&&!mouseDownLeft&&Math.hypot(player.vel.x,player.vel.z)<1.3:
+            !droneSystem.isPlayerControlling()&&!foInputButtons.left&&Math.hypot(player.vel.x,player.vel.z)<1.3:
             !a.visibleEnemy&&!a.activeDroneId&&Math.hypot(a.moveVelX||0,a.moveVelZ||0)<1;
         });
         syncFoRescueMarkers(dt);
@@ -11437,68 +11516,7 @@
         hint.innerHTML=bomb||rescue?'Bu maçta yeniden doğuş yok. Takımının sonucunu bekle.':'Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas';
       }
 
-      const player = {
-        name: 'SEN (OYUNCU)',
-        team: 'blue',
-        classId: 'assault',
-        nextClassId: null,
-        slot: 1,
-        hp: 100,
-        maxHp: 100,
-        sp: 100,
-        maxSp: 100,
-        alive: true,
-        respawnTimer: 0,
-        kills: 0,
-        deaths: 0,
-        pos: new THREE.Vector3(0, 0, 50),
-        vel: new THREE.Vector3(0, 0, 0),
-        yaw: 0,
-        pitch: 0,
-        grounded: true,
-        crouching: false,
-        sprinting: false,
-        ads: false,
-        scopeStage: 0,
-        fireCooldown: 0,
-        reloading: false,
-        reloadTimer: 0,
-        reloadDuration: 0,
-        reloadStageTriggered: { mid: false, end: false },
-        ammoState: {},
-        spreadCurrent: 0.005,
-        recoilVelPitch: 0,
-        recoilVelYaw: 0,
-        recoilRecoveryPitch: 0,
-        recoilRecoveryYaw: 0,
-        recoilRecoveryDelayTimer: 0,
-        consecutiveShots: 0,
-        recoilResetTimer: 0,
-        fovKickCurrent: 0,
-        sprintStopTimer: 0,
-        wasSprinting: false,
-        vmOffsetZ: 0,
-        vmOffsetY: 0,
-        vmRotX: 0,
-        vmRotY: 0,
-        vmRotZ: 0,
-        vmVelZ: 0,
-        vmVelY: 0,
-        vmVelRotX: 0,
-        vmVelRotY: 0,
-        vmVelRotZ: 0,
-        recoilKickZ: 0,
-        recoilRotX: 0,
-        slideKick: 0,
-        boltAnimTimer: 0,
-        switchAnim: 0,
-        knifeSwingTimer: 0,
-        rollTimer: 0,
-        rollDir: 0,
-        bobTimer: 0,
-        stepTimer: 0,
-        smoothMoveIntensity: 0
-      };
+      const player = createPlayerState(THREE);
 
       let foReloadCancelUntil=0;
       function foReloadUiText(actor,now,cancelUntil){
@@ -11948,7 +11966,7 @@
           player.reloading = false;
           player.sprinting = false;
           player.crouching = false;
-          mouseDownLeft = false;
+          foInputButtons.left = false;
 
           const drone = this._spawnDrone({
             ownerId: 'player',
@@ -12080,7 +12098,7 @@
 
           if (drone.isPlayerOwned) {
             this.playerDrone = null;
-            mouseDownLeft = false;
+            foInputButtons.left = false;
             sound.stopDroneHum();
             if (this.playerStandInMesh) {
               this.playerStandInMesh.root.visible = false;
@@ -17118,6 +17136,19 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
       }
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { createInputButtonState } = (() => {
+      function createInputButtonState(){
+        let left=false,right=false;
+        return Object.freeze({
+          get left(){return left;},set left(value){left=value;},
+          get right(){return right;},set right(value){right=value;}
+        });
+      }
+
+      return { createInputButtonState };
+      })();
+      // FO_MODULE_SCOPE_END
       function startReload() {
         if (!player.alive || player.reloading) return;
         if (droneSystem.isPlayerControlling()) return;
@@ -17178,7 +17209,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       function startFoSpectator(){
         if(!isFoSpectating())return;
         foSpectator.targetId=null;setFoSpectatorMode('follow');
-        mouseDownLeft=false;mouseDownRight=false;
+        foInputButtons.left=false;foInputButtons.right=false;
         document.getElementById('respawn-overlay').classList.add('hidden');
         document.getElementById('respawn-countdown').textContent='TEK CAN';
         document.getElementById('fo-spectator-hud').classList.remove('hidden');
@@ -17282,8 +17313,7 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       const foKeyboardState=createKeyboardState();
       const keys = foKeyboardState.keys;
-      let mouseDownLeft = false;
-      let mouseDownRight = false;
+      const foInputButtons=createInputButtonState();
 
       function updatePlayer(dt) {
         if (!matchState.started || matchState.ended) return;
@@ -17327,7 +17357,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (player.switchAnim > 0) player.switchAnim = Math.max(0, player.switchAnim - dt * 4.5);
 
         const w = getCurrentWeapon();
-        if (mouseDownLeft && w && w.auto && player.fireCooldown <= 0 && !player.reloading) {
+        if (foInputButtons.left && w && w.auto && player.fireCooldown <= 0 && !player.reloading) {
           playerPrimaryAction();
         }
 
@@ -17462,7 +17492,7 @@ return {createExperimentalRig,createAdaptiveRigController};
 
           if (player.recoilRecoveryDelayTimer > 0) {
             player.recoilRecoveryDelayTimer = Math.max(0, player.recoilRecoveryDelayTimer - dt);
-          } else if (!mouseDownLeft || player.fireCooldown <= 0) {
+          } else if (!foInputButtons.left || player.fireCooldown <= 0) {
             const recAlpha = 1 - Math.exp(-rp.recoverySpeed * dt);
             const recPitchStep = player.recoilRecoveryPitch * recAlpha;
             const recYawStep = player.recoilRecoveryYaw * recAlpha;
@@ -21218,6 +21248,43 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       // RD-038: relative radar colors remain; shape independently conveys allegiance.
+      // FO_MODULE_SCOPE_BEGIN
+      const { renderScoreboard } = (() => {
+      function renderScoreboard(document,matchState,player,bots) {
+        document.getElementById('sb-blue-score').textContent = matchState.scoreBlue;
+        document.getElementById('sb-red-score').textContent = matchState.scoreRed;
+        document.getElementById('sb-timer').textContent = document.getElementById('match-timer').textContent;
+
+        const playerRow={name:player.name,classId:player.classId,kills:player.kills,deaths:player.deaths,isPlayer:true};
+        const blueRows = player.team==='blue'?[playerRow]:[];
+        const redRows = player.team==='red'?[playerRow]:[];
+
+        bots.forEach((b) => {
+          const row = { name: b.name, classId: b.classId, kills: b.kills, deaths: b.deaths, isPlayer: false };
+          if (b.team === 'blue') blueRows.push(row);
+          else redRows.push(row);
+        });
+
+        blueRows.sort((a, b) => b.kills - a.kills);
+        redRows.sort((a, b) => b.kills - a.kills);
+
+        const renderRows = (list) => list.map((r) => `
+          <div class="fo-sb-row ${r.isPlayer ? 'fo-sb-self' : ''}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="fo-sb-class">${r.classId === 'engineer' ? 'DRN' : r.classId.slice(0, 3).toUpperCase()}</span>
+              <span class="fo-sb-name">${r.name}</span>
+            </div>
+            <span class="fo-sb-kd">${r.kills} / ${r.deaths}</span>
+          </div>
+        `).join('');
+
+        document.getElementById('sb-blue-list').innerHTML = renderRows(blueRows);
+        document.getElementById('sb-red-list').innerHTML = renderRows(redRows);
+      }
+
+      return { renderScoreboard };
+      })();
+      // FO_MODULE_SCOPE_END
       function foRadarActorMark(ctx,x,z,team,ownTeam,drone=false){
         const friendly=team===ownTeam,r=drone?2.5:3.2;
         ctx.fillStyle=friendly?(drone?'#22d3ee':'#38bdf8'):(drone?'#fb7185':'#f43f5e');
@@ -21346,35 +21413,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       function updateScoreboardUI() {
-        document.getElementById('sb-blue-score').textContent = matchState.scoreBlue;
-        document.getElementById('sb-red-score').textContent = matchState.scoreRed;
-        document.getElementById('sb-timer').textContent = document.getElementById('match-timer').textContent;
-
-        const playerRow={name:player.name,classId:player.classId,kills:player.kills,deaths:player.deaths,isPlayer:true};
-        const blueRows = player.team==='blue'?[playerRow]:[];
-        const redRows = player.team==='red'?[playerRow]:[];
-
-        bots.forEach((b) => {
-          const row = { name: b.name, classId: b.classId, kills: b.kills, deaths: b.deaths, isPlayer: false };
-          if (b.team === 'blue') blueRows.push(row);
-          else redRows.push(row);
-        });
-
-        blueRows.sort((a, b) => b.kills - a.kills);
-        redRows.sort((a, b) => b.kills - a.kills);
-
-        const renderRows = (list) => list.map((r) => `
-          <div class="fo-sb-row ${r.isPlayer ? 'fo-sb-self' : ''}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="fo-sb-class">${r.classId === 'engineer' ? 'DRN' : r.classId.slice(0, 3).toUpperCase()}</span>
-              <span class="fo-sb-name">${r.name}</span>
-            </div>
-            <span class="fo-sb-kd">${r.kills} / ${r.deaths}</span>
-          </div>
-        `).join('');
-
-        document.getElementById('sb-blue-list').innerHTML = renderRows(blueRows);
-        document.getElementById('sb-red-list').innerHTML = renderRows(redRows);
+        return renderScoreboard(document,matchState,player,bots);
       }
 
       // FO_MODULE_SCOPE_BEGIN
@@ -21453,7 +21492,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
       function clearGameplayInputs(){
         foKeyboardState.clear();
-        mouseDownLeft=false;mouseDownRight=false;foPointerDrag.active=false;
+        foInputButtons.left=false;foInputButtons.right=false;foPointerDrag.active=false;
         resetTouchControls();
       }
       function resetPausedInputs() {
@@ -21918,8 +21957,8 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       document.addEventListener('pointerlockchange', () => {
         if (document.pointerLockElement !== canvas) {
-          mouseDownLeft = false;
-          mouseDownRight = false;
+          foInputButtons.left = false;
+          foInputButtons.right = false;
           foPointerDrag.active = false;
           // Browser ESC may release Pointer Lock without sending a usable keydown.
           // A true unlock pauses infantry; avoid interrupting a drone recall.
@@ -21947,7 +21986,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
 
         if (e.button === 0) {
-          mouseDownLeft = true;
+          foInputButtons.left = true;
           playerPrimaryAction();
           if (document.pointerLockElement !== canvas) {
             foPointerDrag.active = true;
@@ -21955,8 +21994,8 @@ return {createExperimentalRig,createAdaptiveRigController};
             foPointerDrag.y = e.clientY;
           }
         } else if (e.button === 2) {
-          if (mouseDownRight) return;
-          mouseDownRight = true;
+          if (foInputButtons.right) return;
+          foInputButtons.right = true;
           if (!player.alive) return;
           if (droneSystem.isPlayerControlling()) {
             droneSystem.handlePlayerRightClick();
@@ -21977,10 +22016,10 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       window.addEventListener('mouseup', (e) => {
         if (e.button === 0) {
-          mouseDownLeft = false;
+          foInputButtons.left = false;
           foPointerDrag.active = false;
         } else if (e.button === 2) {
-          mouseDownRight = false;
+          foInputButtons.right = false;
         }
       });
 
@@ -22153,9 +22192,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         e.preventDefault();
         if(!gameplayInputAllowed()||!player.alive||foTouchState.fireTouchId!==null)return;
         const t=e.changedTouches[0];if(!t)return;
-        foTouchState.fireTouchId=t.identifier;sound.init();mouseDownLeft=true;playerPrimaryAction();
+        foTouchState.fireTouchId=t.identifier;sound.init();foInputButtons.left=true;playerPrimaryAction();
       },{passive:false});
-      const resetTouchFire=e=>{if(foChangedTouchHas(e,foTouchState.fireTouchId)){foTouchState.fireTouchId=null;mouseDownLeft=false;}};
+      const resetTouchFire=e=>{if(foChangedTouchHas(e,foTouchState.fireTouchId)){foTouchState.fireTouchId=null;foInputButtons.left=false;}};
       touchFire.addEventListener('touchend',resetTouchFire);
       touchFire.addEventListener('touchcancel',resetTouchFire);
       document.getElementById('btn-touch-ads').addEventListener('click', () => {

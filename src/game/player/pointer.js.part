@@ -1,7 +1,7 @@
       document.addEventListener('pointerlockchange', () => {
         if (document.pointerLockElement !== canvas) {
-          mouseDownLeft = false;
-          mouseDownRight = false;
+          foInputButtons.left = false;
+          foInputButtons.right = false;
           foPointerDrag.active = false;
           // Browser ESC may release Pointer Lock without sending a usable keydown.
           // A true unlock pauses infantry; avoid interrupting a drone recall.
@@ -29,7 +29,7 @@
         }
 
         if (e.button === 0) {
-          mouseDownLeft = true;
+          foInputButtons.left = true;
           playerPrimaryAction();
           if (document.pointerLockElement !== canvas) {
             foPointerDrag.active = true;
@@ -37,8 +37,8 @@
             foPointerDrag.y = e.clientY;
           }
         } else if (e.button === 2) {
-          if (mouseDownRight) return;
-          mouseDownRight = true;
+          if (foInputButtons.right) return;
+          foInputButtons.right = true;
           if (!player.alive) return;
           if (droneSystem.isPlayerControlling()) {
             droneSystem.handlePlayerRightClick();
@@ -59,10 +59,10 @@
 
       window.addEventListener('mouseup', (e) => {
         if (e.button === 0) {
-          mouseDownLeft = false;
+          foInputButtons.left = false;
           foPointerDrag.active = false;
         } else if (e.button === 2) {
-          mouseDownRight = false;
+          foInputButtons.right = false;
         }
       });
 

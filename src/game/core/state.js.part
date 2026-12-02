@@ -4,15 +4,7 @@
       const MATCH_TARGET_SCORE = 50;
       const MATCH_DURATION_SEC = 600;
 
-      const matchState = {
-        started: false,
-        ended: false,
-        mode: 'deathmatch',
-        scoreBlue: 0,
-        scoreRed: 0,
-        timeRemaining: MATCH_DURATION_SEC,
-        killStreak: 0
-      };
+      const matchState = createMatchState(MATCH_DURATION_SEC);
 
 
       // Fictional game objective: one life per match, two capture sites.
@@ -64,7 +56,7 @@
         // FO_INTERACT_F_BEGIN bomb: only a held F key lets the player plant.
         if(actor.player)return foObjectiveInteractHeld()&&gameplayInputAllowed()&&
           !droneSystem.isPlayerControlling()&&!player.reloading&&
-          !mouseDownLeft&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
+          !foInputButtons.left&&!player.rollTimer&&Math.hypot(player.vel.x,player.vel.z)<1.3;
         // FO_INTERACT_F_END bomb
         return !actor.visibleEnemy&&!actor.activeDroneId&&!(actor.unstuckTimer>0)&&
           Math.hypot(actor.moveVelX||0,actor.moveVelZ||0)<1.0&&

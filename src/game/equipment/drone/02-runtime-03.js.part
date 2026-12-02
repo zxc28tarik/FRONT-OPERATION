@@ -28,7 +28,7 @@
 
           if (drone.isPlayerOwned) {
             this.playerDrone = null;
-            mouseDownLeft = false;
+            foInputButtons.left = false;
             sound.stopDroneHum();
             if (this.playerStandInMesh) {
               this.playerStandInMesh.root.visible = false;

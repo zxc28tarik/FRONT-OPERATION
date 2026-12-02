@@ -58,7 +58,7 @@
       function startFoSpectator(){
         if(!isFoSpectating())return;
         foSpectator.targetId=null;setFoSpectatorMode('follow');
-        mouseDownLeft=false;mouseDownRight=false;
+        foInputButtons.left=false;foInputButtons.right=false;
         document.getElementById('respawn-overlay').classList.add('hidden');
         document.getElementById('respawn-countdown').textContent='TEK CAN';
         document.getElementById('fo-spectator-hud').classList.remove('hidden');
@@ -162,8 +162,7 @@
 
       const foKeyboardState=createKeyboardState();
       const keys = foKeyboardState.keys;
-      let mouseDownLeft = false;
-      let mouseDownRight = false;
+      const foInputButtons=createInputButtonState();
 
       function updatePlayer(dt) {
         if (!matchState.started || matchState.ended) return;
@@ -207,7 +206,7 @@
         if (player.switchAnim > 0) player.switchAnim = Math.max(0, player.switchAnim - dt * 4.5);
 
         const w = getCurrentWeapon();
-        if (mouseDownLeft && w && w.auto && player.fireCooldown <= 0 && !player.reloading) {
+        if (foInputButtons.left && w && w.auto && player.fireCooldown <= 0 && !player.reloading) {
           playerPrimaryAction();
         }
 
@@ -342,7 +341,7 @@
 
           if (player.recoilRecoveryDelayTimer > 0) {
             player.recoilRecoveryDelayTimer = Math.max(0, player.recoilRecoveryDelayTimer - dt);
-          } else if (!mouseDownLeft || player.fireCooldown <= 0) {
+          } else if (!foInputButtons.left || player.fireCooldown <= 0) {
             const recAlpha = 1 - Math.exp(-rp.recoverySpeed * dt);
             const recPitchStep = player.recoilRecoveryPitch * recAlpha;
             const recYawStep = player.recoilRecoveryYaw * recAlpha;

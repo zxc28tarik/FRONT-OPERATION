@@ -12,7 +12,7 @@
       }
       function clearGameplayInputs(){
         foKeyboardState.clear();
-        mouseDownLeft=false;mouseDownRight=false;foPointerDrag.active=false;
+        foInputButtons.left=false;foInputButtons.right=false;foPointerDrag.active=false;
         resetTouchControls();
       }
       function resetPausedInputs() {
