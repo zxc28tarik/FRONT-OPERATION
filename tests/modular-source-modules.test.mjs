@@ -16,7 +16,14 @@ import { createKeyboardState } from '../src/game/player/keyboard-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
-const legacy=p=>vm.runInNewContext(readPart(root,m,p).toString('utf8')+'\n;({'+m.moduleExports[p].join(',')+'})');
+const legacy=p=>{
+  const dependencies={};
+  for(const {from,names} of (m.moduleImports[p]||[])){
+    const actual=legacy(from);
+    for(const name of names)dependencies[name]=actual[name];
+  }
+  return vm.runInNewContext(readPart(root,m,p).toString('utf8')+'\n;({'+m.moduleExports[p].join(',')+'})',dependencies);
+};
 const sourceGroup=p=>m.parts.filter(q=>q===p||q.startsWith(p.replace(/\.js\.part$/,'')+'/')).map(q=>readPart(root,m,q).toString('utf8')).join('');
 const cp='src/game/config/definitions.mjs',tp='src/game/core/timing.mjs';
 test('Config native module explicit API and legacy data parity',()=>{
@@ -43,7 +50,9 @@ test('Isolated runtime exports only the declared names, with no leaked local bin
   for(const p of m.isolatedModules){
     const src=readPart(root,m,p).toString('utf8');
     const names=m.moduleExports[p];
-    assert(src.includes('const { '+names.join(', ')+' } = (() => {'));
+    const dependencies=(m.moduleImports[p]||[]).flatMap(entry=>entry.names).join(', ');
+    assert(src.includes('const { '+names.join(', ')+' } = (('+dependencies+') => {'));
+    assert(src.includes('})('+dependencies+');\n      // FO_MODULE_SCOPE_END'));
     assert(src.includes('return { '+names.join(', ')+' };'));
     const actual=legacy(p);
     assert.deepEqual(Object.keys(actual).sort(),[...names].sort());

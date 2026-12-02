@@ -110,3 +110,7 @@ MOD04C-2 genel CI PASS (46848935972), AST PASS (46848936196), full browser PASS 
 
 ### MOD05A — Native modüller ve açık import bağımlılıkları
 Manifest moduleImports kaydı, native modüllerin açık import bağlantılarını tanımlar; linker kesin import prefix ve export footer sınırlarını doğrular, import edilen sembollerin kayıtlı ve daha önce linklenen modüllerde mevcut olmasını ister. Dağıtım çıktısında import/export sözdizimi kaldırılır; eski ortak runtime scope korunur. Altı yeni native modüle 19 export taşındı: mode-presentation, mode-dom-sync, rescue-presentation, result-presentation, hud-context, class-menu-presentation. Yalnız mevcut UI yardımcıları taşındı, mantıkları değiştirilmedi. Her kaynak grubunun linklenmiş metni öncekine birebir eşittir; index.html değişmedi. locate-source import satırı offsetlerini hesaba katar. Yeni test eklenmedi, CI sonucu beklenmedi. Bu modüllerin native import bağlantıları gerçek, ancak tek HTML runtime izolasyonu henüz uygulanmadı.
+
+
+### MOD05B — UI runtime izolasyonu
+8 UI/presentation native modülü isolatedModules kapsamına alındı. Linker import edilen sembolleri açık closure parametreleri ile geçirir; bağımlılıksız mevcut wrapper biçimi aynıdır. Runtime scope 7→15; config eski fixture sınırları nedeniyle ortak kapsamda kalır. HTML mevcut modül gövdelerinin wrapper eklenmiş biçimidir; gövde mantığı değiştirilmedi. Tarihsel REDESIGN fixture'ları kesin üretilmiş modül gövdesini kullanacak şekilde uyarlanır; gerçek HTML syntax kontrolleri ve mevcut koşullar korunur. Yeni test paketi eklenmedi, CI beklenmedi.

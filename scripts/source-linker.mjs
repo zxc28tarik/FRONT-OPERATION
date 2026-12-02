@@ -46,5 +46,6 @@ export function readPart(root,m,p){
   const body=data.subarray(prefix.length,data.length-footer.length);
   if(!m.isolatedModules.includes(p))return body;
   const names=m.moduleExports[p].join(', ');
-  return Buffer.concat([Buffer.from('      // FO_MODULE_SCOPE_BEGIN\n      const { '+names+' } = (() => {\n'),body,Buffer.from('      return { '+names+' };\n      })();\n      // FO_MODULE_SCOPE_END\n')]);
+  const imports=(m.moduleImports[p]||[]).flatMap(entry=>entry.names).join(', ');
+  return Buffer.concat([Buffer.from('      // FO_MODULE_SCOPE_BEGIN\n      const { '+names+' } = (('+imports+') => {\n'),body,Buffer.from('      return { '+names+' };\n      })('+imports+');\n      // FO_MODULE_SCOPE_END\n')]);
 }

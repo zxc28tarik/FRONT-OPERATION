@@ -220,7 +220,15 @@
     "src/game/ui/menu-state.mjs",
     "src/game/player/pointer-state.mjs",
     "src/game/player/touch-state.mjs",
-    "src/game/player/keyboard-state.mjs"
+    "src/game/player/keyboard-state.mjs",
+    "src/game/ui/dom-write.mjs",
+    "src/game/ui/clock-format.mjs",
+    "src/game/ui/mode-presentation.mjs",
+    "src/game/ui/mode-dom-sync.mjs",
+    "src/game/ui/rescue-presentation.mjs",
+    "src/game/ui/result-presentation.mjs",
+    "src/game/ui/hud-context.mjs",
+    "src/game/player/class-menu-presentation.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [

@@ -20818,6 +20818,8 @@ return {createExperimentalRig,createAdaptiveRigController};
       // FO_F316_END helper
       // FO_G320_BEGIN helper
       // V317–V320: mode-specific presentation, never an objective state transition.
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint } = (() => {
       function foG320DeathmatchPresentation(state,target,team){
         const own=team==='red'?state.scoreRed:state.scoreBlue,other=team==='red'?state.scoreBlue:state.scoreRed;
         const diff=own-other,remaining=Math.max(0,target-own);
@@ -20848,9 +20850,19 @@ return {createExperimentalRig,createAdaptiveRigController};
         return {label,hint,planted,seconds:secs,color:planted&&secs<=10?'#e2b3a2':planted?'#d8c39d':'#b9c5ca'};
       }
       const foG320DefaultSpectatorHint='[C] Serbest / Takım · [Sol/Sağ tık] Önceki / Sonraki · WASD / Space / Ctrl';
+      return { foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG320Write } = (() => {
       function foG320Write(el,key,value){
         if(el&&el[key]!==value)el[key]=value;
       }
+      return { foG320Write };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG320SyncModePresentation } = ((foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write) => {
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
@@ -20902,9 +20914,14 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
       }
 
+      return { foG320SyncModePresentation };
+      })(foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write);
+      // FO_MODULE_SCOPE_END
       // FO_G320_END helper
       // FO_G324_BEGIN helper
       // V321–V324: read-only rescue, spectator and match summary presentation.
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG324RescuePresentation } = (() => {
       function foG324RescuePresentation(state,rescue,rules,actor,context=null){
         const captives=rescue.captives||[],total=captives.length||2;
         let saved=0,carrying=0,knownCarried=0,known=0,ownPickup=null;
@@ -20934,10 +20951,20 @@ return {createExperimentalRig,createAdaptiveRigController};
         return {label:'ESİR '+saved+'/'+total+' · '+action,color,
           hint:state.ended?(rescue.reason||action):action,saved,total};
       }
+      return { foG324RescuePresentation };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG324Clock } = (() => {
       function foG324Clock(seconds,ceil=false){
         const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
         return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
       }
+      return { foG324Clock };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart } = ((foG320DefaultSpectatorHint, foG320Write, foG324RescuePresentation, foG324Clock) => {
       function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
         const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
         const score=state.scoreBlue+' – '+state.scoreRed;
@@ -20995,6 +21022,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(rule)rule.title=state.mode==='deathmatch'?'50 eleme hedefi':state.mode==='bomb'?'Bomba görevi · tek can':'Kurtarma görevi · tek can';
       }
 
+      return { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart };
+      })(foG320DefaultSpectatorHint, foG320Write, foG324RescuePresentation, foG324Clock);
+      // FO_MODULE_SCOPE_END
       // FO_G324_END helper
       function foObjectiveUiContext(){
         const ctx={team:player.team,alive:player.alive,touch:foUsesTouchControls(),drone:droneSystem.isPlayerControlling(),atSite:false,nearCaptive:false};
@@ -21009,6 +21039,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
         return ctx;
       }
+      // FO_MODULE_SCOPE_BEGIN
+      const { foSyncClassAvailability, foMedkitUiContext, foCriticalHealthText, foSyncHudPriority } = ((foG320Write) => {
       function foSyncClassAvailability(state,doc){
         const available=state.mode==='deathmatch';
         const shortcut=doc.getElementById('fo-class-shortcut'),touch=doc.getElementById('btn-touch-class');
@@ -21047,6 +21079,9 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(score)foG320Write(score,'title',objective?'Eleme sayısı · görev sonucunu belirlemez':'Eleme sayısı');
         }
       }
+      return { foSyncClassAvailability, foMedkitUiContext, foCriticalHealthText, foSyncHudPriority };
+      })(foG320Write);
+      // FO_MODULE_SCOPE_END
       function updateHUD() {
         foSyncHudPriority(matchState,player.team,document);
         foG320Write(document.getElementById('fo-radar-extra'),'textContent',matchState.mode==='rescue'?'◇ DRONE İZİ · +/− KAT':'◇ DRONE İZİ');
@@ -21514,6 +21549,8 @@ return {createExperimentalRig,createAdaptiveRigController};
       document.getElementById('btn-score-close').addEventListener('click', closeScoreboard);
 
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foDroneUsedHint, foFactionLoadoutNote } = (() => {
       // V28 KISS: one shared class description, driven by the REAL game loadout.
       // Visual labels only; weapon IDs and gameplay stats stay unchanged.
       const CLASS_MENU_DESCRIPTIONS = Object.freeze({
@@ -21556,6 +21593,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         const a=own[1],b=other[1],special=own[4],alt=other[4];
         return [a!==b&&weapons[a]&&weapons[b]?'ANA SİLAH TAKIMA ÖZEL':'',special!==alt?'ÖZEL EKİPMAN FARKLI':''].filter(Boolean).join(' · ');
       }
+      return { CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foDroneUsedHint, foFactionLoadoutNote };
+      })();
+      // FO_MODULE_SCOPE_END
       function updateClassMenuPreview() {
         const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];
         const previewTeam=document.querySelector('input[name="fo-faction"]:checked')?.value||player.team;
