@@ -66,9 +66,9 @@ const hook=`
           const touch=(target,type,id)=>{const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,'changedTouches',{value:[{identifier:id,clientX:10,clientY:10}]});target.dispatchEvent(e);};
           const fire=document.getElementById('btn-touch-fire');
           player.fireCooldown=0;touch(fire,'touchstart',0);const started=mouseDownLeft;
-          touch(fire,'touchcancel',0);const cancelled=!mouseDownLeft&&fireTouchId===null;
-          touch(canvas,'touchstart',4);const lookStarted=lookTouchId===4;
-          touch(canvas,'touchcancel',4);const lookCancelled=lookTouchId===null;
+          touch(fire,'touchcancel',0);const cancelled=!mouseDownLeft&&foTouchState.fireTouchId===null;
+          touch(canvas,'touchstart',4);const lookStarted=foTouchState.lookTouchId===4;
+          touch(canvas,'touchcancel',4);const lookCancelled=foTouchState.lookTouchId===null;
           clearGameplayInputs();
           player.fireCooldown=1.25;player.knifeSwingTimer=.15;player.slideKick=.8;player.grounded=false;
           const kills=player.kills,deaths=player.deaths;

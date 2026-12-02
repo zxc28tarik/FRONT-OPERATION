@@ -563,9 +563,9 @@
         if (keys['KeyD']) moveRight += 1;
         if (keys['KeyA']) moveRight -= 1;
 
-        if (touchMoveVec.x !== 0 || touchMoveVec.y !== 0) {
-          moveRight += touchMoveVec.x;
-          moveForward -= touchMoveVec.y;
+        if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+          moveRight += foTouchState.touchMoveVec.x;
+          moveForward -= foTouchState.touchMoveVec.y;
         }
 
         const inputLen = Math.hypot(moveForward, moveRight);

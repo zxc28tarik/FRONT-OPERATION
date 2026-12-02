@@ -12554,12 +12554,12 @@
               if (keys['Space']) up += 1;
               if (keys['KeyC'] || keys['ControlLeft'] || keys['ControlRight']) up -= 1;
 
-              if (touchMoveVec.x !== 0 || touchMoveVec.y !== 0) {
-                right += touchMoveVec.x;
-                fwd -= touchMoveVec.y;
+              if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+                right += foTouchState.touchMoveVec.x;
+                fwd -= foTouchState.touchMoveVec.y;
               }
-              if (touchDroneAlt !== 0) {
-                up += touchDroneAlt;
+              if (foTouchState.touchDroneAlt !== 0) {
+                up += foTouchState.touchDroneAlt;
               }
 
               const hLen = Math.hypot(fwd, right);
@@ -17341,9 +17341,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (keys['KeyD']) moveRight += 1;
         if (keys['KeyA']) moveRight -= 1;
 
-        if (touchMoveVec.x !== 0 || touchMoveVec.y !== 0) {
-          moveRight += touchMoveVec.x;
-          moveForward -= touchMoveVec.y;
+        if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+          moveRight += foTouchState.touchMoveVec.x;
+          moveForward -= foTouchState.touchMoveVec.y;
         }
 
         const inputLen = Math.hypot(moveForward, moveRight);
@@ -21336,6 +21336,30 @@ return {createExperimentalRig,createAdaptiveRigController};
       // FO_MODULE_SCOPE_END
       const foPointerDrag=createPointerDragState();
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { createTouchState } = (() => {
+      function createTouchState(){
+        const touchMoveVec={x:0,y:0};
+        let touchDroneAlt=0,moveTouchId=null,lookTouchId=null,lastLookTouchX=0,lastLookTouchY=0,fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
+        return Object.freeze({
+          get touchMoveVec(){return touchMoveVec;},
+          get touchDroneAlt(){return touchDroneAlt;},set touchDroneAlt(value){touchDroneAlt=value;},
+          get moveTouchId(){return moveTouchId;},set moveTouchId(value){moveTouchId=value;},
+          get lookTouchId(){return lookTouchId;},set lookTouchId(value){lookTouchId=value;},
+          get lastLookTouchX(){return lastLookTouchX;},set lastLookTouchX(value){lastLookTouchX=value;},
+          get lastLookTouchY(){return lastLookTouchY;},set lastLookTouchY(value){lastLookTouchY=value;},
+          get fireTouchId(){return fireTouchId;},set fireTouchId(value){fireTouchId=value;},
+          get upTouchId(){return upTouchId;},set upTouchId(value){upTouchId=value;},
+          get downTouchId(){return downTouchId;},set downTouchId(value){downTouchId=value;},
+          get objectiveTouchId(){return objectiveTouchId;},set objectiveTouchId(value){objectiveTouchId=value;}
+        });
+      }
+
+      return { createTouchState };
+      })();
+      // FO_MODULE_SCOPE_END
+      const foTouchState=createTouchState();
+
       // =========================================================================
       // 17. INPUT HANDLERS (MOUSE, KEYBOARD & MOBILE TOUCH)
       // =========================================================================
@@ -21910,39 +21934,32 @@ return {createExperimentalRig,createAdaptiveRigController};
         switchSlot(order[nextIdx]);
       }, { passive: true });
 
-      const touchMoveVec = { x: 0, y: 0 };
-      let touchDroneAlt = 0;
       const touchZone = document.getElementById('touch-move-zone');
       const touchKnob = document.getElementById('touch-move-knob');
-      let moveTouchId = null;
-      let lookTouchId = null;
-      let lastLookTouchX = 0;
-      let lastLookTouchY = 0;
-      let fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
       // RD-013: independent held input; keyboard and touch cannot cancel each other.
-      function foObjectiveInteractHeld(){return !!keys['KeyF']||objectiveTouchId!==null;}
+      function foObjectiveInteractHeld(){return !!keys['KeyF']||foTouchState.objectiveTouchId!==null;}
       function foTouchObjectiveAvailable(state,actor,droneActive){
         return state.started&&!state.ended&&(state.mode==='bomb'||state.mode==='rescue')&&actor.alive&&!droneActive;
       }
       function foSyncTouchObjective(){
         const available=foTouchObjectiveAvailable(matchState,player,droneSystem.isPlayerControlling());
         document.getElementById('btn-touch-objective').classList.toggle('hidden',!available);
-        if(!available)objectiveTouchId=null;
+        if(!available)foTouchState.objectiveTouchId=null;
       }
       function foChangedTouchHas(event,id){
        return id!==null&&Array.from(event.changedTouches||[]).some(t=>t.identifier===id);
       }
       function foTouchAltitude(up,down){return (up!==null?1:0)-(down!==null?1:0);}
       function resetTouchControls(){
-        moveTouchId=null;lookTouchId=null;fireTouchId=null;upTouchId=null;downTouchId=null;objectiveTouchId=null;
-        lastLookTouchX=0;lastLookTouchY=0;touchDroneAlt=0;
-        touchMoveVec.x=0;touchMoveVec.y=0;touchKnob.style.transform='translate(0px, 0px)';
+        foTouchState.moveTouchId=null;foTouchState.lookTouchId=null;foTouchState.fireTouchId=null;foTouchState.upTouchId=null;foTouchState.downTouchId=null;foTouchState.objectiveTouchId=null;
+        foTouchState.lastLookTouchX=0;foTouchState.lastLookTouchY=0;foTouchState.touchDroneAlt=0;
+        foTouchState.touchMoveVec.x=0;foTouchState.touchMoveVec.y=0;touchKnob.style.transform='translate(0px, 0px)';
       }
 
       touchZone.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if(!gameplayInputAllowed()||moveTouchId!==null)return;
-        const t=e.changedTouches[0];if(t)moveTouchId=t.identifier;
+        if(!gameplayInputAllowed()||foTouchState.moveTouchId!==null)return;
+        const t=e.changedTouches[0];if(t)foTouchState.moveTouchId=t.identifier;
       }, { passive: false });
 
       touchZone.addEventListener('touchmove', (e) => {
@@ -21950,7 +21967,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(!gameplayInputAllowed())return;
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
-          if (t.identifier === moveTouchId) {
+          if (t.identifier === foTouchState.moveTouchId) {
             const rect = touchZone.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
             const cy = rect.top + rect.height / 2;
@@ -21963,18 +21980,18 @@ return {createExperimentalRig,createAdaptiveRigController};
               dy = (dy / dist) * maxR;
             }
             touchKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-            touchMoveVec.x = dx / maxR;
-            touchMoveVec.y = dy / maxR;
+            foTouchState.touchMoveVec.x = dx / maxR;
+            foTouchState.touchMoveVec.y = dy / maxR;
           }
         }
       }, { passive: false });
 
       const resetTouchMove = (e) => {
         for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === moveTouchId) {
-            moveTouchId = null;
-            touchMoveVec.x = 0;
-            touchMoveVec.y = 0;
+          if (e.changedTouches[i].identifier === foTouchState.moveTouchId) {
+            foTouchState.moveTouchId = null;
+            foTouchState.touchMoveVec.x = 0;
+            foTouchState.touchMoveVec.y = 0;
             touchKnob.style.transform = 'translate(0px, 0px)';
           }
         }
@@ -21986,10 +22003,10 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(!gameplayInputAllowed())return;
         sound.init();
         const t = e.changedTouches[0];
-        if (t&&lookTouchId === null) {
-          lookTouchId = t.identifier;
-          lastLookTouchX = t.clientX;
-          lastLookTouchY = t.clientY;
+        if (t&&foTouchState.lookTouchId === null) {
+          foTouchState.lookTouchId = t.identifier;
+          foTouchState.lastLookTouchX = t.clientX;
+          foTouchState.lastLookTouchY = t.clientY;
         }
       }, { passive: true });
 
@@ -21997,11 +22014,11 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(!gameplayInputAllowed())return;
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
-          if (t.identifier === lookTouchId && player.alive) {
-            const dx = t.clientX - lastLookTouchX;
-            const dy = t.clientY - lastLookTouchY;
-            lastLookTouchX = t.clientX;
-            lastLookTouchY = t.clientY;
+          if (t.identifier === foTouchState.lookTouchId && player.alive) {
+            const dx = t.clientX - foTouchState.lastLookTouchX;
+            const dy = t.clientY - foTouchState.lastLookTouchY;
+            foTouchState.lastLookTouchX = t.clientX;
+            foTouchState.lastLookTouchY = t.clientY;
             const deltaYaw = -dx * 0.0042;
             const deltaPitch = -dy * 0.0042;
             if (droneSystem.isPlayerControlling() && droneSystem.playerDrone) {
@@ -22016,27 +22033,27 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
       }, { passive: true });
 
-      const resetTouchLook=e=>{if(foChangedTouchHas(e,lookTouchId))lookTouchId=null;};
+      const resetTouchLook=e=>{if(foChangedTouchHas(e,foTouchState.lookTouchId))foTouchState.lookTouchId=null;};
       canvas.addEventListener('touchend',resetTouchLook);
       canvas.addEventListener('touchcancel',resetTouchLook);
 
       const touchObjective=document.getElementById('btn-touch-objective');
       touchObjective.addEventListener('touchstart',e=>{
         e.preventDefault();
-        if(!gameplayInputAllowed()||!foTouchObjectiveAvailable(matchState,player,droneSystem.isPlayerControlling())||objectiveTouchId!==null)return;
-        const t=e.changedTouches[0];if(t)objectiveTouchId=t.identifier;
+        if(!gameplayInputAllowed()||!foTouchObjectiveAvailable(matchState,player,droneSystem.isPlayerControlling())||foTouchState.objectiveTouchId!==null)return;
+        const t=e.changedTouches[0];if(t)foTouchState.objectiveTouchId=t.identifier;
       },{passive:false});
-      const releaseTouchObjective=e=>{if(foChangedTouchHas(e,objectiveTouchId))objectiveTouchId=null;};
+      const releaseTouchObjective=e=>{if(foChangedTouchHas(e,foTouchState.objectiveTouchId))foTouchState.objectiveTouchId=null;};
       touchObjective.addEventListener('touchend',releaseTouchObjective);
       touchObjective.addEventListener('touchcancel',releaseTouchObjective);
       const touchFire=document.getElementById('btn-touch-fire');
       touchFire.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if(!gameplayInputAllowed()||!player.alive||fireTouchId!==null)return;
+        if(!gameplayInputAllowed()||!player.alive||foTouchState.fireTouchId!==null)return;
         const t=e.changedTouches[0];if(!t)return;
-        fireTouchId=t.identifier;sound.init();mouseDownLeft=true;playerPrimaryAction();
+        foTouchState.fireTouchId=t.identifier;sound.init();mouseDownLeft=true;playerPrimaryAction();
       },{passive:false});
-      const resetTouchFire=e=>{if(foChangedTouchHas(e,fireTouchId)){fireTouchId=null;mouseDownLeft=false;}};
+      const resetTouchFire=e=>{if(foChangedTouchHas(e,foTouchState.fireTouchId)){foTouchState.fireTouchId=null;mouseDownLeft=false;}};
       touchFire.addEventListener('touchend',resetTouchFire);
       touchFire.addEventListener('touchcancel',resetTouchFire);
       document.getElementById('btn-touch-ads').addEventListener('click', () => {
@@ -22073,14 +22090,14 @@ return {createExperimentalRig,createAdaptiveRigController};
           e.preventDefault();
           if(!gameplayInputAllowed()||!player.alive||!droneSystem.isPlayerControlling())return;
           const t=e.changedTouches[0];if(!t)return;
-          if(direction==='up'&&upTouchId===null)upTouchId=t.identifier;
-          if(direction==='down'&&downTouchId===null)downTouchId=t.identifier;
-          touchDroneAlt=foTouchAltitude(upTouchId,downTouchId);
+          if(direction==='up'&&foTouchState.upTouchId===null)foTouchState.upTouchId=t.identifier;
+          if(direction==='down'&&foTouchState.downTouchId===null)foTouchState.downTouchId=t.identifier;
+          foTouchState.touchDroneAlt=foTouchAltitude(foTouchState.upTouchId,foTouchState.downTouchId);
         },{passive:false});
         const release=e=>{
-          if(direction==='up'&&foChangedTouchHas(e,upTouchId))upTouchId=null;
-          if(direction==='down'&&foChangedTouchHas(e,downTouchId))downTouchId=null;
-          touchDroneAlt=foTouchAltitude(upTouchId,downTouchId);
+          if(direction==='up'&&foChangedTouchHas(e,foTouchState.upTouchId))foTouchState.upTouchId=null;
+          if(direction==='down'&&foChangedTouchHas(e,foTouchState.downTouchId))foTouchState.downTouchId=null;
+          foTouchState.touchDroneAlt=foTouchAltitude(foTouchState.upTouchId,foTouchState.downTouchId);
         };
         button.addEventListener('touchend',release);
         button.addEventListener('touchcancel',release);

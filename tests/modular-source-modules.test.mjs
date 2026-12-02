@@ -11,6 +11,7 @@ import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
 import { createFrameClock } from '../src/game/core/frame-clock.mjs';
 import { createMenuState } from '../src/game/ui/menu-state.mjs';
 import { createPointerDragState } from '../src/game/player/pointer-state.mjs';
+import { createTouchState } from '../src/game/player/touch-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -208,4 +209,31 @@ test('Input files retain explicit ordered responsibilities and one pointer state
   assert(html.includes('const foPointerDrag=createPointerDragState();'));
   assert(readPart(root,m,files[0]).toString('utf8').includes('foPointerDrag.active=false;'));
   assert(readPart(root,m,files[3]).toString('utf8').includes('foPointerDrag.x'));
+});
+
+test('Touch state ownership preserves defaults, identity and independent instances',()=>{
+  for(const factory of [createTouchState,legacy('src/game/player/touch-state.mjs').createTouchState]){
+    const a=factory(),b=factory(),vec=a.touchMoveVec;
+    assert(Object.isFrozen(a));assert.equal(vec.x,0);assert.equal(vec.y,0);
+    assert.notEqual(vec,b.touchMoveVec);
+    const fields=['touchDroneAlt','moveTouchId','lookTouchId','lastLookTouchX','lastLookTouchY','fireTouchId','upTouchId','downTouchId','objectiveTouchId'];
+    const defaults=[0,null,null,0,0,null,null,null,null];
+    const values=[1,0,2,90,50,3,4,5,6];
+    for(let i=0;i<fields.length;i++){assert.equal(a[fields[i]],defaults[i]);a[fields[i]]=values[i];}
+    vec.x=.75;vec.y=-.5;assert.equal(a.touchMoveVec,vec);
+    assert.equal(b.touchMoveVec.x,0);assert.equal(b.touchMoveVec.y,0);
+    for(let i=0;i<fields.length;i++){assert.equal(a[fields[i]],values[i]);assert.equal(b[fields[i]],defaults[i]);a[fields[i]]=defaults[i];}
+    vec.x=0;vec.y=0;
+    assert.equal(a.touchMoveVec,vec);
+  }
+});
+test('Touch state has a single runtime owner and explicitly wired consumers',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const block=readPart(root,m,'src/game/player/touch-state.mjs').toString('utf8');
+  assert(html.includes(block));
+  const names='touchMoveVec|touchDroneAlt|moveTouchId|lookTouchId|lastLookTouchX|lastLookTouchY|fireTouchId|upTouchId|downTouchId|objectiveTouchId';
+  const outside=html.replace(block,'').replace(new RegExp('\\bfoTouchState\\.(?:'+names+')\\b','g'),'');
+  assert(!new RegExp('\\b(?:'+names+')\\b').test(outside));
+  for(const p of ['src/game/player/touch.js.part','src/game/player/update.js.part','src/game/equipment/drone.js.part'])
+    assert(readPart(root,m,p).toString('utf8').includes('foTouchState.'),p);
 });

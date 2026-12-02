@@ -34,6 +34,8 @@
     "src/game/ui/hud.js.part",
     "src/game/player/pointer-state.mjs",
     "src/game/player/pointer-state-wiring.js.part",
+    "src/game/player/touch-state.mjs",
+    "src/game/player/touch-state-wiring.js.part",
     "src/game/player/input.js.part",
     "src/game/player/class-menu.js.part",
     "src/game/player/keyboard.js.part",
@@ -73,6 +75,9 @@
     ],
     "src/game/player/pointer-state.mjs": [
       "createPointerDragState"
+    ],
+    "src/game/player/touch-state.mjs": [
+      "createTouchState"
     ]
   },
   "isolatedModules": [
@@ -80,6 +85,7 @@
     "src/game/core/frame-service.mjs",
     "src/game/core/frame-clock.mjs",
     "src/game/ui/menu-state.mjs",
-    "src/game/player/pointer-state.mjs"
+    "src/game/player/pointer-state.mjs",
+    "src/game/player/touch-state.mjs"
   ]
 }

@@ -917,12 +917,12 @@
               if (keys['Space']) up += 1;
               if (keys['KeyC'] || keys['ControlLeft'] || keys['ControlRight']) up -= 1;
 
-              if (touchMoveVec.x !== 0 || touchMoveVec.y !== 0) {
-                right += touchMoveVec.x;
-                fwd -= touchMoveVec.y;
+              if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+                right += foTouchState.touchMoveVec.x;
+                fwd -= foTouchState.touchMoveVec.y;
               }
-              if (touchDroneAlt !== 0) {
-                up += touchDroneAlt;
+              if (foTouchState.touchDroneAlt !== 0) {
+                up += foTouchState.touchDroneAlt;
               }
 
               const hLen = Math.hypot(fwd, right);
