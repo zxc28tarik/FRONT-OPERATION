@@ -2513,7 +2513,7 @@
       const sound=createSoundEngine(window,()=>player);
 
       // FO_MODULE_SCOPE_BEGIN
-      const { configureRenderer, createSceneGraph, getRendererAnisotropy } = (() => {
+      const { configureRenderer, createSceneGraph } = (() => {
       function configureRenderer(renderer,THREE,window){
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2572,18 +2572,10 @@
         warehouseLight2.position.set(-28, 7.6, 18);
         scene.add(warehouseLight2);
 
-        return { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 };
+        return { scene, camera, viewmodelGroup, muzzleLight, dirLight, d };
       }
 
-      function getRendererAnisotropy(renderer){
-        const maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
-          ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
-          : 4;
-
-        return maxAniso;
-      }
-
-      return { configureRenderer, createSceneGraph, getRendererAnisotropy };
+      return { configureRenderer, createSceneGraph };
       })();
       // FO_MODULE_SCOPE_END
       // =========================================================================
@@ -2594,8 +2586,7 @@
       try{renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });}
       catch(error){console.error('WebGL initialization failed',error);foShowBootFailure('3B grafik motoru başlatılamadı. Tarayıcı veya cihaz desteğini kontrol et.');return;}
       configureRenderer(renderer,THREE,window);
-      const { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 }=createSceneGraph(THREE,window);
-      const maxAniso=getRendererAnisotropy(renderer);
+      const { scene, camera, viewmodelGroup, muzzleLight, dirLight, d }=createSceneGraph(THREE,window);
 
       // FO_MODULE_SCOPE_BEGIN
       const { createTextureRandom, textureHash2D } = (() => {
@@ -3424,7 +3415,7 @@
       }
 
       // FO_E306_END helper
-      return { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior };
+      return { foE306FinishSet, foE306InteriorMaterial, foE306UseInterior };
       }
 
       function createSecondarySurfaceFinish({document}){
@@ -3493,7 +3484,7 @@
         if(style==='prison-interior-slab')tex.repeat.set(2,3);
         mat.name='FO_E311:'+style;mat.map=tex;mat.needsUpdate=true;return mat;
       }
-      return { foE311Paint, foE311PrisonFinish, foE311PrisonVariant };
+      return { foE311PrisonFinish, foE311PrisonVariant };
       }
 
       return { createMapSurfaceFinish, createSecondarySurfaceFinish };
@@ -3568,12 +3559,12 @@
 
       const { createCorridorSign, makeFenceAlphaTexture }=createMapDecorations({document,THREE,scene});
 
-      const { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
+      const { foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
 
       // FO_E311_BEGIN helper
       // V307–V310: static surface detailing, shared identical bump maps.
       const { foE311ShareBumps }=createBumpMapCache();
-      const { foE311Paint, foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
+      const { foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
       function foE311PrisonInterior(wall,metal,dark){
         const wallFinish=foE311PrisonVariant(wall,'prison-interior-wall');
         const crateFinish=foE311PrisonVariant(metal,'prison-interior-crate');
@@ -4266,7 +4257,7 @@
       // DEPOT 17: isolated second arena. Marien assets, colliders and nav
       // graph are captured on startup and restored without reconstruction.
       // FO_MODULE_SCOPE_BEGIN
-      const { foH328GeometryKey, foH328SameAttribute, foH328SameGeometry, createMapGeometryCache } = (() => {
+      const { foH328GeometryKey, foH328SameGeometry, createMapGeometryCache } = (() => {
       // FO_H328_BEGIN helper
       // V326–V328: immutable map geometry reuse; do not change construction RNG,
       // object identity, material, raycast flags, draw order or gameplay colliders.
@@ -4291,7 +4282,7 @@
         return keys.length===other.length&&keys.every(k=>foH328SameAttribute(a.attributes[k],b.attributes[k]));
       }
       function createMapGeometryCache(FO_MAPS){
-      const foH328GeometryCache=new Map(),foH328MapStats=new Map();
+      const foH328GeometryCache=new Map();
       function foH328OptimizeMap(meshes,dust,bombSites,rescuePoints,world,mode){
         const dynamic=new Set([dust,...bombSites.map(s=>s.beacon),...rescuePoints.flatMap(p=>(p.parts||[]).map(q=>q.mesh))]);
         const before=new Set(meshes.map(m=>m.geometry).filter(Boolean)),replacement=new Map(),discard=new Set();
@@ -4324,7 +4315,7 @@
           geo.dispose();disposed++;
         }
         const stats={before:before.size,after:new Set(meshes.map(m=>m.geometry).filter(Boolean)).size,reused,frozen,disposed,attributeBytesRemoved:bytes};
-        foH328MapStats.set(mode,stats);return stats;
+        return stats;
       }
 
       return { foH328OptimizeMap };
@@ -4332,7 +4323,7 @@
 
       // FO_H328_END helper
 
-      return { foH328GeometryKey, foH328SameAttribute, foH328SameGeometry, createMapGeometryCache };
+      return { foH328GeometryKey, foH328SameGeometry, createMapGeometryCache };
       })();
       // FO_MODULE_SCOPE_END
       const FO_MAPS = {};
@@ -21110,19 +21101,22 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG320Write, foG324Clock } = (() => {
+      const { foG320Write, foG324Clock, formatClockParts } = (() => {
       function foG320Write(el,key,value){
         if(el&&el[key]!==value)el[key]=value;
       }
+      function formatClockParts(minutes,seconds){
+        return String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+      }
       function foG324Clock(seconds,ceil=false){
         const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
-        return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+        return formatClockParts(Math.floor(n/60),n%60);
       }
-      return { foG320Write, foG324Clock };
+      return { foG320Write, foG324Clock, formatClockParts };
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG320SyncModePresentation } = ((foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write) => {
+      const { foG320SyncModePresentation } = ((foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts) => {
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
@@ -21147,7 +21141,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           foG320Write(timer,'title',p.planted?'Bombanın kalan süresi':'Maçın kalan süresi');
           if(p.planted){
             const t=p.seconds;
-            foG320Write(timer,'textContent',String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));
+            foG320Write(timer,'textContent',formatClockParts(Math.floor(t/60),t%60));
           }
         }else if(status.dataset.foG320Owned==='1'){
           // Leave rescue's own live text alone; clear only our stale text/styles.
@@ -21175,7 +21169,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { foG320SyncModePresentation };
-      })(foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write);
+      })(foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts);
       // FO_MODULE_SCOPE_END
       // FO_G320_END helper
       // FO_G324_BEGIN helper
@@ -22700,7 +22694,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           if(matchState.ended||foMenuState.paused)foFrameClock.clearDebt();
           const displayedTime=matchState.mode==='bomb'&&foBomb.phase==='planted'?foBomb.seconds:matchState.timeRemaining;
           const mins=Math.floor(displayedTime/60),secs=Math.floor(displayedTime%60);
-          document.getElementById('match-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          document.getElementById('match-timer').textContent = formatClockParts(mins,secs);
       // FO_G320_BEGIN frame
           // Sync after simulation's objective text and timer updates, before drawing.
           if(matchState.mode==='bomb')foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());

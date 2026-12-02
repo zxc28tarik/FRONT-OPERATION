@@ -1,5 +1,5 @@
 import { foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint } from './mode-presentation.mjs';
-import { foG320Write } from './ui-helpers.mjs';
+import { foG320Write, formatClockParts } from './ui-helpers.mjs';
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
@@ -24,7 +24,7 @@ import { foG320Write } from './ui-helpers.mjs';
           foG320Write(timer,'title',p.planted?'Bombanın kalan süresi':'Maçın kalan süresi');
           if(p.planted){
             const t=p.seconds;
-            foG320Write(timer,'textContent',String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));
+            foG320Write(timer,'textContent',formatClockParts(Math.floor(t/60),t%60));
           }
         }else if(status.dataset.foG320Owned==='1'){
           // Leave rescue's own live text alone; clear only our stale text/styles.

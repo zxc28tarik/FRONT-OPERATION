@@ -151,7 +151,6 @@
     "src/game/player/pointer.js.part",
     "src/game/player/touch.js.part",
     "src/game/rendering/viewport.mjs",
-    "src/game/player/viewport-wiring.js.part",
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
     "src/game/core/frame-clock.mjs",
@@ -241,8 +240,7 @@
     ],
     "src/game/rendering/scene-setup.mjs": [
       "configureRenderer",
-      "createSceneGraph",
-      "getRendererAnisotropy"
+      "createSceneGraph"
     ],
     "src/game/ui/equipment-view.mjs": [
       "foF316EquipmentStatus",
@@ -287,7 +285,6 @@
     ],
     "src/game/rendering/map-geometry-cache.mjs": [
       "foH328GeometryKey",
-      "foH328SameAttribute",
       "foH328SameGeometry",
       "createMapGeometryCache"
     ],
@@ -337,7 +334,8 @@
     ],
     "src/game/ui/ui-helpers.mjs": [
       "foG320Write",
-      "foG324Clock"
+      "foG324Clock",
+      "formatClockParts"
     ]
   },
   "isolatedModules": [
@@ -398,7 +396,8 @@
       {
         "from": "src/game/ui/ui-helpers.mjs",
         "names": [
-          "foG320Write"
+          "foG320Write",
+          "formatClockParts"
         ]
       }
     ],

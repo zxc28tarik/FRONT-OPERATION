@@ -56,15 +56,7 @@
         warehouseLight2.position.set(-28, 7.6, 18);
         scene.add(warehouseLight2);
 
-        return { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 };
+        return { scene, camera, viewmodelGroup, muzzleLight, dirLight, d };
       }
 
-      function getRendererAnisotropy(renderer){
-        const maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
-          ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
-          : 4;
-
-        return maxAniso;
-      }
-
-export { configureRenderer, createSceneGraph, getRendererAnisotropy };
+export { configureRenderer, createSceneGraph };

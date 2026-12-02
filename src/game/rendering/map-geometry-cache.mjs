@@ -22,7 +22,7 @@
         return keys.length===other.length&&keys.every(k=>foH328SameAttribute(a.attributes[k],b.attributes[k]));
       }
       function createMapGeometryCache(FO_MAPS){
-      const foH328GeometryCache=new Map(),foH328MapStats=new Map();
+      const foH328GeometryCache=new Map();
       function foH328OptimizeMap(meshes,dust,bombSites,rescuePoints,world,mode){
         const dynamic=new Set([dust,...bombSites.map(s=>s.beacon),...rescuePoints.flatMap(p=>(p.parts||[]).map(q=>q.mesh))]);
         const before=new Set(meshes.map(m=>m.geometry).filter(Boolean)),replacement=new Map(),discard=new Set();
@@ -55,7 +55,7 @@
           geo.dispose();disposed++;
         }
         const stats={before:before.size,after:new Set(meshes.map(m=>m.geometry).filter(Boolean)).size,reused,frozen,disposed,attributeBytesRemoved:bytes};
-        foH328MapStats.set(mode,stats);return stats;
+        return stats;
       }
 
       return { foH328OptimizeMap };
@@ -63,4 +63,4 @@
 
       // FO_H328_END helper
 
-export { foH328GeometryKey, foH328SameAttribute, foH328SameGeometry, createMapGeometryCache };
+export { foH328GeometryKey, foH328SameGeometry, createMapGeometryCache };

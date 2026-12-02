@@ -6,6 +6,5 @@
       try{renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });}
       catch(error){console.error('WebGL initialization failed',error);foShowBootFailure('3B grafik motoru başlatılamadı. Tarayıcı veya cihaz desteğini kontrol et.');return;}
       configureRenderer(renderer,THREE,window);
-      const { scene, camera, viewmodelGroup, muzzleLight, hemiLight, dirLight, d, warehouseLight1, warehouseLight2 }=createSceneGraph(THREE,window);
-      const maxAniso=getRendererAnisotropy(renderer);
+      const { scene, camera, viewmodelGroup, muzzleLight, dirLight, d }=createSceneGraph(THREE,window);
 

@@ -122,7 +122,7 @@
       }
 
       // FO_E306_END helper
-      return { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior };
+      return { foE306FinishSet, foE306InteriorMaterial, foE306UseInterior };
       }
 
       function createSecondarySurfaceFinish({document}){
@@ -191,7 +191,7 @@
         if(style==='prison-interior-slab')tex.repeat.set(2,3);
         mat.name='FO_E311:'+style;mat.map=tex;mat.needsUpdate=true;return mat;
       }
-      return { foE311Paint, foE311PrisonFinish, foE311PrisonVariant };
+      return { foE311PrisonFinish, foE311PrisonVariant };
       }
 
 export { createMapSurfaceFinish, createSecondarySurfaceFinish };

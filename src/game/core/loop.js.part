@@ -1,3 +1,5 @@
+      bindViewportResize({window,camera,renderer,getCurrentViewmodel:()=>currentViewmodelMesh,applyPortraitFit:foMilis07ApplyPortraitFit});
+
       // =========================================================================
       // 18. MAIN GAME LOOP & INITIALIZATION
       // =========================================================================

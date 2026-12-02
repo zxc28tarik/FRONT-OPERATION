@@ -67,12 +67,12 @@
 
       const { createCorridorSign, makeFenceAlphaTexture }=createMapDecorations({document,THREE,scene});
 
-      const { foE306PaintSurface, foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
+      const { foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
 
       // FO_E311_BEGIN helper
       // V307–V310: static surface detailing, shared identical bump maps.
       const { foE311ShareBumps }=createBumpMapCache();
-      const { foE311Paint, foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
+      const { foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
       function foE311PrisonInterior(wall,metal,dark){
         const wallFinish=foE311PrisonVariant(wall,'prison-interior-wall');
         const crateFinish=foE311PrisonVariant(metal,'prison-interior-crate');

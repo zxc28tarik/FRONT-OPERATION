@@ -32,7 +32,7 @@
           if(matchState.ended||foMenuState.paused)foFrameClock.clearDebt();
           const displayedTime=matchState.mode==='bomb'&&foBomb.phase==='planted'?foBomb.seconds:matchState.timeRemaining;
           const mins=Math.floor(displayedTime/60),secs=Math.floor(displayedTime%60);
-          document.getElementById('match-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          document.getElementById('match-timer').textContent = formatClockParts(mins,secs);
       // FO_G320_BEGIN frame
           // Sync after simulation's objective text and timer updates, before drawing.
           if(matchState.mode==='bomb')foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
