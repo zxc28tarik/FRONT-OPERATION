@@ -1,0 +1,2 @@
+      const foPauseView=createPauseView({document,state:matchState,mapName:foMapName,singleLife:foSingleLife});
+

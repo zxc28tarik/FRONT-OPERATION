@@ -41,3 +41,5 @@ MOD05A: Native moduleImports, kayıtlı bağımlılık ve kesin import prefix s�
 MOD05B: UI modülleri runtime closure içinde; import bağımlılıkları açık parametrelerdir. Tarihsel UI snippet fixture yalnız doğrulanmış wrapper gövdelerini açar; gerçek HTML syntax ve diğer kontroller korunur.
 
 MOD05C: Sınıf menüsü DOM controller, boot-status ve viewport servisleri izole modüllerdir. Config runtime closure ertelenmiştir; mevcut UI dış fonksiyonları uyumluluk girişleridir.
+
+MOD05D-1: pause-view.mjs menü/scoreboard/duraklatma görünürlüğünü ve duraklatma özetini açık DOM bağımlılığıyla yönetir; mevcut oyun durumunu kopyalama. boot-status.mjs hata görünümünü de yönetir. Kullanıcının son talimatı gereği bu mimari çalışmasında test/benchmark/CI çalıştırma ve yeni test paketi üretme; kaynak ile dağıtım çıktısını birlikte güncelle, doğrulanmamış kabulü açıkça belirt. Önceki test çalıştırma talimatları bu çalışma için geçersizdir; test altyapısını koru.

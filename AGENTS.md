@@ -15,3 +15,5 @@ Proje sahibi 26 Kasım 2026'da açıkça "Botları geliştirmeye izin veriyorum.
 ## MOD01 — Kaynak mimarisi (bu dal)
 - Kaynak otoritesi `src/manifest.json` sırasındaki dosyalardır. `index.html` üretilen dağıtım çıktısıdır; doğrudan düzenleme yapma. Önce `docs/MODULAR_ARCHITECTURE_TR.md` ve ilgili `src/AGENTS.md` dosyasını oku.
 - Değişiklikten sonra `node scripts/build-game.mjs --write`, ardından `node scripts/build-game.mjs --check` ve kapsamla ilgili mevcut regresyonları çalıştır. Başarısız testi gevşetme. Mevcut proje kapsam/izin kuralları geçerlidir.
+
+- 2 Aralık 2026 kullanıcı talimatı (modüler mimari çalışması): Test/benchmark/CI çalıştırma ve yeni test paketi üretme. Kaynak ve dağıtım çıktısını birlikte güncelle; mevcut test altyapısını koru, doğrulanmamış kabulü açıkça bildir. Bu çalışma için yukarıdaki test çalıştırma zorunluluğunun yerine bu talimat geçer.

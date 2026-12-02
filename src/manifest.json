@@ -130,6 +130,8 @@
     "src/game/player/pointer-state-wiring.js.part",
     "src/game/player/touch-state.mjs",
     "src/game/player/touch-state-wiring.js.part",
+    "src/game/ui/pause-view.mjs",
+    "src/game/ui/pause-view-wiring.js.part",
     "src/game/player/input.js.part",
     "src/game/player/class-menu-presentation.mjs",
     "src/game/player/class-menu-controller.mjs",
@@ -221,10 +223,14 @@
       "createClassMenuController"
     ],
     "src/game/core/boot-status.mjs": [
-      "foBootFailureReason"
+      "foBootFailureReason",
+      "foRenderBootFailure"
     ],
     "src/game/rendering/viewport.mjs": [
       "resizeViewport"
+    ],
+    "src/game/ui/pause-view.mjs": [
+      "createPauseView"
     ]
   },
   "isolatedModules": [
@@ -245,7 +251,8 @@
     "src/game/player/class-menu-presentation.mjs",
     "src/game/player/class-menu-controller.mjs",
     "src/game/core/boot-status.mjs",
-    "src/game/rendering/viewport.mjs"
+    "src/game/rendering/viewport.mjs",
+    "src/game/ui/pause-view.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [

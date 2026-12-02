@@ -25,8 +25,8 @@
         sound.init();
         foMenuState.paused = false;
         foMenuState.scoreboardReturnToPause = false;
-        document.getElementById('pause-overlay').classList.add('hidden');
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
         document.getElementById('menu-subtitle').classList.add('hidden');
         const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
         const isNewMatch = foMenuState.mapSwitchPending || matchState.ended || !matchState.started;
@@ -67,7 +67,7 @@
           player.classId = foMenuState.selectedClass;
           respawnPlayer();
         }
-        document.getElementById('menu-overlay').classList.add('hidden');
+        foPauseView.hide('menu-overlay');
         if (canvas.requestPointerLock) {
           try { canvas.requestPointerLock(); } catch (err) {}
         }

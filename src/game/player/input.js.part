@@ -7,8 +7,8 @@
       }
       function gameplayInputAllowed(){
         return foGameplayInputAllowed(matchState,foMenuState.paused,
-          document.getElementById('menu-overlay').classList.contains('hidden'),
-          document.getElementById('scoreboard-overlay').classList.contains('hidden'));
+          foPauseView.hidden('menu-overlay'),
+          foPauseView.hidden('scoreboard-overlay'));
       }
       function clearGameplayInputs(){
         foKeyboardState.clear();
@@ -20,28 +20,23 @@
         clearGameplayInputs();
       }
       function updatePauseSummary() {
-        document.getElementById('fo-pause-map-name').textContent='FRONT OPERATION · '+foMapName(matchState.mode);
-        document.getElementById('btn-pause-class').disabled=foSingleLife();
-        document.getElementById('pause-blue-score').textContent = matchState.scoreBlue;
-        document.getElementById('pause-red-score').textContent = matchState.scoreRed;
-        document.getElementById('pause-timer').textContent =
-          document.getElementById('match-timer').textContent;
+        return foPauseView.renderPauseSummary();
       }
       function showPauseMenu() {
         if (!matchState.started || matchState.ended) return;
-        if (!document.getElementById('menu-overlay').classList.contains('hidden')) return;
+        if (!foPauseView.hidden('menu-overlay')) return;
         foMenuState.paused = true;
         resetPausedInputs();
         updatePauseSummary();
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        foPauseView.hide('scoreboard-overlay');
         foMenuState.scoreboardReturnToPause = false;
-        document.getElementById('pause-overlay').classList.remove('hidden');
+        foPauseView.show('pause-overlay');
         if (document.pointerLockElement === canvas) document.exitPointerLock();
       }
       function resumeFromPause() {
-        document.getElementById('pause-overlay').classList.add('hidden');
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
-        document.getElementById('menu-overlay').classList.add('hidden');
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
+        foPauseView.hide('menu-overlay');
         foMenuState.scoreboardReturnToPause = false;
         foMenuState.paused = false;
         resetPausedInputs();
@@ -55,8 +50,8 @@
         foMenuState.mapSwitchPending=true;
         foMenuState.scoreboardReturnToPause=false;
         resetPausedInputs();
-        document.getElementById('pause-overlay').classList.add('hidden');
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
         foModeSelect.value=matchState.mode;
         refreshMapMenuCaption();
         selectMenuClass(document.querySelector('.class-card[data-class="'+player.classId+'"]'));
@@ -69,7 +64,7 @@
         subtitle.classList.remove('hidden');
         document.getElementById('btn-deploy').textContent='YENİ MAÇ BAŞLAT';
         document.getElementById('btn-map-cancel').classList.remove('hidden');
-        document.getElementById('menu-overlay').classList.remove('hidden');
+        foPauseView.show('menu-overlay');
         foModeSelect.focus();
       }
       function cancelPauseMapMenu(){
@@ -81,7 +76,7 @@
         document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
         foFactionPickerVisible(false);
         document.getElementById('btn-map-cancel').classList.add('hidden');
-        document.getElementById('menu-overlay').classList.add('hidden');
+        foPauseView.hide('menu-overlay');
         showPauseMenu();
       }
       function openClassMenu() {
@@ -91,8 +86,8 @@
         resetPausedInputs();
         // The original drone-to-infantry handoff is retained for class switching.
         droneSystem.onOperatorInterrupted('player');
-        document.getElementById('pause-overlay').classList.add('hidden');
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
         const menuEl = document.getElementById('menu-overlay');
         document.getElementById('menu-title').textContent = 'SINIF SEÇ';
         document.getElementById('menu-subtitle').textContent = 'Seçimin bir sonraki doğuşta geçerli olur. Mevcut can ve mühimmat değişmez.';
@@ -118,14 +113,14 @@
         if (!foMenuState.paused) return;
         updateScoreboardUI();
         foMenuState.scoreboardReturnToPause = true;
-        document.getElementById('pause-overlay').classList.add('hidden');
-        document.getElementById('scoreboard-overlay').classList.remove('hidden');
+        foPauseView.hide('pause-overlay');
+        foPauseView.show('scoreboard-overlay');
       }
       function closeScoreboard() {
-        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        foPauseView.hide('scoreboard-overlay');
         if (foMenuState.scoreboardReturnToPause && foMenuState.paused && matchState.started && !matchState.ended) {
           updatePauseSummary();
-          document.getElementById('pause-overlay').classList.remove('hidden');
+          foPauseView.show('pause-overlay');
         }
         foMenuState.scoreboardReturnToPause = false;
       }

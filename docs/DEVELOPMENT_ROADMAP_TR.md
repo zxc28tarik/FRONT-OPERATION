@@ -520,3 +520,7 @@ MOD05B: 8 UI native modülü runtime closure kapsamına alındı (7→15). Açı
 
 ### MOD05C — UI controller ve platform servisleri
 class-menu-controller.mjs sınıf menüsü DOM çizimi, sekme event'leri, faction picker ve caption işlerini açık bağımlılıklarla kapsüller. Mevcut dış fonksiyon adları ve modeSelect uyumluluğu korunur. boot-status.mjs başlangıç hata mesajını, viewport.mjs pencere boyutu/render güncellemesini bağımsızlaştırır. Üç modül runtime izoledir; mevcut UI metin ve mantığı taşınmış, oyun kuralı değiştirilmemiştir. Config runtime izolasyonu eski HTML fixture'ları henüz tam taranmadığı için ertelenmiştir. Eski fixture'larda UI modül gövdesi açma listesi ve kaynak sırası beklentisi uyarlanır; yeni test paketi eklenmedi, CI beklenmedi.
+
+
+### MOD05D-1 — Ortak arayüz servisleri
+Duraklatma ve menü görünürlüğü, DOM üzerinden ortak okuma/yazma arayüzü sunan pause-view.mjs servisine taşındı; yeni paralel görünürlük durumu oluşturulmadı. Duraklatma özeti mevcut durum referansı ve açık bağımlılıklar ile üretilir. Boot hata sunumu boot-status.mjs içinde belge bağımlılığı açık biçimde alınır. Eski dış fonksiyonlar ve sınıf onay fixture sınırı korunur. Bu paket genel ortak oyun durumu, fare düğmeleri ve config izolasyonunu tamamlamaz. Kullanıcı talimatıyla test/CI kabulü çalıştırılmadı; davranış eşdeğerliği doğrulanmış değildir.
