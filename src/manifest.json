@@ -32,8 +32,6 @@
     "src/game/rendering/textures-wiring.js.part",
     "src/game/rendering/textures/map-decorations.mjs",
     "src/game/rendering/textures/map-surface-finish.mjs",
-    "src/game/rendering/textures/bump-map-cache.mjs",
-    "src/game/rendering/textures/secondary-surface-finish.mjs",
     "src/game/maps/environment.js.part",
     "src/game/maps/environment/01-marien.js.part",
     "src/game/maps/environment/01-marien/01-marien-02.js.part",
@@ -296,7 +294,8 @@
       "paintSurfaceDetails"
     ],
     "src/game/rendering/textures/texture-maps.mjs": [
-      "createTextureMaps"
+      "createTextureMaps",
+      "createBumpMapCache"
     ],
     "src/game/rendering/textures/procedural-textures.mjs": [
       "createProceduralTextureFactory"
@@ -305,12 +304,7 @@
       "createMapDecorations"
     ],
     "src/game/rendering/textures/map-surface-finish.mjs": [
-      "createMapSurfaceFinish"
-    ],
-    "src/game/rendering/textures/bump-map-cache.mjs": [
-      "createBumpMapCache"
-    ],
-    "src/game/rendering/textures/secondary-surface-finish.mjs": [
+      "createMapSurfaceFinish",
       "createSecondarySurfaceFinish"
     ],
     "src/game/rendering/map-geometry-cache.mjs": [
@@ -392,8 +386,6 @@
     "src/game/rendering/textures/procedural-textures.mjs",
     "src/game/rendering/textures/map-decorations.mjs",
     "src/game/rendering/textures/map-surface-finish.mjs",
-    "src/game/rendering/textures/bump-map-cache.mjs",
-    "src/game/rendering/textures/secondary-surface-finish.mjs",
     "src/game/rendering/map-geometry-cache.mjs",
     "src/game/rendering/textures/shared-wood-surface.mjs",
     "src/game/rendering/characters/anatomy-shapes.mjs",
