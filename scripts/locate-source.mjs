@@ -8,22 +8,23 @@ const manifest=readManifest(root);
 const args=process.argv.slice(2);
 function fail(message){
   console.error(message);
-  console.error('Usage: node scripts/locate-source.mjs --list | --symbol NAME | --line N | --deps | --shared [--area PATH] [--definitions] [--context N] [--limit N]');
+  console.error('Usage: node scripts/locate-source.mjs --list | --summary | --symbol NAME | --text TEXT | --owner NAME | --line N | --deps | --shared [--area PATH] [--definitions] [--context N] [--limit N]');
   process.exit(2);
 }
 let mode=null,value=null,area='',limit=30,definitionsOnly=false,context=0;
 for(let i=0;i<args.length;i++){
   const arg=args[i];
-  if(['--list','--symbol','--line','--deps','--shared'].includes(arg)){
+  if(['--list','--summary','--symbol','--text','--owner','--line','--deps','--shared'].includes(arg)){
     if(mode)fail('Choose one search mode');
     mode=arg;
-    if(arg==='--symbol'||arg==='--line'){
+    if(['--symbol','--text','--owner','--line'].includes(arg)){
       value=args[++i];if(!value||value.startsWith('--'))fail('Missing value for '+arg);
     }
   }else if(arg==='--area'){
     area=args[++i];if(!area||area.startsWith('--'))fail('Missing area');
     area=area.replace(/\\/g,'/').replace(/^\.\/|\/$/g,'');
     if(area==='src'){} // All registered source areas.
+    else if(area==='ui/styles'||area.startsWith('ui/styles/'))area='src/'+area;
     else if(area==='shell'||area.startsWith('shell/')||area==='game'||area.startsWith('game/'))area='src/'+area;
     else if(area==='styles'||area.startsWith('styles/'))area='src/ui/'+area;
     else if(!area.startsWith('src/'))area='src/game/'+area;
@@ -37,7 +38,7 @@ for(let i=0;i<args.length;i++){
 }
 if(!mode)fail('Choose a search mode');
 if(definitionsOnly&&mode!=='--symbol')fail('--definitions requires --symbol');
-if(context&&mode!=='--symbol')fail('--context requires --symbol');
+if(context&&!['--symbol','--text'].includes(mode))fail('--context requires --symbol or --text');
 const selected=manifest.parts.filter(p=>!area||p===area||p.startsWith(area+'/'));
 if(!selected.length)fail('No registered source in area '+area);
 const selectedSet=new Set(selected);
@@ -49,6 +50,44 @@ function show(rows){
 if(mode==='--list'){
   // File inventory does not need source contents or generated HTML.
   show(selected.map(p=>p+'\t'+fs.statSync(path.join(root,p)).size+' bytes'));
+}else if(mode==='--summary'){
+  // Compact inventory of active sources only; no archives or generated HTML.
+  const groups=new Map();
+  for(const p of selected){
+    const segments=p.split('/');
+    const key=segments[1]==='game'?segments.slice(0,3).join('/'):segments.slice(0,2).join('/');
+    const entry=groups.get(key)||{files:0,modules:0,isolated:0,bytes:0};
+    entry.files++;
+    entry.modules+=Number(Object.hasOwn(manifest.moduleExports,p));
+    entry.isolated+=Number(manifest.isolatedModules.includes(p));
+    entry.bytes+=fs.statSync(path.join(root,p)).size;
+    groups.set(key,entry);
+  }
+  console.log('area | parts | modules | isolated | source bytes');
+  show([...groups].map(([key,e])=>[key,e.files,e.modules,e.isolated,e.bytes].join(' | ')));
+  console.log('Selected parts: '+selected.length);
+}else if(mode==='--owner'){
+  if(!/^[A-Za-z_$][\w$]*$/.test(value))fail('Symbol must be a JavaScript identifier');
+  const owners=selected.filter(p=>manifest.moduleExports[p]?.includes(value));
+  if(!owners.length){console.error('No declared export in selected area: '+value+'; use --symbol for shared bindings');process.exitCode=1;}
+  else show(owners.map(p=>p+'\t'+(manifest.isolatedModules.includes(p)?'isolated':'shared scope')));
+}else if(mode==='--text'){
+  // Literal search for HTML IDs, selectors, labels and other non-JS identifiers.
+  let count=0;
+  const rows=[];
+  for(const p of selected){
+    const lines=fs.readFileSync(path.join(root,p),'utf8').split('\n');
+    for(let i=0;i<lines.length;i++)if(lines[i].includes(value)){
+      count++;
+      if(rows.length>=limit)continue;
+      const lo=Math.max(0,i-context),hi=Math.min(lines.length,i+context+1);
+      const excerpt=lines.slice(lo,hi).map((line,j)=>'  '+(lo+j+1)+': '+line).join('\n');
+      rows.push(p+':'+(i+1)+'\n'+excerpt);
+    }
+  }
+  show(rows);
+  if(count>rows.length)console.log('… '+(count-rows.length)+' additional results; narrow --area or increase --limit');
+  if(!count){console.error('No literal matches');process.exitCode=1;}
 }else if(mode==='--deps'){
   // Manifest-only declared imports and reverse references; not a full call graph.
   const rows=[];

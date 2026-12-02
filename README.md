@@ -30,6 +30,9 @@ Oynamak için `index.html` dosyasını WebGL destekli tarayıcıda aç. Pointer 
 `src/manifest.json` kaynak sırası ve modül bağlantılarının tek otoritesidir. `index.html` tek dosyalık dağıtım çıktısıdır. `.js.part` ortak kapsam parçası; kayıtlı `.mjs` bağımsız kaynak modülüdür.
 
 ```sh
+node scripts/locate-source.mjs --summary
+node scripts/locate-source.mjs --owner createFrameClock
+node scripts/locate-source.mjs --text "menu-overlay" --area shell --limit 5
 node scripts/locate-source.mjs --list --area player
 node scripts/locate-source.mjs --symbol createFrameClock --area core --definitions
 node scripts/locate-source.mjs --deps --area ui
