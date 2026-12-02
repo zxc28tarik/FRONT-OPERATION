@@ -1,3 +1,5 @@
+      const { botVisualFootPlants, botVisualLegContact, botVisualDirection, botVisualCombatPose, botVisualFall, foVisual05Stance, foVisual05Crouch, foVisual05Carry, foVisual05Fall }=createCharacterAnimationPresentation({botVisualStance,botVisualCrouchV292});
+
       function updateBots(dt) {
         if (!matchState.started || matchState.ended) return;
 

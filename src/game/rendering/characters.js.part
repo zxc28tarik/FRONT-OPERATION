@@ -1,6 +1,0 @@
-      // =========================================================================
-      // 7. 3D BOT SOLDIER CHARACTER MODELS 1B (SHARED GEOMETRY & MATERIALS)
-      // =========================================================================
-      const foVisual01WoodSurface=createSharedWoodSurface(THREE);
-      const getSoldierSharedAssets=createSoldierAssetStore(THREE);
-

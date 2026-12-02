@@ -1,4 +1,0 @@
-      // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
-      // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
-      const foMilis02Assets=createMilitiaAssetStore({THREE,foVisual01WoodSurface});
-      // FO_MILIS14: final decorative palette pass after inherited soldier art.

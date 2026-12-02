@@ -1,3 +1,5 @@
+      const foMilis06BatchStatic=createStaticBatcher(THREE);
+
       function buildViewmodel(weaponId) {
         if (currentViewmodelMesh) {
           if(typeof clearV271PlayerFlash==='function')clearV271PlayerFlash();

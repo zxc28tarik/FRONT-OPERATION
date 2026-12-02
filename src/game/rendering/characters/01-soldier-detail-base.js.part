@@ -1,3 +1,9 @@
+      // =========================================================================
+      // 7. 3D BOT SOLDIER CHARACTER MODELS 1B (SHARED GEOMETRY & MATERIALS)
+      // =========================================================================
+      const foVisual01WoodSurface=createSharedWoodSurface(THREE);
+      const getSoldierSharedAssets=createSoldierAssetStore(THREE);
+
       function createLimbMesh(geo, mat, cast = true) {
         const m = new THREE.Mesh(geo, mat);
         m.castShadow = cast;

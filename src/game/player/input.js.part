@@ -1,3 +1,5 @@
+      const foPauseView=createPauseView({document,state:matchState,mapName:foMapName,singleLife:foSingleLife});
+
       // =========================================================================
       // 17. INPUT HANDLERS (MOUSE, KEYBOARD & MOBILE TOUCH)
       // =========================================================================
