@@ -46,6 +46,7 @@
     "src/game/rendering/viewmodels.js.part",
     "src/game/rendering/viewmodels/01-hand-and-arm.js.part",
     "src/game/rendering/viewmodels/render-pose.mjs",
+    "src/game/rendering/resource-lifecycle.mjs",
     "src/game/rendering/viewmodels/resource-disposal.mjs",
     "src/game/rendering/viewmodels/02-render-pose.js.part",
     "src/game/rendering/viewmodels/03-surface-finishes.js.part",
@@ -338,6 +339,9 @@
       "formatClockParts",
       "foSyncSpectatorView",
       "foWriteMatchScoreSummary"
+    ],
+    "src/game/rendering/resource-lifecycle.mjs": [
+      "createOwnedRenderResourceDisposer"
     ]
   },
   "isolatedModules": [
@@ -383,7 +387,8 @@
     "src/game/rendering/effects/resource-release.mjs",
     "src/game/player/pointer-touch-state.mjs",
     "src/game/core/frame-clock.mjs",
-    "src/game/ui/ui-helpers.mjs"
+    "src/game/ui/ui-helpers.mjs",
+    "src/game/rendering/resource-lifecycle.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -497,6 +502,22 @@
         "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foWriteMatchScoreSummary"
+        ]
+      }
+    ],
+    "src/game/rendering/viewmodels/resource-disposal.mjs": [
+      {
+        "from": "src/game/rendering/resource-lifecycle.mjs",
+        "names": [
+          "createOwnedRenderResourceDisposer"
+        ]
+      }
+    ],
+    "src/game/rendering/effects/resource-release.mjs": [
+      {
+        "from": "src/game/rendering/resource-lifecycle.mjs",
+        "names": [
+          "createOwnedRenderResourceDisposer"
         ]
       }
     ]

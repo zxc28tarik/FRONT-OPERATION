@@ -1,3 +1,4 @@
+import { createOwnedRenderResourceDisposer } from '../resource-lifecycle.mjs';
       function foReleaseEquipment(entity,scene){
        if(!entity||!entity.mesh||entity.foReleased)return;
        entity.foReleased=true;
@@ -5,8 +6,9 @@
        const collect=n=>{if(n.geometry)geometries.add(n.geometry);};
        if(typeof root.traverse==='function')root.traverse(collect);else collect(root);
        scene.remove(root);
-       for(const geo of geometries)if(!geo.foH332Shared&&typeof geo.dispose==='function')geo.dispose();
-       for(const mat of new Set(entity.ownedMaterials||[]))if(typeof mat?.dispose==='function')mat.dispose();
+       const dispose=createOwnedRenderResourceDisposer({isSharedGeometry:geo=>!!geo.foH332Shared});
+       for(const geo of geometries)dispose.geometry(geo);
+       for(const mat of new Set(entity.ownedMaterials||[]))dispose.material(mat);
       }
 
 export { foReleaseEquipment };

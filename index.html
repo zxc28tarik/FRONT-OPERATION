@@ -5784,7 +5784,26 @@
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { createViewmodelDisposer } = (() => {
+      const { createOwnedRenderResourceDisposer } = (() => {
+      // Resource ownership is supplied by the caller; shared resources survive release.
+      function createOwnedRenderResourceDisposer({isSharedGeometry=()=>false,isSharedMaterial=()=>false}={}){
+        const geometries=new Set(),materials=new Set();
+        function release(resource,seen,isShared){
+          if(!resource||isShared(resource)||seen.has(resource)||typeof resource.dispose!=='function')return;
+          seen.add(resource);
+          resource.dispose();
+        }
+        return {
+          geometry:resource=>release(resource,geometries,isSharedGeometry),
+          material:resource=>release(resource,materials,isSharedMaterial)
+        };
+      }
+
+      return { createOwnedRenderResourceDisposer };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createViewmodelDisposer } = ((createOwnedRenderResourceDisposer) => {
       function createViewmodelDisposer(getSharedMaterials){
       function disposeViewmodel(group) {
         if (!group) return;
@@ -5794,18 +5813,12 @@
         for(const finishes of foMilis11MetalCache.values())
           for(const material of finishes)sharedSet.add(material);
         // V268: release each unique per-viewmodel resource only once.
-        const disposedGeometries=new Set(),disposedMaterials=new Set();
+        const dispose=createOwnedRenderResourceDisposer({isSharedMaterial:m=>sharedSet.has(m)});
         group.traverse((obj) => {
-          if (obj.geometry && !disposedGeometries.has(obj.geometry) && typeof obj.geometry.dispose === 'function') {
-            disposedGeometries.add(obj.geometry);obj.geometry.dispose();
-          }
+          dispose.geometry(obj.geometry);
           if (obj.material) {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-              if (m && !sharedSet.has(m) && !disposedMaterials.has(m) && typeof m.dispose === 'function') {
-                disposedMaterials.add(m);m.dispose();
-              }
-            });
+            mats.forEach(dispose.material);
           }
         });
       }
@@ -5814,7 +5827,7 @@
       }
 
       return { createViewmodelDisposer };
-      })();
+      })(createOwnedRenderResourceDisposer);
       // FO_MODULE_SCOPE_END
       const { initV287RenderPose, restoreV287RenderPose, beginV287RenderPose }=createViewmodelRenderPose({V287_POSES,FO_FACTION_WEAPON_BASE});
 
@@ -16270,7 +16283,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         V277_IMPACT_ASSETS={maps,quad,markGeo,base,fades};return V277_IMPACT_ASSETS;
       }
       // FO_MODULE_SCOPE_BEGIN
-      const { foReleaseEquipment } = (() => {
+      const { foReleaseEquipment } = ((createOwnedRenderResourceDisposer) => {
       function foReleaseEquipment(entity,scene){
        if(!entity||!entity.mesh||entity.foReleased)return;
        entity.foReleased=true;
@@ -16278,12 +16291,13 @@ return {createExperimentalRig,createAdaptiveRigController};
        const collect=n=>{if(n.geometry)geometries.add(n.geometry);};
        if(typeof root.traverse==='function')root.traverse(collect);else collect(root);
        scene.remove(root);
-       for(const geo of geometries)if(!geo.foH332Shared&&typeof geo.dispose==='function')geo.dispose();
-       for(const mat of new Set(entity.ownedMaterials||[]))if(typeof mat?.dispose==='function')mat.dispose();
+       const dispose=createOwnedRenderResourceDisposer({isSharedGeometry:geo=>!!geo.foH332Shared});
+       for(const geo of geometries)dispose.geometry(geo);
+       for(const mat of new Set(entity.ownedMaterials||[]))dispose.material(mat);
       }
 
       return { foReleaseEquipment };
-      })();
+      })(createOwnedRenderResourceDisposer);
       // FO_MODULE_SCOPE_END
       function applyV277ParticleVisual(p){
         const kind=p.mesh.userData.v277Impact;
