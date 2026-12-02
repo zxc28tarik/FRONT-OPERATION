@@ -5656,6 +5656,9 @@
         claymore:{draw:.044,tilt:.085,drop:0,side:0,hand:0,turn:0,heft:.85}
       });
       // MILIS07: a single immutable model-ID lookup, no array allocation per frame.
+      // FO_MODULE_SCOPE_BEGIN
+      const { createViewmodelRenderPose } = (() => {
+      function createViewmodelRenderPose({V287_POSES,FO_FACTION_WEAPON_BASE}){
       const FO_MILIS07_DRAW_SET=new Set(['akm','uzi','svd','pkm','tt33','rpg7','molotov']);
       // FO_MILIS10_BEGIN: render-only reload profiles. No timer or ammo changes.
       const FO_MILIS10_RELOAD_VISUAL=Object.freeze({
@@ -5795,8 +5798,18 @@
         return true;
       }
 
+      return { initV287RenderPose, restoreV287RenderPose, beginV287RenderPose };
+      }
+
+      return { createViewmodelRenderPose };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createViewmodelDisposer } = (() => {
+      function createViewmodelDisposer(getSharedMaterials){
       function disposeViewmodel(group) {
         if (!group) return;
+        const {WEAPON_MATS,V259_DETAIL_MATERIALS,foMilis11MetalCache}=getSharedMaterials();
         const sharedSet = new Set([...Object.values(WEAPON_MATS),...V259_DETAIL_MATERIALS.values()]);
         // FO_MILIS16: cached art materials are not owned by an individual model.
         for(const finishes of foMilis11MetalCache.values())
@@ -5817,6 +5830,16 @@
           }
         });
       }
+
+      return disposeViewmodel;
+      }
+
+      return { createViewmodelDisposer };
+      })();
+      // FO_MODULE_SCOPE_END
+      const { initV287RenderPose, restoreV287RenderPose, beginV287RenderPose }=createViewmodelRenderPose({V287_POSES,FO_FACTION_WEAPON_BASE});
+
+      const disposeViewmodel=createViewmodelDisposer(()=>({WEAPON_MATS,V259_DETAIL_MATERIALS,foMilis11MetalCache}));
 
       // V256: cosmetic bevels on selected first-person body surfaces only.
       // Keep the original local envelope and transforms; no extra scene objects.
@@ -6569,6 +6592,9 @@
       // used by magazine/bolt/slide, animated hands and optic QA stay addressable.
       // Merging geometry before the weapon gets rendered avoids extra draw calls
       // without changing weapon gameplay, procedural bot models or ADS logic.
+      // FO_MODULE_SCOPE_BEGIN
+      const { createStaticBatcher } = (() => {
+      function createStaticBatcher(THREE){
       function foMilis06BatchStatic(root,refs){
         const protectedMeshes=new Set([
           refs.magazineMesh,refs.slideMesh,refs.boltMesh,...(refs.v287CoverParts||[])
@@ -6665,6 +6691,14 @@
         return root.userData.foMilis06Batch;
       }
       // FO_MILIS06_END static viewmodel batching.
+
+      return foMilis06BatchStatic;
+      }
+
+      return { createStaticBatcher };
+      })();
+      // FO_MODULE_SCOPE_END
+      const foMilis06BatchStatic=createStaticBatcher(THREE);
 
       function buildViewmodel(weaponId) {
         if (currentViewmodelMesh) {
@@ -16256,6 +16290,22 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
         V277_IMPACT_ASSETS={maps,quad,markGeo,base,fades};return V277_IMPACT_ASSETS;
       }
+      // FO_MODULE_SCOPE_BEGIN
+      const { foReleaseEquipment } = (() => {
+      function foReleaseEquipment(entity,scene){
+       if(!entity||!entity.mesh||entity.foReleased)return;
+       entity.foReleased=true;
+       const root=entity.mesh,geometries=new Set();
+       const collect=n=>{if(n.geometry)geometries.add(n.geometry);};
+       if(typeof root.traverse==='function')root.traverse(collect);else collect(root);
+       scene.remove(root);
+       for(const geo of geometries)if(!geo.foH332Shared&&typeof geo.dispose==='function')geo.dispose();
+       for(const mat of new Set(entity.ownedMaterials||[]))if(typeof mat?.dispose==='function')mat.dispose();
+      }
+
+      return { foReleaseEquipment };
+      })();
+      // FO_MODULE_SCOPE_END
       function applyV277ParticleVisual(p){
         const kind=p.mesh.userData.v277Impact;
         if(!kind)return;
@@ -16486,17 +16536,6 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       // FO_H332_BEGIN equipment
-      function foReleaseEquipment(entity,scene){
-       if(!entity||!entity.mesh||entity.foReleased)return;
-       entity.foReleased=true;
-       const root=entity.mesh,geometries=new Set();
-       const collect=n=>{if(n.geometry)geometries.add(n.geometry);};
-       if(typeof root.traverse==='function')root.traverse(collect);else collect(root);
-       scene.remove(root);
-       for(const geo of geometries)if(!geo.foH332Shared&&typeof geo.dispose==='function')geo.dispose();
-       for(const mat of new Set(entity.ownedMaterials||[]))if(typeof mat?.dispose==='function')mat.dispose();
-      }
-
       // FO_V343_BEGIN blast-pool
       // Presentation-only bounded pool. No match RNG, physics, damage or AI queries.
       const foV343Blasts=[];
@@ -19235,6 +19274,9 @@ return {createExperimentalRig,createAdaptiveRigController};
       // The foot lock is a contact *weight*: it never moves bot.pos, physics,
       // hitboxes, pathfinding or tactical look vectors. No per-frame allocations
       // beyond this fixed-size state object, and no new renderer meshes.
+      // FO_MODULE_SCOPE_BEGIN
+      const { createCharacterAnimationPresentation } = (() => {
+      function createCharacterAnimationPresentation({botVisualStance,botVisualCrouchV292}){
       function botVisualFootPlants(previous,phase,speed,forward,side,crouch,turnRate,dt,role){
         const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:0));
         const t=clamp(dt,0,.10),move=clamp(speed/1.2),c=clamp(crouch);
@@ -19352,6 +19394,14 @@ return {createExperimentalRig,createAdaptiveRigController};
         return f;
       }
       // FO_AI_VISUAL05_FINAL_END
+      return { botVisualFootPlants, botVisualLegContact, botVisualDirection, botVisualCombatPose, botVisualFall, foVisual05Stance, foVisual05Crouch, foVisual05Carry, foVisual05Fall };
+      }
+
+      return { createCharacterAnimationPresentation };
+      })();
+      // FO_MODULE_SCOPE_END
+      const { botVisualFootPlants, botVisualLegContact, botVisualDirection, botVisualCombatPose, botVisualFall, foVisual05Stance, foVisual05Crouch, foVisual05Carry, foVisual05Fall }=createCharacterAnimationPresentation({botVisualStance,botVisualCrouchV292});
+
       function updateBots(dt) {
         if (!matchState.started || matchState.ended) return;
 

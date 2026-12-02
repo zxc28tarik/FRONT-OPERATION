@@ -47,12 +47,15 @@
     "src/game/maps/environment/06-map-selection.js.part",
     "src/game/rendering/viewmodels.js.part",
     "src/game/rendering/viewmodels/01-hand-and-arm.js.part",
+    "src/game/rendering/viewmodels/render-pose.mjs",
+    "src/game/rendering/viewmodels/resource-disposal.mjs",
     "src/game/rendering/viewmodels/02-render-pose.js.part",
     "src/game/rendering/viewmodels/03-surface-finishes.js.part",
     "src/game/rendering/viewmodels/04-militia-models.js.part",
     "src/game/rendering/viewmodels/04-militia-models/01-model-02.js.part",
     "src/game/rendering/viewmodels/04-militia-models/02-model-03.js.part",
     "src/game/rendering/viewmodels/04-militia-models/03-model-04.js.part",
+    "src/game/rendering/viewmodels/static-batching.mjs",
     "src/game/rendering/viewmodels/05-static-batching.js.part",
     "src/game/rendering/viewmodels/06-model-assembly.js.part",
     "src/game/rendering/viewmodels/06-model-assembly/01-assembly-02.js.part",
@@ -107,6 +110,7 @@
     "src/game/combat/feedback.js.part",
     "src/game/rendering/effects.js.part",
     "src/game/rendering/effects/01-flash-state.js.part",
+    "src/game/rendering/effects/resource-release.mjs",
     "src/game/rendering/effects/02-particle-render.js.part",
     "src/game/rendering/effects/03-effects-state.js.part",
     "src/game/rendering/effects/04-entity-effects.js.part",
@@ -120,6 +124,7 @@
     "src/game/bots/behavior-extensions.js.part",
     "src/game/bots/behavior-extensions/01-behavior-support-a.js.part",
     "src/game/bots/behavior-extensions/02-behavior-support-b.js.part",
+    "src/game/rendering/characters/animation-presentation.mjs",
     "src/game/bots/behavior-extensions/03-visual-pose.js.part",
     "src/game/bots/behavior-extensions/04-frame-update.js.part",
     "src/game/bots/behavior-extensions/04-frame-update/01-frame-02.js.part",
@@ -339,6 +344,21 @@
     ],
     "src/game/rendering/characters/militia-asset-store.mjs": [
       "createMilitiaAssetStore"
+    ],
+    "src/game/rendering/viewmodels/render-pose.mjs": [
+      "createViewmodelRenderPose"
+    ],
+    "src/game/rendering/viewmodels/resource-disposal.mjs": [
+      "createViewmodelDisposer"
+    ],
+    "src/game/rendering/viewmodels/static-batching.mjs": [
+      "createStaticBatcher"
+    ],
+    "src/game/rendering/characters/animation-presentation.mjs": [
+      "createCharacterAnimationPresentation"
+    ],
+    "src/game/rendering/effects/resource-release.mjs": [
+      "foReleaseEquipment"
     ]
   },
   "isolatedModules": [
@@ -384,7 +404,12 @@
     "src/game/rendering/characters/anatomy-shapes.mjs",
     "src/game/rendering/characters/shared-soldier-assets.mjs",
     "src/game/rendering/characters/face-fitting.mjs",
-    "src/game/rendering/characters/militia-asset-store.mjs"
+    "src/game/rendering/characters/militia-asset-store.mjs",
+    "src/game/rendering/viewmodels/render-pose.mjs",
+    "src/game/rendering/viewmodels/resource-disposal.mjs",
+    "src/game/rendering/viewmodels/static-batching.mjs",
+    "src/game/rendering/characters/animation-presentation.mjs",
+    "src/game/rendering/effects/resource-release.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
