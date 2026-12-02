@@ -1,6 +1,10 @@
+import { createTextureRandom, textureHash2D } from './texture-random.mjs';
+import { paintSurfaceDetails } from './surface-details.mjs';
+import { createTextureMaps } from './texture-maps.mjs';
       // =========================================================================
       // 4. PROCEDURAL TEXTURES 1C (512x512 MULTI-LAYER + BUMP MAPS)
       // =========================================================================
+      function createProceduralTextureFactory({document,THREE,renderer}){
       function makeProceduralTextureSet(type, repeatX = 1, repeatY = 1) {
     const size = 512;
     const diffCanvas = document.createElement('canvas');
@@ -13,25 +17,8 @@
     bumpCanvas.height = size;
     const bctx = bumpCanvas.getContext('2d');
 
-    // Deterministic seed per texture type so surfaces are consistent & reproducible
-    let seed = 2166136261;
-    for (let i = 0; i < type.length; i++) {
-      seed ^= type.charCodeAt(i);
-      seed = Math.imul(seed, 16777619);
-    }
-    const rand = () => {
-      seed = (seed + 0x6D2B79F5) >>> 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-
-    const hash2D = (ix, iy, sOff = 0) => {
-      let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(sOff, 1442695041);
-      n = (n ^ (n >>> 13)) >>> 0;
-      n = Math.imul(n, 1274126177) >>> 0;
-      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-    };
+    const rand = createTextureRandom(type);
+    const hash2D = textureHash2D;
 
     const clampByte = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 
@@ -215,3 +202,12 @@
     ctx.putImageData(imgData, 0, 0);
     bctx.putImageData(bImgData, 0, 0);
 
+    paintSurfaceDetails({type,size,ctx,bctx,rand,twoPi});
+
+    return createTextureMaps({THREE,renderer,diffCanvas,bumpCanvas,repeatX,repeatY});
+  }
+
+      return makeProceduralTextureSet;
+      }
+
+export { createProceduralTextureFactory };

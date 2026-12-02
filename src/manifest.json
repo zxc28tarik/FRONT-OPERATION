@@ -21,16 +21,15 @@
     "src/game/ui/menu-state.mjs",
     "src/game/ui/menu-state-wiring.js.part",
     "src/game/config/definitions.mjs",
-    "src/game/audio/engine.js.part",
-    "src/game/audio/engine/01-engine-buffers.js.part",
-    "src/game/audio/engine/02-engine-playback-a.js.part",
-    "src/game/audio/engine/03-engine-playback-b.js.part",
-    "src/game/audio/engine/04-engine-final.js.part",
+    "src/game/audio/sound-engine.mjs",
+    "src/game/audio/sound-engine-wiring.js.part",
     "src/game/rendering/scene-setup.mjs",
     "src/game/rendering/scene.js.part",
-    "src/game/rendering/textures.js.part",
-    "src/game/rendering/textures/01-surface-details.js.part",
-    "src/game/rendering/textures/02-surface-final.js.part",
+    "src/game/rendering/textures/texture-random.mjs",
+    "src/game/rendering/textures/surface-details.mjs",
+    "src/game/rendering/textures/texture-maps.mjs",
+    "src/game/rendering/textures/procedural-textures.mjs",
+    "src/game/rendering/textures-wiring.js.part",
     "src/game/maps/environment.js.part",
     "src/game/maps/environment/01-marien.js.part",
     "src/game/maps/environment/01-marien/01-marien-02.js.part",
@@ -275,6 +274,22 @@
     ],
     "src/game/core/game-startup.mjs": [
       "initializeGame"
+    ],
+    "src/game/audio/sound-engine.mjs": [
+      "createSoundEngine"
+    ],
+    "src/game/rendering/textures/texture-random.mjs": [
+      "createTextureRandom",
+      "textureHash2D"
+    ],
+    "src/game/rendering/textures/surface-details.mjs": [
+      "paintSurfaceDetails"
+    ],
+    "src/game/rendering/textures/texture-maps.mjs": [
+      "createTextureMaps"
+    ],
+    "src/game/rendering/textures/procedural-textures.mjs": [
+      "createProceduralTextureFactory"
     ]
   },
   "isolatedModules": [
@@ -305,7 +320,12 @@
     "src/game/ui/equipment-view.mjs",
     "src/game/rendering/equipment-presentation.mjs",
     "src/game/rendering/character-presentation.mjs",
-    "src/game/core/game-startup.mjs"
+    "src/game/core/game-startup.mjs",
+    "src/game/audio/sound-engine.mjs",
+    "src/game/rendering/textures/texture-random.mjs",
+    "src/game/rendering/textures/surface-details.mjs",
+    "src/game/rendering/textures/texture-maps.mjs",
+    "src/game/rendering/textures/procedural-textures.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -374,6 +394,27 @@
         "from": "src/game/ui/dom-write.mjs",
         "names": [
           "foG320Write"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/procedural-textures.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createTextureRandom",
+          "textureHash2D"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/surface-details.mjs",
+        "names": [
+          "paintSurfaceDetails"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/texture-maps.mjs",
+        "names": [
+          "createTextureMaps"
         ]
       }
     ]
