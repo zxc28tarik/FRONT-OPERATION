@@ -59,6 +59,9 @@
     "src/game/rendering/viewmodels/06-model-assembly/02-assembly-03.js.part",
     "src/game/rendering/viewmodels/06-model-assembly/03-assembly-04.js.part",
     "src/game/rendering/viewmodels/07-assembly-final.js.part",
+    "src/game/rendering/textures/shared-wood-surface.mjs",
+    "src/game/rendering/characters/anatomy-shapes.mjs",
+    "src/game/rendering/characters/shared-soldier-assets.mjs",
     "src/game/rendering/characters.js.part",
     "src/game/rendering/characters/01-soldier-detail-base.js.part",
     "src/game/rendering/characters/02-soldier-detail-sculpt.js.part",
@@ -72,6 +75,8 @@
     "src/game/rendering/characters/04-soldier-detail-joints.js.part",
     "src/game/rendering/characters/05-soldier-detail-finishes.js.part",
     "src/game/rendering/characters/06-soldier-detail-final.js.part",
+    "src/game/rendering/characters/face-fitting.mjs",
+    "src/game/rendering/characters/militia-asset-store.mjs",
     "src/game/rendering/characters/07-militia-assets.js.part",
     "src/game/rendering/characters/08-militia-finishes.js.part",
     "src/game/rendering/characters/09-soldier-assembly.js.part",
@@ -313,6 +318,27 @@
       "foH328SameAttribute",
       "foH328SameGeometry",
       "createMapGeometryCache"
+    ],
+    "src/game/rendering/textures/shared-wood-surface.mjs": [
+      "createSharedWoodSurface"
+    ],
+    "src/game/rendering/characters/anatomy-shapes.mjs": [
+      "foVisual04Head",
+      "foVisual04Body",
+      "foVisual04TransitionRows",
+      "foVisual04Extremity",
+      "foVisual04Finger"
+    ],
+    "src/game/rendering/characters/shared-soldier-assets.mjs": [
+      "createSoldierAssetStore"
+    ],
+    "src/game/rendering/characters/face-fitting.mjs": [
+      "foVisual03RoundedPoint",
+      "foVisual04FrontDepth",
+      "foVisual04FitMark"
+    ],
+    "src/game/rendering/characters/militia-asset-store.mjs": [
+      "createMilitiaAssetStore"
     ]
   },
   "isolatedModules": [
@@ -353,7 +379,12 @@
     "src/game/rendering/textures/map-surface-finish.mjs",
     "src/game/rendering/textures/bump-map-cache.mjs",
     "src/game/rendering/textures/secondary-surface-finish.mjs",
-    "src/game/rendering/map-geometry-cache.mjs"
+    "src/game/rendering/map-geometry-cache.mjs",
+    "src/game/rendering/textures/shared-wood-surface.mjs",
+    "src/game/rendering/characters/anatomy-shapes.mjs",
+    "src/game/rendering/characters/shared-soldier-assets.mjs",
+    "src/game/rendering/characters/face-fitting.mjs",
+    "src/game/rendering/characters/militia-asset-store.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -443,6 +474,16 @@
         "from": "src/game/rendering/textures/texture-maps.mjs",
         "names": [
           "createTextureMaps"
+        ]
+      }
+    ],
+    "src/game/rendering/characters/militia-asset-store.mjs": [
+      {
+        "from": "src/game/rendering/characters/face-fitting.mjs",
+        "names": [
+          "foVisual03RoundedPoint",
+          "foVisual04FrontDepth",
+          "foVisual04FitMark"
         ]
       }
     ]

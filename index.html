@@ -7473,10 +7473,9 @@
         initV287RenderPose(vmRefs,viewmodelGroup,root,weaponId);
       }
 
-      // =========================================================================
-      // 7. 3D BOT SOLDIER CHARACTER MODELS 1B (SHARED GEOMETRY & MATERIALS)
-      // =========================================================================
-      let SOLDIER_SHARED = null;
+      // FO_MODULE_SCOPE_BEGIN
+      const { createSharedWoodSurface } = (() => {
+      function createSharedWoodSurface(THREE){
       // FO_VISUAL01: one small, deterministic artwork texture shared by both perspectives.
       let foVisual01WoodCache=null;
       function foVisual01WoodSurface(){
@@ -7497,6 +7496,14 @@
       }
       // FO_VISUAL01_END wood surface.
 
+      return foVisual01WoodSurface;
+      }
+
+      return { createSharedWoodSurface };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foVisual04Head, foVisual04Body, foVisual04TransitionRows, foVisual04Extremity, foVisual04Finger } = (() => {
       // FO_AI_VISUAL04_BEGIN: render-only anatomy, same mesh and rig budgets.
       function foVisual04Head(x,y,z,px,py,pz){
         const g=(a,b,c,d)=>Math.exp(-Math.pow((a-b)/c,2)-Math.pow((y-d)/.23,2));
@@ -7573,6 +7580,13 @@
           knuckleY:[.020,.023,.022,.018][j],curl:[-.49,-.43,-.47,-.56][j]};
       }
       // FO_VISUAL04_EXTREMITIES_END
+      return { foVisual04Head, foVisual04Body, foVisual04TransitionRows, foVisual04Extremity, foVisual04Finger };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createSoldierAssetStore } = (() => {
+      function createSoldierAssetStore(THREE){
+      let SOLDIER_SHARED = null;
       function getSoldierSharedAssets() {
         if (SOLDIER_SHARED) return SOLDIER_SHARED;
 
@@ -7664,6 +7678,18 @@
         SOLDIER_SHARED = { mats, geos };
         return SOLDIER_SHARED;
       }
+
+      return getSoldierSharedAssets;
+      }
+
+      return { createSoldierAssetStore };
+      })();
+      // FO_MODULE_SCOPE_END
+      // =========================================================================
+      // 7. 3D BOT SOLDIER CHARACTER MODELS 1B (SHARED GEOMETRY & MATERIALS)
+      // =========================================================================
+      const foVisual01WoodSurface=createSharedWoodSurface(THREE);
+      const getSoldierSharedAssets=createSoldierAssetStore(THREE);
 
       function createLimbMesh(geo, mat, cast = true) {
         const m = new THREE.Mesh(geo, mat);
@@ -10008,9 +10034,8 @@
         model.root.userData=model.root.userData||{};model.root.userData.visualVariant=variantId;model.root.userData.v182Role=classId;
         return model;
       }
-      // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
-      // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
-      let FO_MILIS02_ASSETS=null;
+      // FO_MODULE_SCOPE_BEGIN
+      const { foVisual03RoundedPoint, foVisual04FrontDepth, foVisual04FitMark } = (() => {
       function foVisual03RoundedPoint(x,y,z,r=.14){
         const core=.5-r,clamp=v=>Math.max(-core,Math.min(core,v));
         const bx=clamp(x),by=clamp(y),bz=clamp(z);
@@ -10056,6 +10081,13 @@
         return [x,y,d+(z-cz)*.70-.0008];
       }
       // FO_VISUAL04_FACE_FIT_END
+      return { foVisual03RoundedPoint, foVisual04FrontDepth, foVisual04FitMark };
+      })();
+      // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createMilitiaAssetStore } = ((foVisual03RoundedPoint, foVisual04FrontDepth, foVisual04FitMark) => {
+      function createMilitiaAssetStore({THREE,foVisual01WoodSurface}){
+      let FO_MILIS02_ASSETS=null;
       function foMilis02Assets(){
         if(FO_MILIS02_ASSETS)return FO_MILIS02_ASSETS;
         // FO_MILIS03: shared fine fabric weave replaces lost textile surfaces.
@@ -10219,6 +10251,15 @@
           weaponDark:new THREE.MeshStandardMaterial({color:0x394342,roughness:.79,metalness:.46})};
         return FO_MILIS02_ASSETS;
       }
+      return foMilis02Assets;
+      }
+
+      return { createMilitiaAssetStore };
+      })(foVisual03RoundedPoint, foVisual04FrontDepth, foVisual04FitMark);
+      // FO_MODULE_SCOPE_END
+      // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
+      // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
+      const foMilis02Assets=createMilitiaAssetStore({THREE,foVisual01WoodSurface});
       // FO_MILIS14: final decorative palette pass after inherited soldier art.
       const foMilis14WorldFinishCache=new Map();
       function foMilis14WorldFinish(id){
