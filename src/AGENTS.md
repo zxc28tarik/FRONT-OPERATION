@@ -35,3 +35,5 @@ MOD04D: Büyük .js.part dosyalarının devamı aynı isimli alt dizinlerde numa
 MOD04E-1: Büyük kaynakların ikinci düzey devam parçaları kendi alt dizinlerinde bulunur. HTML/CSS dahil kaynak sırası manifest ile korunur.
 
 MOD04E-2: Önce `node scripts/locate-source.mjs --symbol NAME --area ui` gibi dar bir arama yap; `--list --area rendering` ve `--line N` kullanılabilir. Arama adayları verir, gerçek bağımlılık analizi değildir. Native UI yardımcılarının footer ve manifest sırasını koru.
+
+MOD05A: Native moduleImports, kayıtlı bağımlılık ve kesin import prefix sözleşmesidir. Native UI modüllerini doğrudan import et; dağıtımda sıralı linker import/export satırlarını çıkarır. Eski ortak runtime scope korunur. locate-source import satırlarını hesaba katar.

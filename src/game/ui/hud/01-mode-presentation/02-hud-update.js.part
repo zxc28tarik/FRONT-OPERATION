@@ -1,0 +1,128 @@
+      function updateHUD() {
+        foSyncHudPriority(matchState,player.team,document);
+        foG320Write(document.getElementById('fo-radar-extra'),'textContent',matchState.mode==='rescue'?'◇ DRONE İZİ · +/− KAT':'◇ DRONE İZİ');
+        const reloadEl=document.getElementById('reload-indicator');
+        const reloadText=matchState.ended?'':foReloadUiText(player,performance.now(),foReloadCancelUntil);
+        reloadEl.classList.toggle('hidden',!reloadText);
+        if(reloadText)foG320Write(reloadEl,'textContent',reloadText);
+        foSyncClassAvailability(matchState,document);
+        foSyncTouchObjective();
+        document.getElementById('hp-value').textContent = player.hp;
+        const hpBar = document.getElementById('hp-bar');
+        hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+        hpBar.className = player.hp <= 30
+          ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-100'
+          : 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100';
+
+        const lowHp=document.getElementById('low-hp-warning');
+        const lowHpText=foCriticalHealthText(player,foFactionSlots(player.team,player.classId),WEAPONS,foMedkitUiContext(player,activeMedkits,(kit,pos)=>foMedkitReachable(kit,pos,mapColliders)));
+        lowHp.classList.toggle('hidden',!lowHpText);
+        if(lowHpText)foG320Write(lowHp,'textContent',lowHpText);
+
+        foG320Write(document.getElementById('fo-stamina-label'),'textContent',foRollUiText(player,droneSystem.isPlayerControlling()));
+        const spPct = Math.round((player.sp / player.maxSp) * 100);
+        document.getElementById('sp-value').textContent = `${spPct}%`;
+        document.getElementById('sp-bar').style.width = `${spPct}%`;
+
+        const cls = CLASSES[player.classId],slots=foFactionSlots(player.team,player.classId);
+        document.getElementById('hud-class-badge').textContent = cls.name;
+
+        [1, 2, 3, 4].forEach((s) => {
+          const box = document.getElementById(`slot-box-${s}`);
+          const nameEl = document.getElementById(`slot-name-${s}`);
+          const subEl = s === 4 ? document.getElementById('slot-sub-4') : null;
+          const wId = slots[s];
+          if(s===4)box.dataset.empty=wId?'0':'1';
+          if (!wId) {
+            nameEl.textContent = '—';
+            if (subEl) {
+              subEl.textContent = 'ÖZEL';
+              subEl.className = '';
+            }
+            box.style.opacity = '0.35';
+          } else if (wId === 'drone') {
+            const charges = droneSystem.getRemainingCharges('player');
+            const active = droneSystem.isPlayerControlling();
+            nameEl.textContent = 'DRONE';
+            if (subEl) {
+              if (active) {
+                subEl.textContent = 'AKTİF (0/1)';
+                subEl.className = 'text-cyan-300 font-extrabold';
+              } else if (charges > 0) {
+                subEl.textContent = 'HAZIR (1/1)';
+                subEl.className = 'text-emerald-400 font-extrabold';
+              } else {
+                subEl.textContent = 'KULLANILDI (0/1)';
+                subEl.className = 'text-amber-400 font-extrabold';
+              }
+            }
+            box.style.opacity = charges <= 0 && !active ? '0.68' : '1';
+          } else {
+            nameEl.textContent = WEAPONS[wId].slotName;
+            if (subEl) {
+              subEl.textContent = 'ÖZEL';
+              subEl.className = '';
+            }
+            box.style.opacity = '1';
+          }
+          if (player.slot === s) {
+            box.classList.add('border-amber-400/80');
+          } else {
+            box.classList.remove('border-amber-400/80');
+          }
+        });
+
+        const w = getCurrentWeapon();
+        if (w) {
+          document.getElementById('hud-weapon-name').textContent = w.name;
+          const ammo = player.ammoState[w.id] || { mag: w.magSize, reserve: w.reserveMax };
+          if (w.category === 'melee') {
+            document.getElementById('ammo-mag').textContent = '∞';
+            document.getElementById('ammo-reserve').textContent = '—';
+          } else if (w.category === 'drone') {
+            const charges = droneSystem.getRemainingCharges('player');
+            const active = droneSystem.isPlayerControlling();
+            if (active) {
+              document.getElementById('ammo-mag').textContent = 'AKTİF';
+              document.getElementById('ammo-reserve').textContent = '0/1';
+            } else if (charges > 0) {
+              document.getElementById('ammo-mag').textContent = 'HAZIR';
+              document.getElementById('ammo-reserve').textContent = '1/1';
+            } else {
+              document.getElementById('ammo-mag').textContent = 'KULLANILDI';
+              document.getElementById('ammo-reserve').textContent = foDroneUsedHint(matchState.mode);
+            }
+          } else if (w.category === 'grenade' || w.category === 'medkit' || w.category === 'claymore') {
+            document.getElementById('ammo-mag').textContent = ammo.mag;
+            document.getElementById('ammo-reserve').textContent = '0';
+          } else {
+            document.getElementById('ammo-mag').textContent = ammo.mag;
+            document.getElementById('ammo-reserve').textContent = ammo.reserve;
+          }
+        }
+
+      // FO_F316_BEGIN hud
+        // RD-041: share the same real faction loadout as the main HUD.
+        foF316ApplyHud(player,CLASSES,WEAPONS,droneSystem,document,slots);
+      // FO_F316_END hud
+      // FO_G320_BEGIN hud
+        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
+      // FO_G320_END hud
+      // FO_G324_BEGIN hud
+        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
+      // FO_G324_END hud
+        let zoneText = 'ORTA MEYDAN (MID)';
+        if (player.pos.z > 38) zoneText = 'ASKER ÜSSÜ (GÜNEY)';
+        else if (player.pos.z < -38) zoneText = 'MİLİS ÜSSÜ (KUZEY)';
+        else if (player.pos.x < -18) zoneText = 'BATI HATTI • ENDÜSTRİYEL DEPO';
+        else if (player.pos.x > 18) zoneText = 'DOĞU HATTI • AÇIK AVLU';
+        else if (player.pos.y > 2.2) zoneText = '2. KAT • KESKİN NİŞANCI BALKONU';
+        if(matchState.mode==='bomb'){
+          const site=FO_BOMB_SITES.find(p=>foBombInside(player,p));
+          zoneText=site?'BOMBA BÖLGESİ '+site.id:(player.pos.z>foWorldZ(39)?'ASKER ÜSSÜ':player.pos.z<-foWorldZ(39)?'MİLİS ÜSSÜ':'TERSANE');
+        }
+        if(isFoRescueMode())zoneText=Math.hypot(player.pos.x,player.pos.z-50)<6?'TAHLİYE BÖLGESİ':player.pos.z<-25?'KOĞUŞLAR':'CEZAEVİ';
+        document.getElementById('zone-indicator').textContent = zoneText;
+      }
+
+      // RD-038: relative radar colors remain; shape independently conveys allegiance.

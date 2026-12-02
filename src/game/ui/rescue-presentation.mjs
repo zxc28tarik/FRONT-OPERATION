@@ -27,3 +27,4 @@
         return {label:'ESİR '+saved+'/'+total+' · '+action,color,
           hint:state.ended?(rescue.reason||action):action,saved,total};
       }
+export { foG324RescuePresentation };

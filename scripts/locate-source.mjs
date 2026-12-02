@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readManifest,readPart} from './source-linker.mjs';
+import {readManifest,readPart,moduleImportPrefix} from './source-linker.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const manifest=readManifest(root);
@@ -33,11 +33,12 @@ const entries=manifest.parts.map(p=>{
   const text=readPart(root,manifest,p).toString('utf8');
   const raw=fs.readFileSync(path.join(root,p),'utf8');
   const footer=Object.hasOwn(manifest.moduleExports,p)?'export { '+manifest.moduleExports[p].join(', ')+' };\n':'';
-  const body=footer?raw.slice(0,-footer.length):raw;
+  const imports=moduleImportPrefix(manifest,p);
+  const body=raw.slice(imports.length,footer?raw.length-footer.length:raw.length);
   const start=generatedLine;
   generatedLine+=countNewlines(text);
   const end=text.length?generatedLine-(text.endsWith('\n')?1:0):start-1;
-  return {p,body,start,end,bytes:Buffer.byteLength(body),prefix:manifest.isolatedModules.includes(p)?2:0};
+  return {p,body,start,end,bytes:Buffer.byteLength(body),prefix:manifest.isolatedModules.includes(p)?2:0,importLines:countNewlines(imports)};
 });
 const selected=entries.filter(e=>!area||e.p===area||e.p.startsWith(area+'/'));
 if(!selected.length)fail('No registered source in area '+area);
@@ -55,7 +56,7 @@ if(mode==='--list'){
   show(hits.map(e=>{
     const sourceLine=n-e.start-e.prefix+1;
     const lines=countNewlines(e.body)+(e.body&&!e.body.endsWith('\n')?1:0);
-    return sourceLine>=1&&sourceLine<=lines?e.p+':'+sourceLine:e.p+' (generated linker boundary)';
+    return sourceLine>=1&&sourceLine<=lines?e.p+':'+(sourceLine+e.importLines):e.p+' (generated linker boundary)';
   }));
 }else{
   if(!/^[A-Za-z_$][\w$]*$/.test(value))fail('Symbol must be a JavaScript identifier');
@@ -68,7 +69,7 @@ if(mode==='--list'){
     for(let i=0;i<lines.length;i++){
       if(token.test(lines[i])){
         const definition=declaration.test(lines[i]);
-        hits.push({definition,row:e.p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate')});
+        hits.push({definition,row:e.p+':'+(i+1+e.importLines)+'\t'+(definition?'declaration candidate':'reference candidate')});
       }
     }
   }

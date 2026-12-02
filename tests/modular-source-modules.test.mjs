@@ -204,7 +204,7 @@ test('Pointer drag state is independent in native and generated runtime modules'
   }
 });
 test('Input files retain explicit ordered responsibilities and one pointer state owner',()=>{
-  const files=['input','class-menu','keyboard','pointer','touch'].map(n=>'src/game/player/'+n+'.js.part');
+  const files=['input.js.part','class-menu-presentation.mjs','class-menu.js.part','keyboard.js.part','pointer.js.part','touch.js.part'].map(n=>'src/game/player/'+n);
   const first=m.parts.indexOf(files[0]);assert.deepEqual(m.parts.slice(first,first+files.length),files);
   const html=fs.readFileSync(path.join(root,m.output),'utf8');
   assert(!/\b(?:isDraggingLook|prevDragX|prevDragY)\b/.test(html));
