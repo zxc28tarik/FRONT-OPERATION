@@ -9,7 +9,9 @@ const uiModules=[
   "src/game/ui/rescue-presentation.mjs",
   "src/game/ui/result-presentation.mjs",
   "src/game/ui/hud-context.mjs",
-  "src/game/player/class-menu-presentation.mjs"
+  "src/game/player/class-menu-presentation.mjs",
+  "src/game/player/class-menu-controller.mjs",
+  "src/game/core/boot-status.mjs"
 ];
 export function legacyUiFixture(html){
   const m=readManifest(root);

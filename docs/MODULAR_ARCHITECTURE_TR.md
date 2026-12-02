@@ -114,3 +114,7 @@ Manifest moduleImports kaydı, native modüllerin açık import bağlantıların
 
 ### MOD05B — UI runtime izolasyonu
 8 UI/presentation native modülü isolatedModules kapsamına alındı. Linker import edilen sembolleri açık closure parametreleri ile geçirir; bağımlılıksız mevcut wrapper biçimi aynıdır. Runtime scope 7→15; config eski fixture sınırları nedeniyle ortak kapsamda kalır. HTML mevcut modül gövdelerinin wrapper eklenmiş biçimidir; gövde mantığı değiştirilmedi. Tarihsel REDESIGN fixture'ları kesin üretilmiş modül gövdesini kullanacak şekilde uyarlanır; gerçek HTML syntax kontrolleri ve mevcut koşullar korunur. Yeni test paketi eklenmedi, CI beklenmedi.
+
+
+### MOD05C — UI controller ve platform servisleri
+class-menu-controller.mjs sınıf menüsü DOM çizimi, sekme event'leri, faction picker ve caption işlerini açık bağımlılıklarla kapsüller. Mevcut dış fonksiyon adları ve modeSelect uyumluluğu korunur. boot-status.mjs başlangıç hata mesajını, viewport.mjs pencere boyutu/render güncellemesini bağımsızlaştırır. Üç modül runtime izoledir; mevcut UI metin ve mantığı taşınmış, oyun kuralı değiştirilmemiştir. Config runtime izolasyonu eski HTML fixture'ları henüz tam taranmadığı için ertelenmiştir. Eski fixture'larda UI modül gövdesi açma listesi ve kaynak sırası beklentisi uyarlanır; yeni test paketi eklenmedi, CI beklenmedi.

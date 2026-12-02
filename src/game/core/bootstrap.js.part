@@ -1,13 +1,2 @@
     (function () {
       'use strict';
-      function foBootFailureReason(threeReady,styleFailed){
-        return !threeReady?'Oyun motoru yüklenemedi. İnternet bağlantısını kontrol et.':styleFailed?'Arayüz kaynağı yüklenemedi. İnternet bağlantısını kontrol et.':'';
-      }
-      function foShowBootFailure(message){
-        document.getElementById('fo-boot-error-text').textContent=message;
-        document.getElementById('fo-boot-error').style.display='flex';
-        document.getElementById('btn-deploy').disabled=true;
-      }
-      const foBootReason=foBootFailureReason(typeof THREE!=='undefined',!!window.foBootStyleFailed);
-      if(foBootReason){foShowBootFailure(foBootReason);return;}
-

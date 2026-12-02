@@ -16,6 +16,8 @@
     "src/shell/body/03-pause-and-scoreboard.html.part",
     "src/shell/body/04-class-menu.html.part",
     "src/game/core/bootstrap.js.part",
+    "src/game/core/boot-status.mjs",
+    "src/game/core/boot-status-wiring.js.part",
     "src/game/ui/menu-state.mjs",
     "src/game/ui/menu-state-wiring.js.part",
     "src/game/config/definitions.mjs",
@@ -130,10 +132,13 @@
     "src/game/player/touch-state-wiring.js.part",
     "src/game/player/input.js.part",
     "src/game/player/class-menu-presentation.mjs",
+    "src/game/player/class-menu-controller.mjs",
     "src/game/player/class-menu.js.part",
     "src/game/player/keyboard.js.part",
     "src/game/player/pointer.js.part",
     "src/game/player/touch.js.part",
+    "src/game/rendering/viewport.mjs",
+    "src/game/player/viewport-wiring.js.part",
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
     "src/game/core/frame-service.mjs",
@@ -211,6 +216,15 @@
       "foPreviewRoleCount",
       "foDroneUsedHint",
       "foFactionLoadoutNote"
+    ],
+    "src/game/player/class-menu-controller.mjs": [
+      "createClassMenuController"
+    ],
+    "src/game/core/boot-status.mjs": [
+      "foBootFailureReason"
+    ],
+    "src/game/rendering/viewport.mjs": [
+      "resizeViewport"
     ]
   },
   "isolatedModules": [
@@ -228,7 +242,10 @@
     "src/game/ui/rescue-presentation.mjs",
     "src/game/ui/result-presentation.mjs",
     "src/game/ui/hud-context.mjs",
-    "src/game/player/class-menu-presentation.mjs"
+    "src/game/player/class-menu-presentation.mjs",
+    "src/game/player/class-menu-controller.mjs",
+    "src/game/core/boot-status.mjs",
+    "src/game/rendering/viewport.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -274,6 +291,25 @@
       }
     ],
     "src/game/ui/hud-context.mjs": [
+      {
+        "from": "src/game/ui/dom-write.mjs",
+        "names": [
+          "foG320Write"
+        ]
+      }
+    ],
+    "src/game/player/class-menu-controller.mjs": [
+      {
+        "from": "src/game/player/class-menu-presentation.mjs",
+        "names": [
+          "CLASS_MENU_DESCRIPTIONS",
+          "CLASS_MENU_WEAPON_LABELS",
+          "foFactionRoleText",
+          "foClassModeText",
+          "foPreviewRoleCount",
+          "foFactionLoadoutNote"
+        ]
+      },
       {
         "from": "src/game/ui/dom-write.mjs",
         "names": [

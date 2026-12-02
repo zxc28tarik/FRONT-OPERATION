@@ -39,3 +39,5 @@ MOD04E-2: Önce `node scripts/locate-source.mjs --symbol NAME --area ui` gibi da
 MOD05A: Native moduleImports, kayıtlı bağımlılık ve kesin import prefix sözleşmesidir. Native UI modüllerini doğrudan import et; dağıtımda sıralı linker import/export satırlarını çıkarır. Eski ortak runtime scope korunur. locate-source import satırlarını hesaba katar.
 
 MOD05B: UI modülleri runtime closure içinde; import bağımlılıkları açık parametrelerdir. Tarihsel UI snippet fixture yalnız doğrulanmış wrapper gövdelerini açar; gerçek HTML syntax ve diğer kontroller korunur.
+
+MOD05C: Sınıf menüsü DOM controller, boot-status ve viewport servisleri izole modüllerdir. Config runtime closure ertelenmiştir; mevcut UI dış fonksiyonları uyumluluk girişleridir.

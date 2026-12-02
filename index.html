@@ -1084,9 +1084,14 @@
   <script>
     (function () {
       'use strict';
+      // FO_MODULE_SCOPE_BEGIN
+      const { foBootFailureReason } = (() => {
       function foBootFailureReason(threeReady,styleFailed){
         return !threeReady?'Oyun motoru yüklenemedi. İnternet bağlantısını kontrol et.':styleFailed?'Arayüz kaynağı yüklenemedi. İnternet bağlantısını kontrol et.':'';
       }
+      return { foBootFailureReason };
+      })();
+      // FO_MODULE_SCOPE_END
       function foShowBootFailure(message){
         document.getElementById('fo-boot-error-text').textContent=message;
         document.getElementById('fo-boot-error').style.display='flex';
@@ -21596,7 +21601,10 @@ return {createExperimentalRig,createAdaptiveRigController};
       return { CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foDroneUsedHint, foFactionLoadoutNote };
       })();
       // FO_MODULE_SCOPE_END
-      function updateClassMenuPreview() {
+      // FO_MODULE_SCOPE_BEGIN
+      const { createClassMenuController } = ((CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write) => {
+      function createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel}){
+      function renderPreview() {
         const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];
         const previewTeam=document.querySelector('input[name="fo-faction"]:checked')?.value||player.team;
         const slotsByTeam=foFactionSlots(previewTeam,foMenuState.selectedClass);
@@ -21624,7 +21632,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           slots.appendChild(item);
         }
       }
-      function selectMenuClass(card) {
+      function select(card) {
         if (!card || !CLASS_MENU_DESCRIPTIONS[card.dataset.class]) return;
         document.querySelectorAll('.class-card').forEach((other) => {
           const active = other === card;
@@ -21634,47 +21642,67 @@ return {createExperimentalRig,createAdaptiveRigController};
         });
         foMenuState.selectedClass = card.dataset.class;
         document.getElementById('class-detail').setAttribute('aria-labelledby', card.id);
-        updateClassMenuPreview();
+        renderPreview();
       }
 
       const classTabs = Array.from(document.querySelectorAll('.class-card'));
       classTabs.forEach((card, index) => {
-        card.addEventListener('click', () => selectMenuClass(card));
+        card.addEventListener('click', () => select(card));
         card.addEventListener('keydown', (e) => {
           if (e.code === 'Enter' || e.code === 'Space') {
             e.preventDefault();
-            selectMenuClass(card);
+            select(card);
           } else if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.code)) {
             e.preventDefault();
             const nextIndex = e.code === 'Home' ? 0 : e.code === 'End' ? classTabs.length - 1
               : (index + (e.code === 'ArrowRight' ? 1 : -1) + classTabs.length) % classTabs.length;
-            selectMenuClass(classTabs[nextIndex]);
+            select(classTabs[nextIndex]);
             classTabs[nextIndex].focus();
           }
         });
       });
-      updateClassMenuPreview();
+      renderPreview();
 
       // FO_FACTION01 team preview; changing factions is allowed only before a new round.
       const foFactionPicker=document.getElementById('fo-faction-picker');
-      function foFactionPickerVisible(show){
+      function showFactionPicker(show){
         foFactionPicker.style.display=show?'flex':'none';
         const current=document.querySelector('input[name="fo-faction"]:checked')?.value;
         document.getElementById('fo-faction-blue-label').style.borderColor=current==='blue'?'#81b8d3':'#4e5961';
         document.getElementById('fo-faction-red-label').style.borderColor=current==='red'?'#dba17f':'#4e4944';
       }
       document.querySelectorAll('input[name="fo-faction"]').forEach(input=>
-        input.addEventListener('change',()=>{foFactionPickerVisible(true);updateClassMenuPreview();if(matchState.ended)foRefreshRematchLabel();}));
-      foFactionPickerVisible(true);
+        input.addEventListener('change',()=>{showFactionPicker(true);renderPreview();if(matchState.ended)foRefreshRematchLabel();}));
+      showFactionPicker(true);
       const foModeSelect=document.getElementById('fo-game-mode');
-      function refreshMapMenuCaption(){
+      function refreshCaption(){
         document.querySelector('.fo-map-caption').textContent=foMapName(foModeSelect.value)+' • 6V6';
         for(const team of ['blue','red'])foG320Write(document.getElementById('fo-role-'+team),'textContent',foFactionRoleText(foModeSelect.value,team));
-        updateClassMenuPreview();
+        renderPreview();
         if(matchState.ended)foRefreshRematchLabel();
       }
-      foModeSelect.addEventListener('change',refreshMapMenuCaption);
-      refreshMapMenuCaption();
+      foModeSelect.addEventListener('change',refreshCaption);
+      refreshCaption();
+        return Object.freeze({renderPreview,select,showFactionPicker,refreshCaption,modeSelect:foModeSelect});
+      }
+
+      return { createClassMenuController };
+      })(CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote, foG320Write);
+      // FO_MODULE_SCOPE_END
+      function updateClassMenuPreview() {
+        return foClassMenuController.renderPreview();
+      }
+      function selectMenuClass(card) {
+        return foClassMenuController.select(card);
+      }
+      function foFactionPickerVisible(show){
+        return foClassMenuController.showFactionPicker(show);
+      }
+      function refreshMapMenuCaption(){
+        return foClassMenuController.refreshCaption();
+      }
+      const foClassMenuController=createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel});
+      const foModeSelect=foClassMenuController.modeSelect;
       document.getElementById('btn-deploy').addEventListener('click', (e) => {
         if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
           resumeFromPause();return;
@@ -22161,7 +22189,9 @@ return {createExperimentalRig,createAdaptiveRigController};
         if (droneSystem.isPlayerControlling()) droneSystem.handlePlayerSpotKey();
       });
 
-      window.addEventListener('resize', () => {
+      // FO_MODULE_SCOPE_BEGIN
+      const { resizeViewport } = (() => {
+      function resizeViewport(window,camera,renderer,currentViewmodelMesh,foMilis07ApplyPortraitFit){
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -22169,6 +22199,13 @@ return {createExperimentalRig,createAdaptiveRigController};
         if(currentViewmodelMesh?.userData?.foMilisModelId)
           foMilis07ApplyPortraitFit(
             currentViewmodelMesh,currentViewmodelMesh.userData.foMilisModelId);
+      }
+
+      return { resizeViewport };
+      })();
+      // FO_MODULE_SCOPE_END
+      window.addEventListener('resize', () => {
+        resizeViewport(window,camera,renderer,currentViewmodelMesh,foMilis07ApplyPortraitFit);
       });
 
       // =========================================================================
