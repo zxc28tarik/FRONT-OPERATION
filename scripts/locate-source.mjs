@@ -8,13 +8,13 @@ const manifest=readManifest(root);
 const args=process.argv.slice(2);
 function fail(message){
   console.error(message);
-  console.error('Usage: node scripts/locate-source.mjs --list | --symbol NAME | --line N | --deps [--area PATH] [--definitions] [--limit N]');
+  console.error('Usage: node scripts/locate-source.mjs --list | --symbol NAME | --line N | --deps | --shared [--area PATH] [--definitions] [--context N] [--limit N]');
   process.exit(2);
 }
-let mode=null,value=null,area='',limit=30,definitionsOnly=false;
+let mode=null,value=null,area='',limit=30,definitionsOnly=false,context=0;
 for(let i=0;i<args.length;i++){
   const arg=args[i];
-  if(['--list','--symbol','--line','--deps'].includes(arg)){
+  if(['--list','--symbol','--line','--deps','--shared'].includes(arg)){
     if(mode)fail('Choose one search mode');
     mode=arg;
     if(arg==='--symbol'||arg==='--line'){
@@ -29,12 +29,15 @@ for(let i=0;i<args.length;i++){
     else if(!area.startsWith('src/'))area='src/game/'+area;
   }else if(arg==='--definitions'){
     definitionsOnly=true;
+  }else if(arg==='--context'){
+    context=Number(args[++i]);if(!Number.isSafeInteger(context)||context<0||context>10)fail('Context must be 0–10');
   }else if(arg==='--limit'){
     limit=Number(args[++i]);if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail('Limit must be 1–500');
   }else fail('Unknown argument: '+arg);
 }
 if(!mode)fail('Choose a search mode');
 if(definitionsOnly&&mode!=='--symbol')fail('--definitions requires --symbol');
+if(context&&mode!=='--symbol')fail('--context requires --symbol');
 const selected=manifest.parts.filter(p=>!area||p===area||p.startsWith(area+'/'));
 if(!selected.length)fail('No registered source in area '+area);
 const selectedSet=new Set(selected);
@@ -58,6 +61,22 @@ if(mode==='--list'){
   }
   console.log('Declared native-module imports only; shared-scope references and injected dependencies require source inspection.');
   show(rows);
+}else if(mode==='--shared'){
+  // Parse the actual linked JS, not the generated HTML. Existing TypeScript
+  // dependency analysis is loaded only for this opt-in source query.
+  let result;
+  try{
+    const {analyzeManifest}=await import('./analyze-modular-dependencies.mjs');
+    result=analyzeManifest(root,manifest);
+  }catch(error){
+    console.error('Shared-scope lookup unavailable: '+error.message);
+    console.error('Use the existing TypeScript analysis dependency or --deps for manifest-only edges.');
+    process.exit(1);
+  }
+  const edges=result.edges.filter(e=>selectedSet.has(e.from)||selectedSet.has(e.to))
+    .sort((a,b)=>b.references-a.references||a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
+  console.log('Shared binding references (consumer -> owner); not a runtime execution graph.');
+  show(edges.map(e=>e.from+' -> '+e.to+'\n  '+e.symbols.join(', ')+' | '+e.references+' refs; '+e.writes+' writes; '+e.outsideFunction+' outside function'));
 }else if(mode==='--line'){
   // Only line mapping needs preceding generated source lengths.
   const n=Number(value);
@@ -94,7 +113,12 @@ if(mode==='--list'){
     const lines=fs.readFileSync(path.join(root,p),'utf8').split('\n');
     for(let i=0;i<lines.length;i++)if(token.test(lines[i])){
       const definition=declaration.test(lines[i])||destructuring.test(lines[i]);
-      if(!definitionsOnly||definition)hits.push({definition,row:p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate')});
+      if(!definitionsOnly||definition){
+        const row=p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate');
+        const excerpt=context?lines.slice(Math.max(0,i-context),i+context+1)
+          .map((line,j)=>'  '+(Math.max(0,i-context)+j+1)+': '+line).join('\n'):'';
+        hits.push({definition,row:excerpt?row+'\n'+excerpt:row});
+      }
     }
   }
   hits.sort((a,b)=>Number(b.definition)-Number(a.definition));

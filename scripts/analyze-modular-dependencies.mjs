@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const ts = require(process.env.FO_TYPESCRIPT_PATH || 'typescript');
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-function analyze(parts) {
+export function analyze(parts) {
   let offset = 0;
   const ranges = parts.map(({path, text, sourceLineOffset=0}) => {
     const start = offset;
@@ -139,21 +139,32 @@ function analyze(parts) {
   return {parser:ts.version,parts:names.map(p=>({path:p,bindings:entries.filter(s=>s.definitions.some(d=>d.part===p)).length,outgoing:graph.filter(e=>e.from===p).length,incoming:graph.filter(e=>e.to===p).length})),bindingCount:entries.length,ambiguousOwners:entries.filter(s=>new Set(s.definitions.map(d=>d.part)).size>1).map(s=>s.name),edges:graph,cycles,externalReferences:[...external.values()],symbols:entries};
 }
 
-const fixture=analyze([{path:'one',text:'(function(){ const state={n:0}; function read(){return state.n;}\n'},{path:'two',text:'function change(){state.n++;return read();} function shadow(state){return state.n;} change();})();'}]);
-assert.equal(fixture.bindingCount,4);
-assert.equal(fixture.edges.length,1);
-assert.deepEqual(fixture.edges[0].symbols,['read','state']);
-assert.equal(fixture.edges[0].references,2);
-assert.equal(fixture.edges[0].writes,1);
-assert.equal(fixture.cycles.length,0);
+export function analyzeManifest(sourceRoot, manifest=readManifest(sourceRoot)) {
+  const parts=manifest.parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).map(p=>({
+    path:p,
+    text:readPart(sourceRoot,manifest,p).toString('utf8'),
+    sourceLineOffset:(moduleImportPrefix(manifest,p).match(/\n/g)||[]).length-(manifest.isolatedModules.includes(p)?2:0)
+  }));
+  return analyze(parts);
+}
 
-const manifest=readManifest(root);
-const parts=manifest.parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).map(p=>({path:p,text:readPart(root,manifest,p).toString('utf8'),sourceLineOffset:(moduleImportPrefix(manifest,p).match(/\n/g)||[]).length-(manifest.isolatedModules.includes(p)?2:0)}));
-const result=analyze(parts);
-assert.equal(result.parts.length,parts.length);
-assert(result.bindingCount>0 && result.edges.length>0,'Empty dependency inventory');
-const dest=process.argv[2];
-if(!dest) throw Error('Usage: node scripts/analyze-modular-dependencies.mjs OUTPUT.json');
-fs.mkdirSync(path.dirname(path.resolve(dest)),{recursive:true});
-fs.writeFileSync(dest,JSON.stringify(result,null,2)+'\n');
-console.log(JSON.stringify({parts:result.parts.length,bindings:result.bindingCount,edges:result.edges.length,cycles:result.cycles,ambiguousOwners:result.ambiguousOwners,output:dest},null,2));
+// Keep the historical standalone CLI and fixture out of imported source-navigation queries.
+if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const fixture=analyze([{path:'one',text:'(function(){ const state={n:0}; function read(){return state.n;}\n'},{path:'two',text:'function change(){state.n++;return read();} function shadow(state){return state.n;} change();})();'}]);
+  assert.equal(fixture.bindingCount,4);
+  assert.equal(fixture.edges.length,1);
+  assert.deepEqual(fixture.edges[0].symbols,['read','state']);
+  assert.equal(fixture.edges[0].references,2);
+  assert.equal(fixture.edges[0].writes,1);
+  assert.equal(fixture.cycles.length,0);
+  
+  const result=analyzeManifest(root);
+  assert.equal(result.parts.length,readManifest(root).parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).length);
+  
+  assert(result.bindingCount>0 && result.edges.length>0,'Empty dependency inventory');
+  const dest=process.argv[2];
+  if(!dest) throw Error('Usage: node scripts/analyze-modular-dependencies.mjs OUTPUT.json');
+  fs.mkdirSync(path.dirname(path.resolve(dest)),{recursive:true});
+  fs.writeFileSync(dest,JSON.stringify(result,null,2)+'\n');
+  console.log(JSON.stringify({parts:result.parts.length,bindings:result.bindingCount,edges:result.edges.length,cycles:result.cycles,ambiguousOwners:result.ambiguousOwners,output:dest},null,2));
+}

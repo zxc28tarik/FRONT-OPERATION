@@ -33,7 +33,10 @@ Oynamak için `index.html` dosyasını WebGL destekli tarayıcıda aç. Pointer 
 node scripts/locate-source.mjs --list --area player
 node scripts/locate-source.mjs --symbol createFrameClock --area core --definitions
 node scripts/locate-source.mjs --deps --area ui
+node scripts/locate-source.mjs --symbol createFrameClock --area core --context 2
 ```
+
+Ortak kapsam bağlantılarını doğrudan incelemek için mevcut TypeScript analiz bağımlılığı erişilebilir olduğunda `node scripts/locate-source.mjs --shared --area ui --limit 15` kullan. Bu isteğe bağlı arama rapor dosyası üretmez; normal aramalar ek npm bağımlılığı gerektirmez.
 
 ## Oynanabilir çıktı
 
