@@ -1,3 +1,5 @@
+> **Tarihsel kayıt — güncel talimat değildir.** Bu belgedeki sürüm, dosya yolu, bekleyen aşama ve test şartları yazıldığı tarihe aittir. Güncel kurallar için [AGENTS.md](../AGENTS.md), kaynak düzeni için [README.md](../README.md) ve [src/AGENTS.md](../src/AGENTS.md) kullan.
+
 # MOD03B — Çalışma zamanı kapsam izolasyonu
 
 MOD03A bağımsız modül testleri ve genel CI PASS: 46837797262; AST CI PASS: 46837797428. MOD03B: config ve timing kaynaklarının mevcut gövdeleri değiştirilmeden ayrı closure içinde çalıştırılır. Manifest v3 yalnız açık export isimlerini legacy oyun kapsamına bağlar. Oyun verisi nesne kimlikleri, başlatma sırası ve mevcut çağrı isimleri korunur. Native ESM kaynaklar hâlâ doğrudan import edilebilir. Yeni runtime bağımlılığı yoktur. Bu kontrollü closure linker genel ESM bundler değildir.

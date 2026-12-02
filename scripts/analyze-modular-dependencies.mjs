@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import { readManifest, readPart } from './source-linker.mjs';
+import { readManifest, readPart, moduleImportPrefix } from './source-linker.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require(process.env.FO_TYPESCRIPT_PATH || 'typescript');
@@ -11,10 +11,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 function analyze(parts) {
   let offset = 0;
-  const ranges = parts.map(({path, text}) => {
+  const ranges = parts.map(({path, text, sourceLineOffset=0}) => {
     const start = offset;
     offset += text.length;
-    return {path, text, start, end: offset};
+    return {path, text, start, end: offset,sourceLineOffset};
   });
   const code = parts.map(p => p.text).join('');
   const file = '/fo-analysis.js';
@@ -38,7 +38,7 @@ function analyze(parts) {
     const pos = node.getStart(source);
     const p = ranges.find(r => pos >= r.start && pos < r.end);
     if(!p) throw Error('No source range for '+pos);
-    return {part:p.path, line:1+code.slice(p.start,pos).split('\n').length-1};
+    return {part:p.path, line:Math.max(1,code.slice(p.start,pos).split('\n').length+p.sourceLineOffset)};
   }
   const symbols = new Map(), declarations = new Set();
   function bind(name, kind) {
@@ -148,7 +148,7 @@ assert.equal(fixture.edges[0].writes,1);
 assert.equal(fixture.cycles.length,0);
 
 const manifest=readManifest(root);
-const parts=manifest.parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).map(p=>({path:p,text:readPart(root,manifest,p).toString('utf8')}));
+const parts=manifest.parts.filter(p=>p.endsWith('.js.part')||p.endsWith('.mjs')).map(p=>({path:p,text:readPart(root,manifest,p).toString('utf8'),sourceLineOffset:(moduleImportPrefix(manifest,p).match(/\n/g)||[]).length-(manifest.isolatedModules.includes(p)?2:0)}));
 const result=analyze(parts);
 assert.equal(result.parts.length,parts.length);
 assert(result.bindingCount>0 && result.edges.length>0,'Empty dependency inventory');

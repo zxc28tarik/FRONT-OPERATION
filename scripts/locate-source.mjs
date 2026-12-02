@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readManifest,readPart,moduleImportPrefix} from './source-linker.mjs';
+import {readManifest,readPart,readSourcePart} from './source-linker.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const manifest=readManifest(root);
 const args=process.argv.slice(2);
 function fail(message){
   console.error(message);
-  console.error('Usage: node scripts/locate-source.mjs --list | --symbol NAME | --line N | --deps [--area PATH] [--limit N]');
+  console.error('Usage: node scripts/locate-source.mjs --list | --symbol NAME | --line N | --deps [--area PATH] [--definitions] [--limit N]');
   process.exit(2);
 }
-let mode=null,value=null,area='',limit=30;
+let mode=null,value=null,area='',limit=30,definitionsOnly=false;
 for(let i=0;i<args.length;i++){
   const arg=args[i];
   if(['--list','--symbol','--line','--deps'].includes(arg)){
@@ -24,11 +24,14 @@ for(let i=0;i<args.length;i++){
     area=args[++i];if(!area||area.startsWith('--'))fail('Missing area');
     area=area.replace(/\\/g,'/').replace(/^\.\/|\/$/g,'');
     if(!area.startsWith('src/'))area='src/game/'+area;
+  }else if(arg==='--definitions'){
+    definitionsOnly=true;
   }else if(arg==='--limit'){
     limit=Number(args[++i]);if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail('Limit must be 1–500');
   }else fail('Unknown argument: '+arg);
 }
 if(!mode)fail('Choose a search mode');
+if(definitionsOnly&&mode!=='--symbol')fail('--definitions requires --symbol');
 const selected=manifest.parts.filter(p=>!area||p===area||p.startsWith(area+'/'));
 if(!selected.length)fail('No registered source in area '+area);
 const selectedSet=new Set(selected);
@@ -62,13 +65,12 @@ if(mode==='--list'){
     const next=start+countNewlines(linked);
     const end=linked.length?next-(linked.endsWith('\n')?1:0):start-1;
     if(n>=start&&n<=end&&selectedSet.has(p)){
-      const imports=moduleImportPrefix(manifest,p),prefix=manifest.isolatedModules.includes(p)?2:0;
-      const raw=fs.readFileSync(path.join(root,p),'utf8');
-      const footer=manifest.moduleExports[p]?'export { '+manifest.moduleExports[p].join(', ')+' };\n':'';
-      const body=raw.slice(imports.length,raw.length-footer.length);
+      const {body:bytes,importLines}=readSourcePart(root,manifest,p);
+      const prefix=manifest.isolatedModules.includes(p)?2:0;
+      const body=bytes.toString('utf8');
       const sourceLine=n-start-prefix+1;
       const lines=countNewlines(body)+(body&&!body.endsWith('\n')?1:0);
-      hit=sourceLine>=1&&sourceLine<=lines?p+':'+(sourceLine+countNewlines(imports)):p+' (generated linker boundary)';
+      hit=sourceLine>=1&&sourceLine<=lines?p+':'+(sourceLine+importLines):p+' (generated linker boundary)';
       break;
     }
     start=next;
@@ -81,15 +83,19 @@ if(mode==='--list'){
   const token=new RegExp('(^|[^\\w$])'+escaped+'(?![\\w$])');
   const declaration=new RegExp('\\b(?:function|class|const|let|var)\\s+'+escaped+'(?![\\w$])');
   const hits=[];
-  // Narrow searches read only the selected source paths, once each.
-  for(const p of selected){
+  // Exact exported names can locate an owner without scanning unrelated files.
+  const owners=selected.filter(p=>manifest.moduleExports[p]?.includes(value));
+  const candidates=definitionsOnly&&owners.length?owners:selected;
+  for(const p of candidates){
     const lines=fs.readFileSync(path.join(root,p),'utf8').split('\n');
     for(let i=0;i<lines.length;i++)if(token.test(lines[i])){
       const definition=declaration.test(lines[i]);
-      hits.push({definition,row:p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate')});
+      if(!definitionsOnly||definition)hits.push({definition,row:p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate')});
     }
   }
   hits.sort((a,b)=>Number(b.definition)-Number(a.definition));
-  if(!hits.length){console.error('No textual matches for '+value);process.exitCode=1;}
+  if(definitionsOnly&&owners.length&&!hits.length){
+    show(owners.map(p=>p+'\tdeclared export; inspect source binding'));
+  }else if(!hits.length){console.error('No textual matches for '+value);process.exitCode=1;}
   show(hits.map(x=>x.row));
 }

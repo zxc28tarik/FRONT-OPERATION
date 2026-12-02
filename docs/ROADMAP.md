@@ -1,3 +1,5 @@
+> **Tarihsel kayıt — güncel talimat değildir.** Bu belgedeki sürüm, dosya yolu, bekleyen aşama ve test şartları yazıldığı tarihe aittir. Güncel kurallar için [AGENTS.md](../AGENTS.md), kaynak düzeni için [README.md](../README.md) ve [src/AGENTS.md](../src/AGENTS.md) kullan.
+
 # FRONT OPERATION — Sürüm ve teslim planı
 
 ## Mevcut ana sürüm: V24

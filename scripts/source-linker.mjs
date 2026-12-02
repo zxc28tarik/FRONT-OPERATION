@@ -35,15 +35,18 @@ export function readManifest(root) {
   }
   return m;
 }
-export function readPart(root,m,p){
+export function readSourcePart(root,m,p){
   if(!m.parts.includes(p))throw Error('Unregistered part: '+p);
   const data=fs.readFileSync(path.join(root,p));
-  if(!Object.hasOwn(m.moduleExports,p))return data;
+  if(!Object.hasOwn(m.moduleExports,p))return {body:data,importLines:0};
   const footer=Buffer.from('export { '+m.moduleExports[p].join(', ')+' };\n','utf8');
   if(!data.subarray(-footer.length).equals(footer))throw Error('Export footer mismatch: '+p);
   const prefix=Buffer.from(moduleImportPrefix(m,p),'utf8');
   if(!data.subarray(0,prefix.length).equals(prefix)||data.length<prefix.length+footer.length)throw Error('Import prefix mismatch: '+p);
-  const body=data.subarray(prefix.length,data.length-footer.length);
+  return {body:data.subarray(prefix.length,data.length-footer.length),importLines:(prefix.toString('utf8').match(/\n/g)||[]).length};
+}
+export function readPart(root,m,p){
+  const {body}=readSourcePart(root,m,p);
   if(!m.isolatedModules.includes(p))return body;
   const names=m.moduleExports[p].join(', ');
   const imports=(m.moduleImports[p]||[]).flatMap(entry=>entry.names).join(', ');

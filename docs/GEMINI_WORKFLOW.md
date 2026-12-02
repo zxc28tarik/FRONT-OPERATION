@@ -1,3 +1,5 @@
+> **Tarihsel kayıt — güncel talimat değildir.** Bu belgedeki sürüm, dosya yolu, bekleyen aşama ve test şartları yazıldığı tarihe aittir. Güncel kurallar için [AGENTS.md](../AGENTS.md), kaynak düzeni için [README.md](../README.md) ve [src/AGENTS.md](../src/AGENTS.md) kullan.
+
 # Gemini + ChatGPT + GitHub geliştirme kuralları
 
 1. **Gemini**, `index.html` kaynak kodunda yalnızca açıkça istenen değişiklikleri yapar. Oyunu baştan yazmaz.

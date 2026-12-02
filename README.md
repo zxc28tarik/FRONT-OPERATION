@@ -31,13 +31,15 @@ Oynamak için `index.html` dosyasını WebGL destekli tarayıcıda aç. Pointer 
 
 ```sh
 node scripts/locate-source.mjs --list --area player
-node scripts/locate-source.mjs --symbol createFrameClock --area core
+node scripts/locate-source.mjs --symbol createFrameClock --area core --definitions
 node scripts/locate-source.mjs --deps --area ui
 ```
 
 Dağıtım aracı: `node scripts/build-game.mjs --write`; karşılaştırma: `--check`. Bunlar normal geliştirmede kullanılabilir, ancak mevcut mimari çalışmasında kullanıcı talimatıyla çalıştırılmıyor.
 
 ## Codex
+
+Ortak durum: `core/frame-clock.mjs`, `player/pointer-touch-state.mjs`; arayüz yardımcıları: `ui/ui-helpers.mjs`; materyal ve doku kaynakları: `rendering/textures/map-surface-finish.mjs`, `rendering/textures/texture-maps.mjs` (yollar `src/game/` altında). Eski ayrı dosya adları tarihsel kayıtlarda kalabilir; güncel yolları manifestten bul.
 
 [AGENTS.md](AGENTS.md) ve [src/AGENTS.md](src/AGENTS.md) güncel çalışma kurallarıdır. Gerektiğinde [kararlar](docs/DECISIONS.md) ve [mimari](docs/MODULAR_ARCHITECTURE_TR.md) üzerinden ayrıntılara ulaş. `docs/`, `references/`, `modules/`, `prompts/` geçmiş kararları ve referansları korur; otomatik olarak okunmaz. `scripts/`, `tests/`, `.github/` mevcut araçlar ve doğrulama altyapısıdır.
 
