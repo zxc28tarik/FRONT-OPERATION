@@ -21325,7 +21325,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         resetTouchControls();
       }
       function resetPausedInputs() {
-        foTimeDebt=0;lastFrameTime=performance.now();
+        foFrameClock.resetTiming();
         clearGameplayInputs();
       }
       function updatePauseSummary() {
@@ -22077,10 +22077,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       // =========================================================================
       // 18. MAIN GAME LOOP & INITIALIZATION
       // =========================================================================
-      let lastFrameTime = performance.now();
-      let hudSyncTimer = 0;
-      let foClockVisibilityChanged=false,foTimeDebt=0;
-      document.addEventListener('visibilitychange',()=>{foClockVisibilityChanged=true;});
+      const foInitialFrameTime=performance.now();
       // FO_MODULE_SCOPE_BEGIN
       const { foMatchElapsed, foFrameBudget } = (() => {
       function foMatchElapsed(rawDt,hidden,visibilityChanged){
@@ -22113,7 +22110,40 @@ return {createExperimentalRig,createAdaptiveRigController};
       return { createFrameTimingService };
       })();
       // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { createFrameClock } = (() => {
+      function createFrameClock({now,prepare,initialTime}) {
+        if(typeof now!=='function'||typeof prepare!=='function')
+          throw new TypeError('Frame clock dependencies must be functions');
+        let lastFrameTime=initialTime,foTimeDebt=0,foClockVisibilityChanged=false,hudSyncTimer=0;
+        function beginFrame(timestamp,{hidden,started,ended,paused}) {
+          const rawDt=(timestamp-lastFrameTime)/1000;
+          lastFrameTime=timestamp;
+          const result=prepare({rawDt,hidden,visibilityChanged:foClockVisibilityChanged,
+            started,ended,paused,debt:foTimeDebt});
+          foClockVisibilityChanged=false;
+          foTimeDebt=result.budget.debt;
+          return {...result,rawDt};
+        }
+        function markVisibilityChanged(){foClockVisibilityChanged=true;}
+        function clearDebt(){foTimeDebt=0;}
+        function resetTimestamp(){lastFrameTime=now();}
+        function resetTiming(){clearDebt();resetTimestamp();}
+        function advanceHud(dt){hudSyncTimer+=dt;}
+        function consumeHudSync(){
+          if(hudSyncTimer>=.12){hudSyncTimer%=.12;return true;}
+          return false;
+        }
+        return Object.freeze({beginFrame,markVisibilityChanged,clearDebt,resetTimestamp,resetTiming,advanceHud,consumeHudSync});
+      }
+
+      return { createFrameClock };
+      })();
+      // FO_MODULE_SCOPE_END
       const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});
+
+      const foFrameClock=createFrameClock({now:()=>performance.now(),prepare:foFrameTimingService.prepare,initialTime:foInitialFrameTime});
+      document.addEventListener('visibilitychange',()=>foFrameClock.markVisibilityChanged());
 
       // V289/V290/V293/V294/V295: render-only local pose layer. No simulation
       // writes, no new geometry and no change to the established rig factory.
@@ -22207,14 +22237,9 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       function animate(now) {
         requestAnimationFrame(animate);
-        const rawDt = (now - lastFrameTime) / 1000;
-        lastFrameTime = now;
-        const {active,budget,renderDt}=foFrameTimingService.prepare({
-          rawDt,hidden:document.hidden,visibilityChanged:foClockVisibilityChanged,
-          started:matchState.started,ended:matchState.ended,paused:gamePaused,debt:foTimeDebt
+        const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{
+          hidden:document.hidden,started:matchState.started,ended:matchState.ended,paused:gamePaused
         });
-        foClockVisibilityChanged=false;
-        foTimeDebt=budget.debt;
         if(!active||!player.alive)clearV271PlayerFlash();
         if(active){
           recordBotFrameTiming(rawDt);
@@ -22239,9 +22264,9 @@ return {createExperimentalRig,createAdaptiveRigController};
               const event=objective||player.hp!==sampleBefore.hp||player.kills!==sampleBefore.kills||player.deaths!==sampleBefore.deaths;
               foSampleExperience(foExperienceSample,dt,sampleBefore.alive,sampleBefore.drone,objective,event);
             }
-            hudSyncTimer+=dt;
+            foFrameClock.advanceHud(dt);
           }
-          if(matchState.ended||gamePaused)foTimeDebt=0;
+          if(matchState.ended||gamePaused)foFrameClock.clearDebt();
           const displayedTime=matchState.mode==='bomb'&&foBomb.phase==='planted'?foBomb.seconds:matchState.timeRemaining;
           const mins=Math.floor(displayedTime/60),secs=Math.floor(displayedTime%60);
           document.getElementById('match-timer').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -22252,7 +22277,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       // FO_G324_BEGIN frame
           if(matchState.mode==='rescue'||(matchState.mode==='bomb'&&matchState.ended))foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
       // FO_G324_END frame
-          if(hudSyncTimer>=.12){hudSyncTimer%=.12;updateHUD();renderRadar();}
+          if(foFrameClock.consumeHudSync()){updateHUD();renderRadar();}
         }
 
         // V287: isolate presentation transforms from simulation and all aim queries.
@@ -22295,7 +22320,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         initBots();
         updateHUD();
         renderRadar();
-        lastFrameTime = performance.now();
+        foFrameClock.resetTimestamp();
         requestAnimationFrame(animate);
         }catch(error){console.error('Game initialization failed',error);foShowBootFailure('Oyun başlatılırken hata oluştu. Tekrar dene.');}
       };

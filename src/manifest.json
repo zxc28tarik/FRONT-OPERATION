@@ -34,6 +34,7 @@
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
     "src/game/core/frame-service.mjs",
+    "src/game/core/frame-clock.mjs",
     "src/game/core/frame-service-wiring.js.part",
     "src/game/core/loop-render.js.part",
     "src/shell/end.html.part"
@@ -55,10 +56,14 @@
     ],
     "src/game/core/frame-service.mjs": [
       "createFrameTimingService"
+    ],
+    "src/game/core/frame-clock.mjs": [
+      "createFrameClock"
     ]
   },
   "isolatedModules": [
     "src/game/core/timing.mjs",
-    "src/game/core/frame-service.mjs"
+    "src/game/core/frame-service.mjs",
+    "src/game/core/frame-clock.mjs"
   ]
 }

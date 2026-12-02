@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import * as config from '../src/game/config/definitions.mjs';
 import * as timing from '../src/game/core/timing.mjs';
 import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
+import { createFrameClock } from '../src/game/core/frame-clock.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -113,9 +114,54 @@ test('Generated frame service is isolated and actually wired into the game loop'
   const p='src/game/core/frame-service.mjs';
   assert(m.isolatedModules.includes(p));
   assert(html.includes('const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});'));
-  assert(html.includes('const {active,budget,renderDt}=foFrameTimingService.prepare({'));
-  assert(html.includes('foTimeDebt=budget.debt;'));
+  assert(html.includes('const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{'));
+  assert(html.includes('prepare:foFrameTimingService.prepare'));
   const runtime=legacy(p).createFrameTimingService({matchElapsed:timing.foMatchElapsed,frameBudget:timing.foFrameBudget});
   const input={rawDt:1.2,hidden:false,visibilityChanged:false,started:true,ended:false,paused:false,debt:.1};
   assert.deepEqual(json(runtime.prepare(input)),json(createFrameTimingService({matchElapsed:timing.foMatchElapsed,frameBudget:timing.foFrameBudget}).prepare(input)));
+});
+
+test('Frame clock preserves timing state, visibility, pause, end and HUD cadence',()=>{
+  const service=createFrameTimingService({matchElapsed:timing.foMatchElapsed,frameBudget:timing.foFrameBudget});
+  const flags={hidden:false,started:true,ended:false,paused:false};
+  let wall=1000;
+  const make=f=>f({now:()=>wall,prepare:service.prepare,initialTime:wall});
+  for(const factory of [createFrameClock,legacy('src/game/core/frame-clock.mjs').createFrameClock]){
+    wall=1000;
+    const c=make(factory),other=make(factory);
+    assert(Object.isFrozen(c));
+    assert.deepEqual(Object.keys(c).sort(),['advanceHud','beginFrame','clearDebt','consumeHudSync','markVisibilityChanged','resetTimestamp','resetTiming'].sort());
+    let r=c.beginFrame(2200,flags);
+    assert.equal(r.rawDt,1.2);assert.equal(r.budget.debt,.7);
+    assert.equal(other.beginFrame(1016,flags).rawDt,.016);
+    r=c.beginFrame(2300,flags);
+    assert(Math.abs(r.budget.debt-.3)<1e-10);
+    c.markVisibilityChanged();
+    r=c.beginFrame(2400,flags);
+    assert.equal(r.active,false);assert.equal(r.elapsed,0);assert.equal(r.budget.debt,0);
+    r=c.beginFrame(2500,flags);assert.equal(r.active,true);
+    r=c.beginFrame(3700,flags);assert(r.budget.debt>0);
+    wall=4000;c.resetTiming();
+    r=c.beginFrame(4016,flags);assert.equal(r.rawDt,.016);assert.equal(r.budget.debt,0);
+    r=c.beginFrame(5216,flags);assert(r.budget.debt>0);
+    c.clearDebt();r=c.beginFrame(5232,flags);assert.equal(r.budget.debt,0);
+    for(const f of [{paused:true},{ended:true},{hidden:true},{started:false}]){
+      r=c.beginFrame(7000,{...flags,...f});assert.equal(r.active,false);assert.equal(r.budget.debt,0);
+    }
+    c.advanceHud(.05);c.advanceHud(.05);assert.equal(c.consumeHudSync(),false);
+    c.advanceHud(.05);assert.equal(c.consumeHudSync(),true);
+    wall=8000;c.resetTiming();c.advanceHud(.1);assert.equal(c.consumeHudSync(),true);
+    assert.equal(c.consumeHudSync(),false);
+    c.markVisibilityChanged();wall=9000;c.resetTimestamp();
+    r=c.beginFrame(9016,flags);assert.equal(r.rawDt,.016);assert.equal(r.active,false);
+    assert.equal(c.beginFrame(9032,flags).active,true);
+  }
+});
+test('Frame clock wiring owns state and exposes only explicit operations',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const p='src/game/core/frame-clock.mjs',block=readPart(root,m,p).toString('utf8');
+  assert(m.isolatedModules.includes(p));assert(html.includes(block));
+  const outside=html.replace(block,'');
+  assert(!/\b(?:lastFrameTime|foTimeDebt|foClockVisibilityChanged|hudSyncTimer)\b/.test(outside));
+  for(const call of ['foFrameClock.resetTiming();','foFrameClock.resetTimestamp();','foFrameClock.clearDebt();','foFrameClock.advanceHud(dt);','foFrameClock.consumeHudSync()','foFrameClock.markVisibilityChanged()'])assert(outside.includes(call),call);
 });

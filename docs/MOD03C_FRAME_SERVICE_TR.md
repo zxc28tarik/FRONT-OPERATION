@@ -20,3 +20,5 @@ Bir sonraki aşama: CI sonuçları, tarayıcı kabulü ve ardından MOD04 durum 
 ### MOD03C-QA3 — Tarihsel sınıf UI fixture düzeltmesi
 - QA2 class-ui baseline ve candidate 46842866094, full baseline ve candidate 46842865911: iki sürümde aynı sınıf arayüzü failure; full koşularda önceki rol ve telemetri kontrolleri PASS. Önceki baseline rol failure (46841526372) tekrar görülmedi, tekil nondeterminism açık.
 - Kaynakta openClassMenu/foConfirmClassMenu sınıf seçimini bir sonraki can için kuyruğa alır; mevcut sınıf anında değişmez. Eski smoke changeClass yardımcısı bunun tersini varsaydı. Yeni startClassMatch gerçek başlangıç menüsünden bağımsız sınıf ile yeni maç açar ve HUD sınıfını doğrular. Mevcut sınıf UI ve ekipman UI assertion'ları değiştirilmedi. Ayrı yeni test mevcut sınıfın değişmemesini ve kuyruğa alınan seçimin menüde korunmasını doğrular. Üretim kodu, bot davranışı ve oyun kuralları değişmedi. Yeni CI ve browser kabulü açık; gerçek oyun hatası olduğu kanıtlanmadan gameplay değişikliği yok.
+
+MOD03C-QA3 full 9/9 ve class UI 6/6 her iki sürümde PASS; genel CI/AST PASS.

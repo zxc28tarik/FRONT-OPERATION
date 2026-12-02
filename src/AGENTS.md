@@ -17,3 +17,5 @@ MOD03C-QA1: gerçek tarayıcı baseline/candidate karşılaştırmasını doğru
 MOD03C-QA2: class-ui tanılama profili tam browser kabulünün yerine geçmez. Baseline/candidate sonuçlarını ayrı değerlendir; üretim davranışını sırf test geçsin diye değiştirme.
 
 MOD03C-QA3: sınıf UI testleri gerçek başlangıç sınıfını doğrular; maç içi sınıf değişimi sonraki can için sıraya alınır. Genel ve browser CI kabulünü kontrol et.
+
+MOD04A: frame-clock.mjs dört zaman durumunun tek sahibidir. Pause ve loop yalnız açık API çağırır; state'i yeniden ortak kapsamda tanımlama. Yeni CI/browser kabulü açık.

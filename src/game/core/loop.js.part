@@ -1,7 +1,4 @@
       // =========================================================================
       // 18. MAIN GAME LOOP & INITIALIZATION
       // =========================================================================
-      let lastFrameTime = performance.now();
-      let hudSyncTimer = 0;
-      let foClockVisibilityChanged=false,foTimeDebt=0;
-      document.addEventListener('visibilitychange',()=>{foClockVisibilityChanged=true;});
+      const foInitialFrameTime=performance.now();
