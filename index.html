@@ -21359,31 +21359,47 @@ return {createExperimentalRig,createAdaptiveRigController};
       return { foSyncClassAvailability, foMedkitUiContext, foCriticalHealthText, foSyncHudPriority };
       })(foG320Write);
       // FO_MODULE_SCOPE_END
+      // FO_MODULE_SCOPE_BEGIN
+      const { foRenderHealthMeter, foRenderStaminaMeter, foRenderOptionalStatus } = ((foG320Write) => {
+      function foRenderHealthMeter(doc,actor){
+        doc.getElementById('hp-value').textContent = actor.hp;
+        const hpBar = doc.getElementById('hp-bar');
+        hpBar.style.width = `${Math.max(0, (actor.hp / actor.maxHp) * 100)}%`;
+        hpBar.className = actor.hp <= 30
+          ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-100'
+          : 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100';
+      }
+
+      function foRenderStaminaMeter(doc,actor){
+        const spPct = Math.round((actor.sp / actor.maxSp) * 100);
+        doc.getElementById('sp-value').textContent = `${spPct}%`;
+        doc.getElementById('sp-bar').style.width = `${spPct}%`;
+      }
+
+      function foRenderOptionalStatus(el,text){
+        el.classList.toggle('hidden',!text);
+        if(text)foG320Write(el,'textContent',text);
+      }
+
+      return { foRenderHealthMeter, foRenderStaminaMeter, foRenderOptionalStatus };
+      })(foG320Write);
+      // FO_MODULE_SCOPE_END
       function updateHUD() {
         foSyncHudPriority(matchState,player.team,document);
         foG320Write(document.getElementById('fo-radar-extra'),'textContent',matchState.mode==='rescue'?'◇ DRONE İZİ · +/− KAT':'◇ DRONE İZİ');
         const reloadEl=document.getElementById('reload-indicator');
         const reloadText=matchState.ended?'':foReloadUiText(player,performance.now(),foReloadCancelUntil);
-        reloadEl.classList.toggle('hidden',!reloadText);
-        if(reloadText)foG320Write(reloadEl,'textContent',reloadText);
+        foRenderOptionalStatus(reloadEl,reloadText);
         foSyncClassAvailability(matchState,document);
         foSyncTouchObjective();
-        document.getElementById('hp-value').textContent = player.hp;
-        const hpBar = document.getElementById('hp-bar');
-        hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
-        hpBar.className = player.hp <= 30
-          ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-100'
-          : 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100';
+        foRenderHealthMeter(document,player);
 
         const lowHp=document.getElementById('low-hp-warning');
         const lowHpText=foCriticalHealthText(player,foFactionSlots(player.team,player.classId),WEAPONS,foMedkitUiContext(player,activeMedkits,(kit,pos)=>foMedkitReachable(kit,pos,mapColliders)));
-        lowHp.classList.toggle('hidden',!lowHpText);
-        if(lowHpText)foG320Write(lowHp,'textContent',lowHpText);
+        foRenderOptionalStatus(lowHp,lowHpText);
 
         foG320Write(document.getElementById('fo-stamina-label'),'textContent',foRollUiText(player,droneSystem.isPlayerControlling()));
-        const spPct = Math.round((player.sp / player.maxSp) * 100);
-        document.getElementById('sp-value').textContent = `${spPct}%`;
-        document.getElementById('sp-bar').style.width = `${spPct}%`;
+        foRenderStaminaMeter(document,player);
 
         const cls = CLASSES[player.classId],slots=foFactionSlots(player.team,player.classId);
         document.getElementById('hud-class-badge').textContent = cls.name;

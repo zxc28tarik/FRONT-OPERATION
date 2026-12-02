@@ -146,6 +146,7 @@
     "src/game/ui/result-presentation.mjs",
     "src/game/ui/hud/01-mode-presentation/01-result-and-hud.js.part",
     "src/game/ui/hud-context.mjs",
+    "src/game/ui/hud-status-view.mjs",
     "src/game/ui/hud/01-mode-presentation/02-hud-update.js.part",
     "src/game/ui/scoreboard-view.mjs",
     "src/game/ui/hud/02-radar.js.part",
@@ -354,6 +355,11 @@
     ],
     "src/game/rendering/resource-lifecycle.mjs": [
       "createOwnedRenderResourceDisposer"
+    ],
+    "src/game/ui/hud-status-view.mjs": [
+      "foRenderHealthMeter",
+      "foRenderStaminaMeter",
+      "foRenderOptionalStatus"
     ]
   },
   "isolatedModules": [
@@ -400,7 +406,8 @@
     "src/game/player/pointer-touch-state.mjs",
     "src/game/core/frame-clock.mjs",
     "src/game/ui/ui-helpers.mjs",
-    "src/game/rendering/resource-lifecycle.mjs"
+    "src/game/rendering/resource-lifecycle.mjs",
+    "src/game/ui/hud-status-view.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -536,6 +543,14 @@
         "from": "src/game/rendering/resource-lifecycle.mjs",
         "names": [
           "createOwnedRenderResourceDisposer"
+        ]
+      }
+    ],
+    "src/game/ui/hud-status-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write"
         ]
       }
     ]
