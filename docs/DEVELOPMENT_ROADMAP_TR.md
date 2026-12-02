@@ -1,4 +1,4 @@
-> **Güncellik notu (2 Aralık 2026):** Bu dosya gelişim geçmişi ve alan bazlı plan arşividir; her görevde tamamının okunması gerekmez. Güncel çalışma talimatları kök AGENTS.md, src/AGENTS.md ve docs/DECISIONS.md'dedir. Mimari çalışmasında kullanıcının test/derleme/CI yasağı geçerlidir. Tarihsel kapsam ve kararlar aşağıda korunmuştur.
+> **Güncellik notu (2 Aralık 2026):** Bu dosya gelişim geçmişi ve alan bazlı plan arşividir; her görevde tamamının okunması gerekmez. Güncel çalışma talimatları kök AGENTS.md, src/AGENTS.md ve docs/DECISIONS.md'dedir. Mimari çalışmasında kullanıcının test/benchmark/simülasyon/CI ve gereksiz doğrulama yasağı geçerlidir; oynanabilir HTML üretimi zorunludur. Tarihsel kapsam ve kararlar aşağıda korunmuştur.
 
 # FRONT OPERATION — Bağlayıcı geliştirme yol haritası (TR)
 

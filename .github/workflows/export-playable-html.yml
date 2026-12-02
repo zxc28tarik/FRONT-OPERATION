@@ -4,16 +4,23 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'src/**'
+      - 'scripts/build-game.mjs'
+      - 'scripts/source-linker.mjs'
       - '.github/workflows/export-playable-html.yml'
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - 'index.html'
+      - 'src/**'
+      - 'scripts/build-game.mjs'
+      - 'scripts/source-linker.mjs'
       - '.github/workflows/export-playable-html.yml'
   workflow_dispatch:
 jobs:
   playable-html:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.head_ref == 'art/v292-crouch-transition'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -21,6 +28,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Generate playable HTML from source
+        if: hashFiles('src/manifest.json') != ''
+        run: node scripts/build-game.mjs --write
       - name: Verify complete HTML file
         run: |
           test -s index.html

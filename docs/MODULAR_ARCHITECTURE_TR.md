@@ -2,7 +2,7 @@
 
 ## Güncel kullanım
 
-Manifest v3 kaynak sırasını, native modül export/import sınırlarını ve runtime izolasyonunu tanımlar. Başlangıç noktaları README'deki alan tablosu, kök AGENTS ve src/AGENTS'tir. Aşağıdaki MOD01–MOD05I kayıtları tarihsel ilerleme ve karar kanıtıdır; ilk aşamalardaki bekleyen iş ve test zorunluluğu ifadeleri bugünkü görev talimatı değildir. Güncel kullanıcı isteğine göre bu mimari çalışmasında test/derleme/CI çalıştırılmaz. Mevcut modül sınırları korunur; yalnız somut bakım faydası olan yeni ayrımlar yapılır.
+Manifest v3 kaynak sırasını, native modül export/import sınırlarını ve runtime izolasyonunu tanımlar. Başlangıç noktaları README'deki alan tablosu, kök AGENTS ve src/AGENTS'tir. Aşağıdaki MOD01–MOD05I kayıtları tarihsel ilerleme ve karar kanıtıdır; ilk aşamalardaki bekleyen iş ve test zorunluluğu ifadeleri bugünkü görev talimatı değildir. Güncel kullanıcı isteğine göre bu mimari çalışmasında test, benchmark, simülasyon, CI ve doğrulama derlemesi çalıştırılmaz; her paket sonunda `node scripts/build-game.mjs --write` ile oynanabilir çıktı üretimi zorunludur. HTML bağımsız kaynak değildir. Mevcut modül sınırları korunur; yalnız somut bakım faydası olan yeni ayrımlar yapılır.
 
 ---
 

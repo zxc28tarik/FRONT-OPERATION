@@ -5,4 +5,4 @@
 - Yalnız ilgili dosyaları ve gerçek bağımlılıkları oku; `index.html` veya tarihsel belgeleri varsayılan bağlama alma. Arama sonuçları adaydır; explicit import listesi ortak kapsam bağımlılıklarını kapsamaz.
 - Var olan state sahiplerini, nesne kimliğini, başlatma sırasını, canlı getter'ları ve paylaşılan kaynak önbelleklerini koru. Aynı durumun ikinci kopyasını, gereksiz sarmalayıcıyı veya aşırı küçük dosyaları oluşturma.
 - Mevcut manifest/linker biçimini koru. Config'in runtime kapsamı tarihsel okuyucularla uyumluluk için açık kalmıştır; sırf izolasyon sayısını artırmak için değiştirme.
-- Kullanıcının kök AGENTS talimatı gereği bu çalışmada test/derleme/CI çalıştırma. Geçmiş ayrıntılar: `docs/MODULAR_ARCHITECTURE_TR.md` (yalnız gerektiğinde).
+- Kaynak değişikliklerini tamamlayınca mevcut `node scripts/build-game.mjs --write` üretim komutunu kullan; `index.html` elle değiştirilmez. Test, `--check`, benchmark, simülasyon ve CI çalıştırma. Geçmiş ayrıntılar: `docs/MODULAR_ARCHITECTURE_TR.md` (yalnız gerektiğinde).
