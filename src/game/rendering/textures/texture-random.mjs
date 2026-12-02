@@ -22,4 +22,9 @@
       return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
     };
 
-export { createTextureRandom, textureHash2D };
+      // Legacy surface-finishing stream; deliberately separate from texture noise.
+      function createSurfaceRandom(seed){
+        return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      }
+
+export { createTextureRandom, textureHash2D, createSurfaceRandom };

@@ -278,14 +278,16 @@
     ],
     "src/game/rendering/textures/texture-random.mjs": [
       "createTextureRandom",
-      "textureHash2D"
+      "textureHash2D",
+      "createSurfaceRandom"
     ],
     "src/game/rendering/textures/surface-details.mjs": [
       "paintSurfaceDetails"
     ],
     "src/game/rendering/textures/texture-maps.mjs": [
       "createTextureMaps",
-      "createBumpMapCache"
+      "createBumpMapCache",
+      "cloneSurfaceResources"
     ],
     "src/game/rendering/textures/procedural-textures.mjs": [
       "createProceduralTextureFactory"
@@ -551,6 +553,28 @@
         "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/texture-maps.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createSurfaceRandom"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/map-surface-finish.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createSurfaceRandom"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/texture-maps.mjs",
+        "names": [
+          "cloneSurfaceResources"
         ]
       }
     ]

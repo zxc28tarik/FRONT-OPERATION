@@ -1,19 +1,5 @@
-      // Clone visual resources without consuming the simulation RNG.
-      // The caller retains its original style seed calculation.
-      function cloneSurfaceResources(document,base,source,seedForStyle){
-        const image=document.createElement('canvas');
-        image.width=source.image.width;image.height=source.image.height;
-        image.getContext('2d').drawImage(source.image,0,0);
-        const oldRandom=Math.random;
-        let seed=seedForStyle(),tex,mat;
-        try{
-          Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-          tex=source.clone();mat=base.clone();
-        }finally{Math.random=oldRandom;}
-        tex.image=image;
-        return {tex,mat};
-      }
-
+import { createSurfaceRandom } from './texture-random.mjs';
+import { cloneSurfaceResources } from './texture-maps.mjs';
       function createMapSurfaceFinish({document}){
       // FO_E306_BEGIN helper
       // V303–V306: bake detail into existing UV maps; no geometry, lights or random draws.
@@ -21,7 +7,7 @@
         const c=tex.image,ctx=c.getContext('2d'),w=c.width,h=c.height;
         let seed=0x306;
         for(let i=0;i<style.length;i++)seed=Math.imul(seed^style.charCodeAt(i),16777619)>>>0;
-        const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        const rand=createSurfaceRandom(seed);
         const box=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(x*w,y*h,a*w,b*h);};
         const line=(x,y,x2,y2,color,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x*w,y*h);ctx.lineTo(x2*w,y2*h);ctx.stroke();};
         const dot=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x*w,y*h,r*w,0,Math.PI*2);ctx.fill();};
@@ -130,7 +116,7 @@
         const c=tex.image,ctx=c.getContext('2d'),w=c.width,h=c.height;
         let seed=0x311;
         for(const ch of style)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
-        const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        const rand=createSurfaceRandom(seed);
         const rect=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(x*w,y*h,a*w,b*h);};
         const stroke=(x,y,X,Y,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x*w,y*h);ctx.lineTo(X*w,Y*h);ctx.stroke();};
         const rivet=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x*w,y*h,r*w,0,Math.PI*2);ctx.fill();};

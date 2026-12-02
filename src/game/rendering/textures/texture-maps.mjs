@@ -1,3 +1,4 @@
+import { createSurfaceRandom } from './texture-random.mjs';
       function createTextureMaps({THREE,renderer,diffCanvas,bumpCanvas,repeatX,repeatY}){
     const maxAniso = (typeof renderer !== 'undefined' && renderer.capabilities)
       ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -33,4 +34,21 @@
       return { foE311ShareBumps };
       }
 
-export { createTextureMaps, createBumpMapCache };
+      // Clone visual resources without consuming the simulation RNG.
+      // The caller retains its original style seed calculation.
+      function cloneSurfaceResources(document,base,source,seedForStyle){
+        const image=document.createElement('canvas');
+        image.width=source.image.width;image.height=source.image.height;
+        image.getContext('2d').drawImage(source.image,0,0);
+        const oldRandom=Math.random;
+        const seed=seedForStyle();
+        let tex,mat;
+        try{
+          Math.random=createSurfaceRandom(seed);
+          tex=source.clone();mat=base.clone();
+        }finally{Math.random=oldRandom;}
+        tex.image=image;
+        return {tex,mat};
+      }
+
+export { createTextureMaps, createBumpMapCache, cloneSurfaceResources };
