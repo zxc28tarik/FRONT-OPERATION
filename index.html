@@ -21101,7 +21101,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG320Write, foG324Clock, formatClockParts } = (() => {
+      const { foG320Write, foG324Clock, formatClockParts, foSyncSpectatorView, foWriteMatchScoreSummary } = (() => {
       function foG320Write(el,key,value){
         if(el&&el[key]!==value)el[key]=value;
       }
@@ -21112,11 +21112,33 @@ return {createExperimentalRig,createAdaptiveRigController};
         const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
         return formatClockParts(Math.floor(n/60),n%60);
       }
-      return { foG320Write, foG324Clock, formatClockParts };
+      function foSyncSpectatorView(doc,spectator,watching,defaultHint){
+        const hud=doc.getElementById('hud'),hint=doc.getElementById('fo-spectator-hud')?.lastElementChild;
+        if(hud){
+          const panels=[hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')];
+          // Both objective modes use the same ownership token and restore rule.
+          for(const el of panels)if(el){
+            if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
+            else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
+          }
+        }
+        if(hint&&watching){
+          const text=spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki';
+          foG320Write(hint,'textContent',text);hint.dataset.foG320Hint='1';
+        }else if(hint?.dataset.foG320Hint==='1'){
+          hint.textContent=defaultHint;delete hint.dataset.foG320Hint;
+        }
+      }
+      function foWriteMatchScoreSummary(doc,state,prefix){
+        doc.getElementById(prefix+'-blue-score').textContent=state.scoreBlue;
+        doc.getElementById(prefix+'-red-score').textContent=state.scoreRed;
+        doc.getElementById(prefix+'-timer').textContent=doc.getElementById('match-timer').textContent;
+      }
+      return { foG320Write, foG324Clock, formatClockParts, foSyncSpectatorView, foWriteMatchScoreSummary };
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG320SyncModePresentation } = ((foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts) => {
+      const { foG320SyncModePresentation } = ((foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts, foSyncSpectatorView) => {
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
@@ -21150,26 +21172,11 @@ return {createExperimentalRig,createAdaptiveRigController};
           delete status.dataset.foG320Owned;delete status.dataset.foG320Last;
         }
         const watching=mode==='bomb'&&state.started&&!state.ended&&!actor.alive;
-        const hud=doc.getElementById('hud'),spectatorHud=doc.getElementById('fo-spectator-hud');
-        const hint=spectatorHud?.lastElementChild;
-        if(hud){
-          const panels=[hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')];
-          // Avoid showing the eliminated player's stale ammo/health while watching.
-          for(const el of panels)if(el){
-            if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
-            else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
-          }
-        }
-        if(hint&&watching){
-          const text=spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki';
-          foG320Write(hint,'textContent',text);hint.dataset.foG320Hint='1';
-        }else if(hint?.dataset.foG320Hint==='1'){
-          hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;
-        }
+        foSyncSpectatorView(doc,spectator,watching,foG320DefaultSpectatorHint);
       }
 
       return { foG320SyncModePresentation };
-      })(foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts);
+      })(foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint, foG320Write, formatClockParts, foSyncSpectatorView);
       // FO_MODULE_SCOPE_END
       // FO_G320_END helper
       // FO_G324_BEGIN helper
@@ -21209,7 +21216,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart } = ((foG320DefaultSpectatorHint, foG320Write, foG324Clock, foG324RescuePresentation) => {
+      const { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart } = ((foG320DefaultSpectatorHint, foG320Write, foG324Clock, foSyncSpectatorView, foG324RescuePresentation) => {
       function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
         const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
         const score=state.scoreBlue+' – '+state.scoreRed;
@@ -21248,16 +21255,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
         if(state.mode!=='rescue')return;
         const watching=state.started&&!state.ended&&!actor.alive;
-        const hud=doc.getElementById('hud'),hint=doc.getElementById('fo-spectator-hud')?.lastElementChild;
-        if(hud)for(const el of [hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')])if(el){
-          // Same ownership token as G320; no double restore on mode change.
-          if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
-          else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
-        }
-        if(hint&&watching){
-          foG320Write(hint,'textContent',spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki');
-          hint.dataset.foG320Hint='1';
-        }else if(hint?.dataset.foG320Hint==='1'){hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;}
+        foSyncSpectatorView(doc,spectator,watching,foG320DefaultSpectatorHint);
       }
       function foG324RefreshStart(state,bomb,doc){
         const planted=state.mode==='bomb'&&bomb.phase==='planted';
@@ -21268,7 +21266,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart };
-      })(foG320DefaultSpectatorHint, foG320Write, foG324Clock, foG324RescuePresentation);
+      })(foG320DefaultSpectatorHint, foG320Write, foG324Clock, foSyncSpectatorView, foG324RescuePresentation);
       // FO_MODULE_SCOPE_END
       // FO_G324_END helper
       function foObjectiveUiContext(){
@@ -21456,11 +21454,9 @@ return {createExperimentalRig,createAdaptiveRigController};
 
       // RD-038: relative radar colors remain; shape independently conveys allegiance.
       // FO_MODULE_SCOPE_BEGIN
-      const { renderScoreboard } = (() => {
+      const { renderScoreboard } = ((foWriteMatchScoreSummary) => {
       function renderScoreboard(document,matchState,player,bots) {
-        document.getElementById('sb-blue-score').textContent = matchState.scoreBlue;
-        document.getElementById('sb-red-score').textContent = matchState.scoreRed;
-        document.getElementById('sb-timer').textContent = document.getElementById('match-timer').textContent;
+        foWriteMatchScoreSummary(document,matchState,'sb');
 
         const playerRow={name:player.name,classId:player.classId,kills:player.kills,deaths:player.deaths,isPlayer:true};
         const blueRows = player.team==='blue'?[playerRow]:[];
@@ -21490,7 +21486,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { renderScoreboard };
-      })();
+      })(foWriteMatchScoreSummary);
       // FO_MODULE_SCOPE_END
       function foRadarActorMark(ctx,x,z,team,ownTeam,drone=false){
         const friendly=team===ownTeam,r=drone?2.5:3.2;
@@ -21668,7 +21664,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       const foTouchState=createTouchState();
 
       // FO_MODULE_SCOPE_BEGIN
-      const { createPauseView } = (() => {
+      const { createPauseView } = ((foWriteMatchScoreSummary) => {
       function createPauseView({document,state,mapName,singleLife}){
         function hidden(id){return document.getElementById(id).classList.contains('hidden');}
         function hide(id){document.getElementById(id).classList.add('hidden');}
@@ -21676,16 +21672,13 @@ return {createExperimentalRig,createAdaptiveRigController};
         function renderPauseSummary() {
           document.getElementById('fo-pause-map-name').textContent='FRONT OPERATION · '+mapName(state.mode);
           document.getElementById('btn-pause-class').disabled=singleLife();
-          document.getElementById('pause-blue-score').textContent = state.scoreBlue;
-          document.getElementById('pause-red-score').textContent = state.scoreRed;
-          document.getElementById('pause-timer').textContent =
-            document.getElementById('match-timer').textContent;
+          foWriteMatchScoreSummary(document,state,'pause');
         }
         return Object.freeze({hidden,hide,show,renderPauseSummary});
       }
 
       return { createPauseView };
-      })();
+      })(foWriteMatchScoreSummary);
       // FO_MODULE_SCOPE_END
       const foPauseView=createPauseView({document,state:matchState,mapName:foMapName,singleLife:foSingleLife});
 

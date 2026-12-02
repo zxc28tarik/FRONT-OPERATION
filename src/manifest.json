@@ -335,7 +335,9 @@
     "src/game/ui/ui-helpers.mjs": [
       "foG320Write",
       "foG324Clock",
-      "formatClockParts"
+      "formatClockParts",
+      "foSyncSpectatorView",
+      "foWriteMatchScoreSummary"
     ]
   },
   "isolatedModules": [
@@ -397,7 +399,8 @@
         "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write",
-          "formatClockParts"
+          "formatClockParts",
+          "foSyncSpectatorView"
         ]
       }
     ],
@@ -412,7 +415,8 @@
         "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write",
-          "foG324Clock"
+          "foG324Clock",
+          "foSyncSpectatorView"
         ]
       },
       {
@@ -477,6 +481,22 @@
           "foVisual03RoundedPoint",
           "foVisual04FrontDepth",
           "foVisual04FitMark"
+        ]
+      }
+    ],
+    "src/game/ui/scoreboard-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foWriteMatchScoreSummary"
+        ]
+      }
+    ],
+    "src/game/ui/pause-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foWriteMatchScoreSummary"
         ]
       }
     ]

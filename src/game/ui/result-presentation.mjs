@@ -1,5 +1,5 @@
 import { foG320DefaultSpectatorHint } from './mode-presentation.mjs';
-import { foG320Write, foG324Clock } from './ui-helpers.mjs';
+import { foG320Write, foG324Clock, foSyncSpectatorView } from './ui-helpers.mjs';
 import { foG324RescuePresentation } from './rescue-presentation.mjs';
       function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
         const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
@@ -39,16 +39,7 @@ import { foG324RescuePresentation } from './rescue-presentation.mjs';
         }
         if(state.mode!=='rescue')return;
         const watching=state.started&&!state.ended&&!actor.alive;
-        const hud=doc.getElementById('hud'),hint=doc.getElementById('fo-spectator-hud')?.lastElementChild;
-        if(hud)for(const el of [hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')])if(el){
-          // Same ownership token as G320; no double restore on mode change.
-          if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
-          else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
-        }
-        if(hint&&watching){
-          foG320Write(hint,'textContent',spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki');
-          hint.dataset.foG320Hint='1';
-        }else if(hint?.dataset.foG320Hint==='1'){hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;}
+        foSyncSpectatorView(doc,spectator,watching,foG320DefaultSpectatorHint);
       }
       function foG324RefreshStart(state,bomb,doc){
         const planted=state.mode==='bomb'&&bomb.phase==='planted';

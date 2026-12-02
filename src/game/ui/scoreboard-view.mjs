@@ -1,7 +1,6 @@
+import { foWriteMatchScoreSummary } from './ui-helpers.mjs';
       function renderScoreboard(document,matchState,player,bots) {
-        document.getElementById('sb-blue-score').textContent = matchState.scoreBlue;
-        document.getElementById('sb-red-score').textContent = matchState.scoreRed;
-        document.getElementById('sb-timer').textContent = document.getElementById('match-timer').textContent;
+        foWriteMatchScoreSummary(document,matchState,'sb');
 
         const playerRow={name:player.name,classId:player.classId,kills:player.kills,deaths:player.deaths,isPlayer:true};
         const blueRows = player.team==='blue'?[playerRow]:[];

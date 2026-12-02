@@ -1,5 +1,5 @@
 import { foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint } from './mode-presentation.mjs';
-import { foG320Write, formatClockParts } from './ui-helpers.mjs';
+import { foG320Write, formatClockParts, foSyncSpectatorView } from './ui-helpers.mjs';
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;
@@ -33,22 +33,7 @@ import { foG320Write, formatClockParts } from './ui-helpers.mjs';
           delete status.dataset.foG320Owned;delete status.dataset.foG320Last;
         }
         const watching=mode==='bomb'&&state.started&&!state.ended&&!actor.alive;
-        const hud=doc.getElementById('hud'),spectatorHud=doc.getElementById('fo-spectator-hud');
-        const hint=spectatorHud?.lastElementChild;
-        if(hud){
-          const panels=[hud.querySelector('.fo-status-panel'),doc.getElementById('slot-bar'),hud.querySelector('.fo-ammo-panel')];
-          // Avoid showing the eliminated player's stale ammo/health while watching.
-          for(const el of panels)if(el){
-            if(watching&&el.dataset.foG320Hidden!=='1'){el.dataset.foG320Hidden='1';el.dataset.foG320Prior=el.style.visibility;el.style.visibility='hidden';}
-            else if(!watching&&el.dataset.foG320Hidden==='1'){el.style.visibility=el.dataset.foG320Prior||'';delete el.dataset.foG320Hidden;delete el.dataset.foG320Prior;}
-          }
-        }
-        if(hint&&watching){
-          const text=spectator.mode==='free'?'[C] Takım takibi · WASD / Space / Ctrl · Shift: hızlı':'[C] Serbest kamera · [Sol/Sağ tık] Önceki / sonraki';
-          foG320Write(hint,'textContent',text);hint.dataset.foG320Hint='1';
-        }else if(hint?.dataset.foG320Hint==='1'){
-          hint.textContent=foG320DefaultSpectatorHint;delete hint.dataset.foG320Hint;
-        }
+        foSyncSpectatorView(doc,spectator,watching,foG320DefaultSpectatorHint);
       }
 
 export { foG320SyncModePresentation };
