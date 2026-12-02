@@ -11,3 +11,5 @@ MOD03B-R1: config native ESM kaynak modülüdür; tarihsel HTML çıkarıcılar�
 MOD03B-R2: timing için tarihsel testler tests/helpers/runtime-timing.cjs ile üretilen HTML'nin tam modülünü yükler; test senaryolarını ve eşikleri koru. Başarısız genel CI kapısı geçilmeden MOD03C yok.
 
 MOD03C: frame-service.mjs saf ve explicit dependency-injected servis; wiring dosyası composition noktasıdır. CI ve browser kabulünü kontrol et.
+
+MOD03C-QA1: gerçek tarayıcı baseline/candidate karşılaştırmasını doğrula; açık regresyonu saklama. MOD04 başlamadan önce browser kabul sorununu sınıflandır.
