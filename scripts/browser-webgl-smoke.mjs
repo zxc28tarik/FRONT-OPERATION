@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const profile = process.env.FO_BROWSER_SMOKE_PROFILE || 'full';
+if (!['full','class-ui'].includes(profile)) throw Error('Unknown smoke profile: '+profile);
 const output = path.resolve('test-artifacts/front-operation-browser');
 fs.mkdirSync(output, { recursive: true });
 const errors = [];
@@ -117,6 +119,7 @@ try {
     return { blueCount, redCount, timer: await page.locator('#match-timer').textContent() };
   });
 
+  if (profile === 'full') {
   await test('V38 live squad roles and V35 bot distribution', async () => {
     const state = await page.evaluate(() => window.__frontOperationAiQaSnapshot?.());
     if (!state) throw Error('Local Chromium AI test snapshot missing');
@@ -226,6 +229,10 @@ try {
     };
   });
 
+  } else {
+    console.log('DIAGNOSTIC PROFILE: AI telemetry cases omitted; not a full smoke acceptance');
+  }
+
   await test('sniper class and MRAD scope', async () => {
     await changeClass('sniper');
     await page.mouse.click(700, 440, { button: 'right' });
@@ -261,6 +268,7 @@ try {
   fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({
     version: 'FRONT OPERATION V25 + V11 approved model details',
     browser: 'Chromium headless / software WebGL',
+    profile,
     results, pageErrors: errors, consoleErrors: events
   }, null, 2));
   try { await browser?.close(); } catch (ignored) {}

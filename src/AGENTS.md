@@ -13,3 +13,5 @@ MOD03B-R2: timing için tarihsel testler tests/helpers/runtime-timing.cjs ile ü
 MOD03C: frame-service.mjs saf ve explicit dependency-injected servis; wiring dosyası composition noktasıdır. CI ve browser kabulünü kontrol et.
 
 MOD03C-QA1: gerçek tarayıcı baseline/candidate karşılaştırmasını doğrula; açık regresyonu saklama. MOD04 başlamadan önce browser kabul sorununu sınıflandır.
+
+MOD03C-QA2: class-ui tanılama profili tam browser kabulünün yerine geçmez. Baseline/candidate sonuçlarını ayrı değerlendir; üretim davranışını sırf test geçsin diye değiştirme.

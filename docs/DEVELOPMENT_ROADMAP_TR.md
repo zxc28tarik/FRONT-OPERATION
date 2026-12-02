@@ -471,3 +471,8 @@ MOD03B-R2 genel CI PASS (46840321225), AST PASS (46840321213). Yeni frame-servic
 ### MOD03C-QA1 — Tarayıcı karşılaştırması (2 Aralık 2026)
 - MOD03C genel CI PASS (46841081604), AST PASS (46841081570). Gerçek Chromium/WebGL 46841081720: açılış, 6v6, rol dağılımı, V39 ve V46 telemetri PASS; sniper ADS overlay FAIL; kalan kontroller çalışmadı. Hatanın yeni mimariden kaynaklandığı henüz bilinmiyor.
 - Aynı mevcut smoke test ve aynı bağımlılık sürümleri ile immutable MOD01 başlangıç HTML (e42eef2e8e8746083d622475fe57f76d23a70d93, blob 56fc7f4f3d187bfd8d7a29192782e658b0b232b2) ve aday ayrı matrix işlerinde karşılaştırılır. Baseline blob doğrulanır, iki iş de bağımsız sonuç verir; failure kabul edilir diye işaretlenmez. Test senaryosu, üretim kodu ve eşikler değiştirilmez. Tek koşu nondeterminism'i dışlamaz. Sonuçlar alınmadan MOD04 state sahipliği değişikliği başlamaz.
+
+
+### MOD03C-QA2 — Bağımsız arayüz tanılaması
+- QA1 karşılaştırması 46841526372: immutable baseline ve aday WebGL açılış/6v6 PASS. Baseline takım rolü kontrolünde FAIL ve sonraki adımlara ulaşmadı; aday rol/telemetri kontrollerini geçti, sınıf arayüzü/ADS görünürlüğü FAIL. Dolayısıyla ADS sorununun başlangıçta mevcut olup olmadığı henüz bilinmiyor. Bu iki farklı failure tek başına mimari eşdeğerliği kanıtlamaz.
+- Mevcut smoke script default `full` davranışı değişmedi; ayrı `class-ui` tanılama profili yalnız boot/maç başlangıcı sonrası sınıf UI senaryolarını çalıştırır ve diğer kontrolleri açıkça atlandığını raporlar. Aynı UI assertion'ları korunur. Ayrı baseline/candidate workflow, immutable baseline blob doğrulaması ve aynı tarayıcı bağımlılıkları ile çalışır. Tam testin yerine geçmez, başarısızlıkları PASS yapmaz. Üretim kodu değişmedi. MOD04 kabul kapısı açık.

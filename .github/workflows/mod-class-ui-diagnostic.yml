@@ -1,0 +1,43 @@
+name: MOD class UI diagnostic comparison
+on:
+  push:
+    branches: ['refactor/fo-modular-architecture']
+  workflow_dispatch:
+jobs:
+  browser:
+    name: Class UI diagnostic (${{ matrix.variant }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate generated candidate HTML
+        run: node scripts/build-game.mjs --check
+      - name: Select immutable baseline HTML
+        if: matrix.variant == 'baseline'
+        run: |
+          git fetch --no-tags --depth=1 origin e42eef2e8e8746083d622475fe57f76d23a70d93
+          git show FETCH_HEAD:index.html > index.html
+          test "$(git hash-object index.html)" = "56fc7f4f3d187bfd8d7a29192782e658b0b232b2"
+      - name: Record tested source identity
+        run: git hash-object index.html
+      - name: Install browser dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0 three@0.128.0
+          npx playwright install --with-deps chromium
+      - name: Independent class UI diagnostic (not full acceptance)
+        env:
+          FO_BROWSER_SMOKE_PROFILE: class-ui
+        run: node scripts/browser-webgl-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modular-class-ui-diagnostic-${{ matrix.variant }}
+          path: test-artifacts/front-operation-browser/
+          if-no-files-found: warn
