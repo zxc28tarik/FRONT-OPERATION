@@ -31,58 +31,63 @@
             if (!AudioCtx) return;
             this.ctx = new AudioCtx();
 
-            this.master = this.ctx.createGain();
-            this.master.gain.value = 0.42;
-
-            this.comp = this.ctx.createDynamicsCompressor();
-            this.comp.threshold.value = -18;
-            this.comp.knee.value = 14;
-            this.comp.ratio.value = 4;
-            this.comp.attack.value = 0.002;
-            this.comp.release.value = 0.14;
-
-            this.limiter = this.ctx.createDynamicsCompressor();
-            this.limiter.threshold.value = -3;
-            this.limiter.knee.value = 0;
-            this.limiter.ratio.value = 20;
-            this.limiter.attack.value = 0.001;
-            this.limiter.release.value = 0.05;
-
-            this.dryBus = this.ctx.createGain();
-            this.dryBus.gain.value = 0.86;
-
-            this.reverbNode = this.ctx.createGain();
-            this.reverbGain = this.ctx.createGain();
-            this.reverbGain.gain.value = 0.16;
-
-            this.indoorIR = this._buildImpulseResponse(true);
-            this.outdoorIR = this._buildImpulseResponse(false);
-            const indoorConvolver = this.ctx.createConvolver();
-            const outdoorConvolver = this.ctx.createConvolver();
-            indoorConvolver.buffer = this.indoorIR;
-            outdoorConvolver.buffer = this.outdoorIR;
-            this.indoorWet = this.ctx.createGain();
-            this.outdoorWet = this.ctx.createGain();
-            this.indoorWet.gain.value = 0;
-            this.outdoorWet.gain.value = 1;
-            this.reverbNode.connect(indoorConvolver);
-            this.reverbNode.connect(outdoorConvolver);
-            indoorConvolver.connect(this.indoorWet);
-            outdoorConvolver.connect(this.outdoorWet);
-            this.indoorWet.connect(this.reverbGain);
-            this.outdoorWet.connect(this.reverbGain);
-
-            this.dryBus.connect(this.comp);
-            this.reverbGain.connect(this.comp);
-            this.comp.connect(this.limiter);
-            this.limiter.connect(this.master);
-            this.master.connect(this.ctx.destination);
-
-            this.createNoiseBuffers();
+            this._initializeGraph();
           }
           if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
           }
+        }
+
+        // Build the shared audio graph once, after the context has been created.
+        _initializeGraph() {
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.42;
+
+          this.comp = this.ctx.createDynamicsCompressor();
+          this.comp.threshold.value = -18;
+          this.comp.knee.value = 14;
+          this.comp.ratio.value = 4;
+          this.comp.attack.value = 0.002;
+          this.comp.release.value = 0.14;
+
+          this.limiter = this.ctx.createDynamicsCompressor();
+          this.limiter.threshold.value = -3;
+          this.limiter.knee.value = 0;
+          this.limiter.ratio.value = 20;
+          this.limiter.attack.value = 0.001;
+          this.limiter.release.value = 0.05;
+
+          this.dryBus = this.ctx.createGain();
+          this.dryBus.gain.value = 0.86;
+
+          this.reverbNode = this.ctx.createGain();
+          this.reverbGain = this.ctx.createGain();
+          this.reverbGain.gain.value = 0.16;
+
+          this.indoorIR = this._buildImpulseResponse(true);
+          this.outdoorIR = this._buildImpulseResponse(false);
+          const indoorConvolver = this.ctx.createConvolver();
+          const outdoorConvolver = this.ctx.createConvolver();
+          indoorConvolver.buffer = this.indoorIR;
+          outdoorConvolver.buffer = this.outdoorIR;
+          this.indoorWet = this.ctx.createGain();
+          this.outdoorWet = this.ctx.createGain();
+          this.indoorWet.gain.value = 0;
+          this.outdoorWet.gain.value = 1;
+          this.reverbNode.connect(indoorConvolver);
+          this.reverbNode.connect(outdoorConvolver);
+          indoorConvolver.connect(this.indoorWet);
+          outdoorConvolver.connect(this.outdoorWet);
+          this.indoorWet.connect(this.reverbGain);
+          this.outdoorWet.connect(this.reverbGain);
+
+          this.dryBus.connect(this.comp);
+          this.reverbGain.connect(this.comp);
+          this.comp.connect(this.limiter);
+          this.limiter.connect(this.master);
+          this.master.connect(this.ctx.destination);
+
+          this.createNoiseBuffers();
         }
 
         _buildImpulseResponse(indoor) {
@@ -174,21 +179,25 @@
           return true;
         }
 
+        _disconnectNodes(nodes) {
+          for (let i = 0; i < nodes.length; i++) {
+            try { nodes[i].disconnect(); } catch (e) {}
+          }
+        }
+
         _autoCleanup(sourceNode, nodesToDisconnect, priority = true, onFinished = null) {
           // Preserve legacy activeVoices and source stop times for the existing shared-RNG gate.
           this.activeVoices++;
           const audible = this.audibleVoices < (priority ? this.maxAudibleVoices : this.remoteAudibleLimit);
           if (audible) this.audibleVoices++;
-          else { try { sourceNode.disconnect(); } catch (e) {} }
+          else this._disconnectNodes([sourceNode]);
           let ended = false;
           sourceNode.onended = () => {
             if (ended) return;
             ended = true;
             this.activeVoices = Math.max(0, this.activeVoices - 1);
             if (audible) this.audibleVoices = Math.max(0, this.audibleVoices - 1);
-            for (let i = 0; i < nodesToDisconnect.length; i++) {
-              try { nodesToDisconnect[i].disconnect(); } catch (e) {}
-            }
+            this._disconnectNodes(nodesToDisconnect);
             if (onFinished) onFinished();
           };
         }
@@ -790,9 +799,7 @@
           const nodes = this.droneHumNodes;
           this.droneHumNodes = null;
           try { nodes.osc.stop(); } catch (e) {}
-          try { nodes.osc.disconnect(); } catch (e) {}
-          try { nodes.flt.disconnect(); } catch (e) {}
-          try { nodes.g.disconnect(); } catch (e) {}
+          this._disconnectNodes([nodes.osc, nodes.flt, nodes.g]);
         }
 
         playStep(isSprinting = false, surfaceType = 'concrete') {

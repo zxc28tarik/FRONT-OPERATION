@@ -41,6 +41,8 @@
     "src/game/maps/environment/01-marien/03-marien-04.js.part",
     "src/game/rendering/map-geometry-cache.mjs",
     "src/game/maps/environment/02-map-registry.js.part",
+    "src/game/audio/listener-environment.js.part",
+    "src/game/maps/environment/02-map-registry/01-map-registry-continuation.js.part",
     "src/game/maps/environment/03-depot.js.part",
     "src/game/maps/environment/04-prison-layout.js.part",
     "src/game/maps/environment/05-prison.js.part",

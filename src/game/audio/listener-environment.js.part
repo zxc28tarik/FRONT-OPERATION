@@ -1,0 +1,19 @@
+      // RD-026: simple indoor volumes from existing roofed, enterable map spaces.
+      // Coordinates for Tersane are in its original design space.
+      function foListenerIndoor(mode,pos,eyeOffset=0,sx=FO_TERSANE_X,sz=FO_TERSANE_Z){
+        const x=mode==='bomb'?pos.x/sx:pos.x,z=mode==='bomb'?pos.z/sz:pos.z,y=pos.y+eyeOffset;
+        if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||y<0)return false;
+        if(mode==='deathmatch')return x>-39.4&&x<-18.0&&Math.abs(z)<42&&y<7.9;
+        if(mode==='bomb'){
+          return (x>-24.4&&x<-7.6&&z>-41.5&&z<-14.5&&y<5.8)||
+            (Math.abs(x)<9.4&&z>-1.4&&z<13.4&&y<4.4)||
+            (x>-37.5&&x<-28.3&&z>3.5&&z<36.5&&y<5.1)||
+            (x>27.9&&x<37.1&&z>-13&&z<3&&y<4.6);
+        }
+        if(mode==='rescue'){
+          const ax=Math.abs(x);
+          const underRoof=(ax>10&&ax<32.5&&z>-44.5&&z<-27.5)||(ax<=10&&z>-39.5&&z<-32.5);
+          return underRoof&&((y<4.8)||(y>=5.16&&y<8.66));
+        }
+        return false;
+      }
