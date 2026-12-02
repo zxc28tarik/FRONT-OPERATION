@@ -508,3 +508,5 @@ MOD04C-2 genel CI PASS (46848935972), AST PASS (46848936196), full browser PASS 
 
 ### MOD04D — Büyük kaynak ayrıştırma paketi
 10 büyük kaynak grubu 55 sıralı parçaya bölündü. src/manifest.json tek sıra kaynağıdır; ilk parça mevcut dosya adını korur, devam parçaları aynı isimli alt dizindedir. Uzun fonksiyon ve sınıf içindeki görsel/işlevsel bölümler gerektiğinde sıralı fragment olarak ayrılır; tek başına çalıştırılabilir ES modülleri değildir. Her kaynak grubunun yeni parçaları birleştirildiğinde önceki kaynak metni birebir elde edilir. index.html değiştirilmedi, çalışma sırası ve oyun davranışı korunur. Kullanıcı isteğiyle yeni test paketi eklenmedi ve CI sonucu beklenmedi. Gerçek runtime izolasyonu bu kaynak ayrımından farklıdır.
+
+MOD04E: 88→129 kayıtlı parça; kalan büyük kaynak ve HTML/CSS ayrımı, native UI yardımcıları ve kaynak konumu aracı. Çıktı değişmedi; runtime izolasyonu ayrı aşamadır.

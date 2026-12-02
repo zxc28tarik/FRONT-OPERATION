@@ -113,7 +113,11 @@
     "src/game/bots/behavior-extensions/04-frame-update/04-frame-05.js.part",
     "src/game/equipment/update.js.part",
     "src/game/ui/hud.js.part",
+    "src/game/ui/dom-write.mjs",
+    "src/game/ui/hud/00-mode-sync.js.part",
     "src/game/ui/hud/01-mode-presentation.js.part",
+    "src/game/ui/clock-format.mjs",
+    "src/game/ui/hud/01-mode-presentation/01-result-and-hud.js.part",
     "src/game/ui/hud/02-radar.js.part",
     "src/game/player/pointer-state.mjs",
     "src/game/player/pointer-state-wiring.js.part",
@@ -164,6 +168,12 @@
     ],
     "src/game/player/keyboard-state.mjs": [
       "createKeyboardState"
+    ],
+    "src/game/ui/dom-write.mjs": [
+      "foG320Write"
+    ],
+    "src/game/ui/clock-format.mjs": [
+      "foG324Clock"
     ]
   },
   "isolatedModules": [

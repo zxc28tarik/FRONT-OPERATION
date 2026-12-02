@@ -17,6 +17,7 @@ import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
 const legacy=p=>vm.runInNewContext(readPart(root,m,p).toString('utf8')+'\n;({'+m.moduleExports[p].join(',')+'})');
+const sourceGroup=p=>m.parts.filter(q=>q===p||q.startsWith(p.replace(/\.js\.part$/,'')+'/')).map(q=>readPart(root,m,q).toString('utf8')).join('');
 const cp='src/game/config/definitions.mjs',tp='src/game/core/timing.mjs';
 test('Config native module explicit API and legacy data parity',()=>{
   assert.deepEqual(Object.keys(config).sort(),[...m.moduleExports[cp]].sort());
@@ -189,7 +190,7 @@ test('Menu state has a single runtime owner and explicit access from each consum
   const outside=html.replace(block,'').replace(/\bfoMenuState\.(?:selectedClass|paused|scoreboardReturnToPause|mapSwitchPending|suppressUnlockPauseUntil)\b/g,'');
   assert(!/\b(?:selectedMenuClass|gamePaused|scoreboardReturnToPause|mapSwitchPending|suppressUnlockPauseUntil)\b/.test(outside));
   for(const p of ['src/game/bots/coordination.js.part','src/game/combat/feedback.js.part','src/game/player/input.js.part','src/game/core/loop-render.js.part'])
-    assert(readPart(root,m,p).toString('utf8').includes('foMenuState.'),p);
+    assert(sourceGroup(p).includes('foMenuState.'),p);
 });
 
 test('Pointer drag state is independent in native and generated runtime modules',()=>{
@@ -236,7 +237,7 @@ test('Touch state has a single runtime owner and explicitly wired consumers',()=
   const outside=html.replace(block,'').replace(new RegExp('\\bfoTouchState\\.(?:'+names+')\\b','g'),'');
   assert(!new RegExp('\\b(?:'+names+')\\b').test(outside));
   for(const p of ['src/game/player/touch.js.part','src/game/player/update.js.part','src/game/equipment/drone.js.part'])
-    assert(readPart(root,m,p).toString('utf8').includes('foTouchState.'),p);
+    assert(sourceGroup(p).includes('foTouchState.'),p);
 });
 
 test('Keyboard state keeps existing dictionary semantics and clears without replacing it',()=>{

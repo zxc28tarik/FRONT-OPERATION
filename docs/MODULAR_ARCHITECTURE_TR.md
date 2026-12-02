@@ -102,3 +102,7 @@ MOD04C-2 genel CI PASS (46848935972), AST PASS (46848936196), full browser PASS 
 
 ### MOD04E-1 — Kalan büyük kaynakların ayrıştırılması
 12 kaynak grubu 49 sıralı parçaya ayrıldı; HTML/CSS ve JavaScript dahil. Kaynak grubu birleştirme metni birebir korunur, index.html değiştirilmedi. Sıralı fragment'lar bağımsız runtime modülü değildir. Yeni test paketi eklenmedi, CI sonucu beklenmedi.
+
+
+### MOD04E-2 — Kaynak bulma ve küçük UI modülleri
+`node scripts/locate-source.mjs --symbol NAME --area ui` kaynak konumlarını, `--line N` üretilmiş HTML satırının kaynak konumunu, `--list --area rendering` kayıtlı parçaları verir. Arama metin tabanlıdır; AST bağlama analizi değildir. Native dom-write.mjs ve clock-format.mjs bağımsız kaynak API'leridir; çıktı sırasını ve tarihi HTML fixture sınırlarını korumak için ortak runtime kapsamda linklenir. Mevcut kaynak sahipliği testlerindeki dosya yolu kontrolleri alt parça dizinlerini kapsar. Yeni test paketi eklenmedi, test/CI çalıştırılmadı. HTML çıktısı değiştirilmedi.
