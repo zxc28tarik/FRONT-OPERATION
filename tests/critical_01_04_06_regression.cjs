@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
 const cut=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j);};
-const budget=new Function(cut('function foFrameBudget(','      function animate(now)')+';return foFrameBudget;')();
+const {foFrameBudget:budget}=require('./helpers/runtime-timing.cjs').readRuntimeTiming(html);
 const sweep=new Function(cut('function foGrenadeSweep(','      function foAdvanceGrenade(')+';return foGrenadeSweep;')();
 const {surface,place,casing,medkit}=new Function('foGrenadeSweep',cut('function foRocketSurface(','      function fireRocket(')+';return {surface:foRocketSurface,place:foPlaceRocketContact,casing:foAdvanceCasing,medkit:foMedkitReachable};')(sweep);
 let n=0;const ok=(v,m)=>{assert(v,m);n++;};

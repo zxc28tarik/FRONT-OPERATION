@@ -7,3 +7,7 @@ HTML artık önceki blob ile birebir aynı değildir: yalnız iki modülün scop
 
 ### MOD03B-R1 — Geriye uyumluluk düzeltmesi
 Önceki MOD03B genel CI FAIL (46838131675), V73 tarihsel HTML kaynak çıkarma sınırı config closure sonunu da içerdiğinden SyntaxError. Test silinmedi, eşikleri ve test gövdesi değiştirilmedi. Config native ESM kaynak API olarak korunur, HTML çıktısında önceki düz kapsamına döndürülür; timing closure korunur. Yeni uyumluluk testi eklendi. CI tekrar kabulü açık. MOD03C servis enjeksiyonu bu kapı geçilmeden başlamaz.
+
+
+### MOD03B-R2 — Zaman modülü tarihsel test uyumu
+R1 genel CI FAIL (46839975769), V73 artık geçiyor ancak Critical 01–03 eski `function ...` → `animate` metin kesimi closure sonunu hatalı içeriyor. Critical 01/04/05/06 testinde aynı desen tespit edildi. İki testin yalnız fixture yükleme satırı, üretilen HTML'deki tamamlanmış timing closure'ını kesin marker ve export kontrolüyle değerlendiren ortak test yardımcısına taşındı. Senaryolar, eşikler, assertion'lar ve üretim kodu değişmedi. Yeni negatif fixture (eksik/çift/bozuk sınır) ve native/gerçek üretilen API eşitliği testi eklendi. MOD03C servis enjeksiyonu genel CI kabulünden sonra. Geçmiş byte-exact tarayıcı testleri ayrıca denetlenmelidir.

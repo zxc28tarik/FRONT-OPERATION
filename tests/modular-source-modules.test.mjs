@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as config from '../src/game/config/definitions.mjs';
 import * as timing from '../src/game/core/timing.mjs';
@@ -61,4 +62,23 @@ test('Historical HTML extraction boundaries remain compatible',()=>{
   assert(html.includes(configBody));
   assert(!configBody.includes('FO_MODULE_SCOPE_BEGIN'));
   assert(m.isolatedModules.includes(tp),'Timing remains runtime-isolated');
+});
+
+test('Historical timing fixtures execute complete generated module and reject malformed boundaries',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const {readRuntimeTiming}=createRequire(import.meta.url)('./helpers/runtime-timing.cjs');
+  const actual=readRuntimeTiming(html);
+  for(const e of [0,.016,.05,.5,1,NaN,Infinity,-1]){
+    assert.equal(actual.foMatchElapsed(e,false,false),timing.foMatchElapsed(e,false,false));
+    assert.deepEqual(actual.foFrameBudget(e,.01),timing.foFrameBudget(e,.01));
+  }
+  const start='      // FO_MODULE_SCOPE_BEGIN\n      const { foMatchElapsed, foFrameBudget } = (() => {\n';
+  const end='      // FO_MODULE_SCOPE_END\n';
+  const i=html.indexOf(start),j=html.indexOf(end,i);
+  assert(i>=0&&j>i);
+  const block=html.slice(i,j+end.length);
+  assert.throws(()=>readRuntimeTiming(html.replace(start,'')),/Missing/);
+  assert.throws(()=>readRuntimeTiming(html+block),/Duplicate/);
+  assert.throws(()=>readRuntimeTiming(html.replace(end,'')),/Unterminated/);
+  assert.throws(()=>readRuntimeTiming(html.replace('      return { foMatchElapsed, foFrameBudget };','      return {};')),/boundary/);
 });
