@@ -33,6 +33,8 @@
     "src/game/player/input.js.part",
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
+    "src/game/core/frame-service.mjs",
+    "src/game/core/frame-service-wiring.js.part",
     "src/game/core/loop-render.js.part",
     "src/shell/end.html.part"
   ],
@@ -50,9 +52,13 @@
     "src/game/core/timing.mjs": [
       "foMatchElapsed",
       "foFrameBudget"
+    ],
+    "src/game/core/frame-service.mjs": [
+      "createFrameTimingService"
     ]
   },
   "isolatedModules": [
-    "src/game/core/timing.mjs"
+    "src/game/core/timing.mjs",
+    "src/game/core/frame-service.mjs"
   ]
 }

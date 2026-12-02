@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as config from '../src/game/config/definitions.mjs';
 import * as timing from '../src/game/core/timing.mjs';
+import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -79,6 +80,42 @@ test('Historical timing fixtures execute complete generated module and reject ma
   const block=html.slice(i,j+end.length);
   assert.throws(()=>readRuntimeTiming(html.replace(start,'')),/Missing/);
   assert.throws(()=>readRuntimeTiming(html+block),/Duplicate/);
-  assert.throws(()=>readRuntimeTiming(html.replace(end,'')),/Unterminated/);
+  assert.throws(()=>readRuntimeTiming(html.replaceAll(end,'')),/Unterminated/);
   assert.throws(()=>readRuntimeTiming(html.replace('      return { foMatchElapsed, foFrameBudget };','      return {};')),/boundary/);
+});
+
+test('Frame service receives injected dependencies and preserves previous frame calculations',()=>{
+  const calls=[];
+  const service=createFrameTimingService({
+    matchElapsed:(...a)=>{calls.push(['elapsed',...a]);return timing.foMatchElapsed(...a);},
+    frameBudget:(...a)=>{calls.push(['budget',...a]);return timing.foFrameBudget(...a);}
+  });
+  assert.throws(()=>createFrameTimingService({}),TypeError);
+  assert(Object.isFrozen(service));
+  for(const rawDt of [-1,NaN,Infinity,0,.016,.05,.5,1.2])
+    for(const debt of [0,.05,1])
+    for(const hidden of [false,true])
+    for(const visibilityChanged of [false,true])
+    for(const started of [false,true])
+    for(const ended of [false,true])
+    for(const paused of [false,true]){
+      const elapsed=timing.foMatchElapsed(rawDt,hidden,visibilityChanged);
+      const active=started&&!ended&&!paused&&!hidden&&!visibilityChanged;
+      const args=active?[elapsed,debt]:[0,0];
+      calls.length=0;
+      const got=service.prepare({rawDt,hidden,visibilityChanged,started,ended,paused,debt});
+      assert.deepEqual(got,{elapsed,active,budget:timing.foFrameBudget(...args),renderDt:Math.min(.05,elapsed)});
+      assert.deepEqual(calls,[['elapsed',rawDt,hidden,visibilityChanged],['budget',...args]]);
+    }
+});
+test('Generated frame service is isolated and actually wired into the game loop',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const p='src/game/core/frame-service.mjs';
+  assert(m.isolatedModules.includes(p));
+  assert(html.includes('const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});'));
+  assert(html.includes('const {active,budget,renderDt}=foFrameTimingService.prepare({'));
+  assert(html.includes('foTimeDebt=budget.debt;'));
+  const runtime=legacy(p).createFrameTimingService({matchElapsed:timing.foMatchElapsed,frameBudget:timing.foFrameBudget});
+  const input={rawDt:1.2,hidden:false,visibilityChanged:false,started:true,ended:false,paused:false,debt:.1};
+  assert.deepEqual(json(runtime.prepare(input)),json(createFrameTimingService({matchElapsed:timing.foMatchElapsed,frameBudget:timing.foFrameBudget}).prepare(input)));
 });

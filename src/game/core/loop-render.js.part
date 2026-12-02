@@ -92,13 +92,12 @@
         requestAnimationFrame(animate);
         const rawDt = (now - lastFrameTime) / 1000;
         lastFrameTime = now;
-        const elapsed=foMatchElapsed(rawDt,document.hidden,foClockVisibilityChanged);
-        const visibilityChanged=foClockVisibilityChanged;
+        const {active,budget,renderDt}=foFrameTimingService.prepare({
+          rawDt,hidden:document.hidden,visibilityChanged:foClockVisibilityChanged,
+          started:matchState.started,ended:matchState.ended,paused:gamePaused,debt:foTimeDebt
+        });
         foClockVisibilityChanged=false;
-        const active=matchState.started&&!matchState.ended&&!gamePaused&&!document.hidden&&!visibilityChanged;
-        const budget=active?foFrameBudget(elapsed,foTimeDebt):foFrameBudget(0,0);
         foTimeDebt=budget.debt;
-        const renderDt=Math.min(.05,elapsed);
         if(!active||!player.alive)clearV271PlayerFlash();
         if(active){
           recordBotFrameTiming(rawDt);

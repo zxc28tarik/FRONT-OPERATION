@@ -1,0 +1,28 @@
+name: MOD architecture browser acceptance
+on:
+  push:
+    branches: ['refactor/fo-modular-architecture']
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate generated HTML
+        run: node scripts/build-game.mjs --check
+      - name: Install browser dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0 three@0.128.0
+          npx playwright install --with-deps chromium
+      - name: Existing WebGL smoke acceptance
+        run: node scripts/browser-webgl-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modular-browser-acceptance
+          path: test-artifacts/front-operation-browser/
+          if-no-files-found: warn
