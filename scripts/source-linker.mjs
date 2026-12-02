@@ -14,8 +14,13 @@ export function readManifest(root) {
     if(typeof p!=='string'||!/^src\/[a-zA-Z0-9/_\-.]+$/.test(p)||p.split('/').some(s=>!s||s==='.'||s==='..'))throw Error('Invalid source path: '+p);
     if(p.endsWith('.mjs')!==Object.hasOwn(m.moduleExports,p))throw Error('Module registration mismatch: '+p);
   }
+  const linkedNames=new Set();
   for(const [p,names] of Object.entries(m.moduleExports)){
     if(!m.parts.includes(p)||!Array.isArray(names)||!names.length||new Set(names).size!==names.length||names.some(n=>typeof n!=='string'||!/^[A-Za-z_$][\w$]*$/.test(n)))throw Error('Invalid export contract: '+p);
+    for(const name of names){
+      if(linkedNames.has(name))throw Error('Duplicate linked export: '+name+' in '+p);
+      linkedNames.add(name);
+    }
   }
   if(!Array.isArray(m.isolatedModules)||new Set(m.isolatedModules).size!==m.isolatedModules.length||m.isolatedModules.some(p=>!Object.hasOwn(m.moduleExports,p)))throw Error('Invalid isolated module registry');
   m.moduleImports??={};

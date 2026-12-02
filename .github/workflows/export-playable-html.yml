@@ -30,7 +30,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Generate playable HTML from source
         if: hashFiles('src/manifest.json') != ''
-        run: node scripts/build-game.mjs --write
+        run: |
+          node scripts/build-game.mjs --write
+          if [ "$(git hash-object index.html)" != "$(git rev-parse HEAD:index.html)" ]; then
+            echo 'Generated HTML does not match the committed source version.' >&2
+            exit 1
+          fi
       - name: Verify complete HTML file
         run: |
           test -s index.html

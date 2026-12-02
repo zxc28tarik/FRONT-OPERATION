@@ -23,7 +23,10 @@ for(let i=0;i<args.length;i++){
   }else if(arg==='--area'){
     area=args[++i];if(!area||area.startsWith('--'))fail('Missing area');
     area=area.replace(/\\/g,'/').replace(/^\.\/|\/$/g,'');
-    if(!area.startsWith('src/'))area='src/game/'+area;
+    if(area==='src'){} // All registered source areas.
+    else if(area==='shell'||area.startsWith('shell/')||area==='game'||area.startsWith('game/'))area='src/'+area;
+    else if(area==='styles'||area.startsWith('styles/'))area='src/ui/'+area;
+    else if(!area.startsWith('src/'))area='src/game/'+area;
   }else if(arg==='--definitions'){
     definitionsOnly=true;
   }else if(arg==='--limit'){
@@ -81,7 +84,8 @@ if(mode==='--list'){
   if(!/^[A-Za-z_$][\w$]*$/.test(value))fail('Symbol must be a JavaScript identifier');
   const escaped=value.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
   const token=new RegExp('(^|[^\\w$])'+escaped+'(?![\\w$])');
-  const declaration=new RegExp('\\b(?:function|class|const|let|var)\\s+'+escaped+'(?![\\w$])');
+  const declaration=new RegExp('(^|[^\\w$])(?:function\\s*\\*?\\s+|class\\s+|(?:const|let|var)\\s+)'+escaped+'(?![\\w$])');
+  const destructuring=new RegExp('\\b(?:const|let|var)\\s*[{\\[][^}\\]\\n]*?(?:^|[^\\w$])'+escaped+'(?![\\w$])');
   const hits=[];
   // Exact exported names can locate an owner without scanning unrelated files.
   const owners=selected.filter(p=>manifest.moduleExports[p]?.includes(value));
@@ -89,7 +93,7 @@ if(mode==='--list'){
   for(const p of candidates){
     const lines=fs.readFileSync(path.join(root,p),'utf8').split('\n');
     for(let i=0;i<lines.length;i++)if(token.test(lines[i])){
-      const definition=declaration.test(lines[i]);
+      const definition=declaration.test(lines[i])||destructuring.test(lines[i]);
       if(!definitionsOnly||definition)hits.push({definition,row:p+':'+(i+1)+'\t'+(definition?'declaration candidate':'reference candidate')});
     }
   }

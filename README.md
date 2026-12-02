@@ -43,7 +43,7 @@ Her geliştirme paketinden sonra depodan güncel tek HTML üret:
 node scripts/build-game.mjs --write
 ```
 
-Script manifestteki gerçek kaynakları sırayla bağlar. `index.html` elle düzenlenmez ve kaynakla aynı commit'te tutulur. [Bu çalışma dalının güncel HTML dosyası](https://github.com/zxc28tarik/FRONT-OPERATION/blob/refactor/fo-modular-architecture/index.html) (GitHub Download/Raw) veya yerel `index.html` kullanılabilir. [Üretim main HTML dosyası](https://github.com/zxc28tarik/FRONT-OPERATION/blob/main/index.html) ayrı sürümdür. `references/` ve eski commit'ler yalnız tarihsel referanstır.
+Script manifestteki gerçek kaynakları sırayla bağlar ve tamamlanan HTML'i tek işlemle mevcut çıktı yerine geçirir. `index.html` elle düzenlenmez ve kaynakla aynı commit'te tutulur. [Bu çalışma dalının güncel HTML dosyası](https://github.com/zxc28tarik/FRONT-OPERATION/blob/refactor/fo-modular-architecture/index.html) (GitHub Download/Raw) veya yerel `index.html` kullanılabilir. [Üretim main HTML dosyası](https://github.com/zxc28tarik/FRONT-OPERATION/blob/main/index.html) ayrı sürümdür. `references/` ve eski commit'ler yalnız tarihsel referanstır.
 
 Mevcut HTML export workflow'u modüler kaynak bulunan checkout'ta aynı üretim komutunu kullanır; commit ve SHA256 bilgileriyle artifact paketler. Bu mimari çalışmasında workflow, test, `--check` veya benchmark çalıştırılmaz.
 

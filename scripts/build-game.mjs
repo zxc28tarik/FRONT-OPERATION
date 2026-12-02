@@ -21,6 +21,14 @@ if (args[0] === '--check') {
   }
   console.log('PASS: generated HTML matches checked-in index.html; SHA256 ' + digest);
 } else {
-  fs.writeFileSync(output, assembled);
+  // Publish only the complete output; a stopped build must not truncate the game.
+  const temporaryDir=fs.mkdtempSync(path.join(path.dirname(output),'.fo-build-'));
+  try {
+    const temporaryFile=path.join(temporaryDir,path.basename(output));
+    fs.writeFileSync(temporaryFile,assembled);
+    fs.renameSync(temporaryFile,output);
+  } finally {
+    fs.rmSync(temporaryDir,{recursive:true,force:true});
+  }
   console.log('Built index.html: ' + assembled.length + ' bytes; SHA256 ' + digest);
 }
