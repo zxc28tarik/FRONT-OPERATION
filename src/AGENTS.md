@@ -15,3 +15,5 @@ MOD03C: frame-service.mjs saf ve explicit dependency-injected servis; wiring dos
 MOD03C-QA1: gerçek tarayıcı baseline/candidate karşılaştırmasını doğrula; açık regresyonu saklama. MOD04 başlamadan önce browser kabul sorununu sınıflandır.
 
 MOD03C-QA2: class-ui tanılama profili tam browser kabulünün yerine geçmez. Baseline/candidate sonuçlarını ayrı değerlendir; üretim davranışını sırf test geçsin diye değiştirme.
+
+MOD03C-QA3: sınıf UI testleri gerçek başlangıç sınıfını doğrular; maç içi sınıf değişimi sonraki can için sıraya alınır. Genel ve browser CI kabulünü kontrol et.
