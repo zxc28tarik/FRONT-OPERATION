@@ -27,3 +27,5 @@ MOD04B-R1: REDESIGN fixture'ları gerçek createMenuState API kullanır. CI kabu
 MOD04C-1: input.js.part menü kontrolü; class-menu.js.part sınıf menüsü; keyboard.js.part klavye; pointer.js.part fare; touch.js.part dokunmatik/resize. Pointer drag state tek sahibi pointer-state.mjs.
 
 MOD04C-2: touch-state.mjs dokunmatik durumun tek sahibidir; tüketiciler foTouchState API kullanır. Vektör kimliği korunur.
+
+MOD04C-3A: keyboard-state.mjs klavye sözlüğünü oluşturur, reset foKeyboardState.clear() üzerinden yapılır. Mevcut keys alias geçici uyumluluk içindir.

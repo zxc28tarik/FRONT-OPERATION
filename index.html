@@ -16776,6 +16776,19 @@ return {createExperimentalRig,createAdaptiveRigController};
         }
       }
 
+      // FO_MODULE_SCOPE_BEGIN
+      const { createKeyboardState } = (() => {
+      function createKeyboardState(){
+        const keys={};
+        function clear(){
+          Object.keys(keys).forEach(key=>{keys[key]=false;});
+        }
+        return Object.freeze({get keys(){return keys;},clear});
+      }
+
+      return { createKeyboardState };
+      })();
+      // FO_MODULE_SCOPE_END
       // =========================================================================
       // 13. PLAYER COMBAT, RECOIL 2A, RELOAD, ROLL & UPDATE LOOP
       // =========================================================================
@@ -17259,7 +17272,8 @@ return {createExperimentalRig,createAdaptiveRigController};
         updateHUD();
       }
 
-      const keys = {};
+      const foKeyboardState=createKeyboardState();
+      const keys = foKeyboardState.keys;
       let mouseDownLeft = false;
       let mouseDownRight = false;
 
@@ -21373,7 +21387,7 @@ return {createExperimentalRig,createAdaptiveRigController};
           document.getElementById('scoreboard-overlay').classList.contains('hidden'));
       }
       function clearGameplayInputs(){
-        Object.keys(keys).forEach(key=>{keys[key]=false;});
+        foKeyboardState.clear();
         mouseDownLeft=false;mouseDownRight=false;foPointerDrag.active=false;
         resetTouchControls();
       }

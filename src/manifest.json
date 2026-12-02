@@ -27,6 +27,7 @@
     "src/game/bots/perception.js.part",
     "src/game/combat/feedback.js.part",
     "src/game/rendering/effects.js.part",
+    "src/game/player/keyboard-state.mjs",
     "src/game/player/update.js.part",
     "src/game/bots/update.js.part",
     "src/game/bots/behavior-extensions.js.part",
@@ -78,6 +79,9 @@
     ],
     "src/game/player/touch-state.mjs": [
       "createTouchState"
+    ],
+    "src/game/player/keyboard-state.mjs": [
+      "createKeyboardState"
     ]
   },
   "isolatedModules": [
@@ -86,6 +90,7 @@
     "src/game/core/frame-clock.mjs",
     "src/game/ui/menu-state.mjs",
     "src/game/player/pointer-state.mjs",
-    "src/game/player/touch-state.mjs"
+    "src/game/player/touch-state.mjs",
+    "src/game/player/keyboard-state.mjs"
   ]
 }

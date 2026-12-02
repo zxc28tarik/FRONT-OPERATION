@@ -12,6 +12,7 @@ import { createFrameClock } from '../src/game/core/frame-clock.mjs';
 import { createMenuState } from '../src/game/ui/menu-state.mjs';
 import { createPointerDragState } from '../src/game/player/pointer-state.mjs';
 import { createTouchState } from '../src/game/player/touch-state.mjs';
+import { createKeyboardState } from '../src/game/player/keyboard-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
 const json=x=>JSON.parse(JSON.stringify(x));
@@ -236,4 +237,32 @@ test('Touch state has a single runtime owner and explicitly wired consumers',()=
   assert(!new RegExp('\\b(?:'+names+')\\b').test(outside));
   for(const p of ['src/game/player/touch.js.part','src/game/player/update.js.part','src/game/equipment/drone.js.part'])
     assert(readPart(root,m,p).toString('utf8').includes('foTouchState.'),p);
+});
+
+test('Keyboard state keeps existing dictionary semantics and clears without replacing it',()=>{
+  for(const factory of [createKeyboardState,legacy('src/game/player/keyboard-state.mjs').createKeyboardState]){
+    const a=factory(),b=factory(),keys=a.keys;
+    assert(Object.isFrozen(a));
+    assert.notEqual(keys,b.keys);
+    assert.equal(Object.keys(keys).length,0);
+    keys.KeyA=true;keys.KeyB=false;keys.Space=true;
+    a.clear();
+    assert.equal(a.keys,keys);
+    assert.deepEqual(json(keys),{KeyA:false,KeyB:false,Space:false});
+    assert.equal(Object.keys(b.keys).length,0);
+    keys.KeyA=true;
+    assert.equal(a.keys.KeyA,true);
+    assert.equal(b.keys.KeyA,undefined);
+    a.clear();a.clear();
+    assert.equal(keys.KeyA,false);
+  }
+});
+test('Keyboard dictionary has one creation site and uses owner reset',()=>{
+  const html=fs.readFileSync(path.join(root,m.output),'utf8');
+  const block=readPart(root,m,'src/game/player/keyboard-state.mjs').toString('utf8');
+  assert(html.includes(block));
+  assert(html.includes('const foKeyboardState=createKeyboardState();'));
+  assert(html.includes('const keys = foKeyboardState.keys;'));
+  assert(!html.replace(block,'').includes('const keys = {};'));
+  assert(readPart(root,m,'src/game/player/input.js.part').toString('utf8').includes('foKeyboardState.clear();'));
 });

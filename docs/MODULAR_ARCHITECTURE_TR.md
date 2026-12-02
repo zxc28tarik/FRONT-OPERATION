@@ -90,3 +90,7 @@ MOD04B-R1 genel CI PASS (46848291910), AST PASS (46848291827); önceki MOD04B br
 
 ### MOD04C-2 — Dokunmatik giriş durumu
 MOD04C-1 genel CI PASS (46848591171), AST PASS (46848591146); browser kabulü çalışıyor. Dokunmatik girişin 10 alanı touch-state.mjs tek sahibine taşındı; vektör nesne kimliği ve varsayılan değerler korundu. Üç tüketici ve ilgili tarihsel fixture'lar güncellendi. Mevcut test senaryoları korunur. Ortak klavye/fare tuşları henüz ayrılmadı. Yeni CI/browser kabulü açık.
+
+
+### MOD04C-3A — Klavye durumu
+MOD04C-2 genel CI PASS (46848935972), AST PASS (46848936196), full browser PASS (46848936176), class UI PASS (46848936090). keyboard-state.mjs tuş sözlüğünün tek oluşturucusu ve reset sahibidir. Var olan keys referansı uyumluluk için korunur; tüketiciler henüz salt okunur API'ye geçirilmedi. Reset aynı nesneyi ve tuş anahtarlarını korur. Fare tuşları sonraki ayrı adımda incelenir. Yeni CI/browser kabulü açık.

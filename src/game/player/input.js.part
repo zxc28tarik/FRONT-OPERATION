@@ -11,7 +11,7 @@
           document.getElementById('scoreboard-overlay').classList.contains('hidden'));
       }
       function clearGameplayInputs(){
-        Object.keys(keys).forEach(key=>{keys[key]=false;});
+        foKeyboardState.clear();
         mouseDownLeft=false;mouseDownRight=false;foPointerDrag.active=false;
         resetTouchControls();
       }
