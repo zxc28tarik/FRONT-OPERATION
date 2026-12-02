@@ -1,6 +1,6 @@
 # FRONT OPERATION — MOD01 kaynak ayrıştırması
 
-Durum: MOD01 kaynak kodu hazırlanmıştır; CI ve gerçek tarayıcı kabulü ayrıca doğrulanmalıdır. Bu aşama çalışma zamanı izolasyonu değil, davranışı değiştirmeden derleme zamanı kaynak ayrıştırmasıdır.
+Durum: MOD01 kaynak kodu ve iki genel CI çalışması PASS (46835669923, 46835651578); gerçek tarayıcı kabulü ayrıca doğrulanmalıdır. Bu aşama çalışma zamanı izolasyonu değil, davranışı değiştirmeden derleme zamanı kaynak ayrıştırmasıdır.
 
 ## Kaynak akışı
 - `src/manifest.json` orijinal sıra ve tek çıktı için otoritedir.
@@ -35,3 +35,6 @@ Tablo başlangıç noktasıdır, bağımlılık garantisi değildir. Orijinal b�
 5. MOD05: kalan yüksek bağımlılıklı sistemleri aşamalı ayır; gerçek Chromium/WebGL, mevcut regresyonlar, indirilebilir HTML ve fiziksel cihaz performansını yeniden doğrula.
 
 MOD02–05 bu commit'te uygulanmış değildir. Başka aktif dalların geliştirmelerini otomatik birleştirme; main dalına kabul edilmemiş kod birleştirme. Yeni mimari tek başına token veya FPS kazancı garantisi değildir.
+
+
+MOD02 kaynak incelemesi ve analiz aracı: [MOD02_DEPENDENCIES_TR.md](MOD02_DEPENDENCIES_TR.md). AST raporu ve CI kabulü henüz açık.

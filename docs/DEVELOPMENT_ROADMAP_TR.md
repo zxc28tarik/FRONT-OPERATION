@@ -442,3 +442,7 @@ A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, ç
 
 ### MOD01 — Modüler kaynak ayrıştırması (2 Aralık 2026)
 - Kullanıcının açık mimari geçiş talimatı: main tabanından ayrı `refactor/fo-modular-architecture` dalı; kaynaklar mevcut bölüm sırası korunarak ayrıştırıldı, tek HTML çıktı üreticisi ve CI eşitlik kontrolü eklendi. İşlev değişikliği hedeflenmedi; açık diğer geliştirme aşamaları korunur. MOD01 CI kabulü açık, gerçek çalışma zamanı modül izolasyonu ve bağımlılık analizi sonraki aşamalardır. Ayrıntı: [MODULAR_ARCHITECTURE_TR.md](MODULAR_ARCHITECTURE_TR.md).
+
+
+### MOD02 — Bağımlılık analizi (2 Aralık 2026)
+- MOD01 iki genel CI çalışması PASS (46835669923, 46835651578); tarayıcı kabulü ayrıca açık. MOD02 ilk kaynak incelemesi, sahiplik tablosu ve AST tabanlı bağımlılık analiz aracı eklendi; analiz CI raporu ve kabulü beklenir. Üretim HTML, kaynak parçaları ve diğer aktif dallar değişmedi. [Rapor](MOD02_DEPENDENCIES_TR.md).
