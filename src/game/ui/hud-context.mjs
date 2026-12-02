@@ -1,4 +1,4 @@
-import { foG320Write } from './dom-write.mjs';
+import { foG320Write } from './ui-helpers.mjs';
       function foSyncClassAvailability(state,doc){
         const available=state.mode==='deathmatch';
         const shortcut=doc.getElementById('fo-class-shortcut'),touch=doc.getElementById('btn-touch-class');

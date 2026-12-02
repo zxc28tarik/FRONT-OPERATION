@@ -1,7 +1,6 @@
 import { foG320DefaultSpectatorHint } from './mode-presentation.mjs';
-import { foG320Write } from './dom-write.mjs';
+import { foG320Write, foG324Clock } from './ui-helpers.mjs';
 import { foG324RescuePresentation } from './rescue-presentation.mjs';
-import { foG324Clock } from './clock-format.mjs';
       function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
         const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
         const score=state.scoreBlue+' – '+state.scoreRed;

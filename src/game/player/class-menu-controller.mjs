@@ -1,5 +1,5 @@
 import { CLASS_MENU_DESCRIPTIONS, CLASS_MENU_WEAPON_LABELS, foFactionRoleText, foClassModeText, foPreviewRoleCount, foFactionLoadoutNote } from './class-menu-presentation.mjs';
-import { foG320Write } from '../ui/dom-write.mjs';
+import { foG320Write } from '../ui/ui-helpers.mjs';
       function createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel}){
       function renderPreview() {
         const description = CLASS_MENU_DESCRIPTIONS[foMenuState.selectedClass];

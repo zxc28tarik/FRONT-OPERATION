@@ -1,3 +1,12 @@
+      function createPointerDragState(){
+        let active=false,x=0,y=0;
+        return Object.freeze({
+          get active(){return active;},set active(value){active=value;},
+          get x(){return x;},set x(value){x=value;},
+          get y(){return y;},set y(value){y=value;}
+        });
+      }
+
       function createTouchState(){
         const touchMoveVec={x:0,y:0};
         let touchDroneAlt=0,moveTouchId=null,lookTouchId=null,lastLookTouchX=0,lastLookTouchY=0,fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
@@ -24,4 +33,4 @@
         });
       }
 
-export { createTouchState };
+export { createPointerDragState, createTouchState };

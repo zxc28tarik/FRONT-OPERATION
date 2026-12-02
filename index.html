@@ -21110,11 +21110,15 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG320Write } = (() => {
+      const { foG320Write, foG324Clock } = (() => {
       function foG320Write(el,key,value){
         if(el&&el[key]!==value)el[key]=value;
       }
-      return { foG320Write };
+      function foG324Clock(seconds,ceil=false){
+        const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
+        return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+      }
+      return { foG320Write, foG324Clock };
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
@@ -21211,16 +21215,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { foG324Clock } = (() => {
-      function foG324Clock(seconds,ceil=false){
-        const n=Math.max(0,(ceil?Math.ceil:Math.floor)(Number.isFinite(seconds)?seconds:0));
-        return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-      }
-      return { foG324Clock };
-      })();
-      // FO_MODULE_SCOPE_END
-      // FO_MODULE_SCOPE_BEGIN
-      const { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart } = ((foG320DefaultSpectatorHint, foG320Write, foG324RescuePresentation, foG324Clock) => {
+      const { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart } = ((foG320DefaultSpectatorHint, foG320Write, foG324Clock, foG324RescuePresentation) => {
       function foG324ResultPresentation(state,winner,bomb,rescue,actor,target){
         const name=winner==='blue'?'ASKER KAZANDI':winner==='red'?'MİLİS KAZANDI':'BERABERE';
         const score=state.scoreBlue+' – '+state.scoreRed;
@@ -21279,7 +21274,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       return { foG324ResultPresentation, foG324SyncModePresentation, foG324RefreshStart };
-      })(foG320DefaultSpectatorHint, foG320Write, foG324RescuePresentation, foG324Clock);
+      })(foG320DefaultSpectatorHint, foG320Write, foG324Clock, foG324RescuePresentation);
       // FO_MODULE_SCOPE_END
       // FO_G324_END helper
       function foObjectiveUiContext(){
@@ -21635,7 +21630,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       }
 
       // FO_MODULE_SCOPE_BEGIN
-      const { createPointerDragState } = (() => {
+      const { createPointerDragState, createTouchState } = (() => {
       function createPointerDragState(){
         let active=false,x=0,y=0;
         return Object.freeze({
@@ -21645,13 +21640,6 @@ return {createExperimentalRig,createAdaptiveRigController};
         });
       }
 
-      return { createPointerDragState };
-      })();
-      // FO_MODULE_SCOPE_END
-      const foPointerDrag=createPointerDragState();
-
-      // FO_MODULE_SCOPE_BEGIN
-      const { createTouchState } = (() => {
       function createTouchState(){
         const touchMoveVec={x:0,y:0};
         let touchDroneAlt=0,moveTouchId=null,lookTouchId=null,lastLookTouchX=0,lastLookTouchY=0,fireTouchId=null,upTouchId=null,downTouchId=null,objectiveTouchId=null;
@@ -21678,9 +21666,11 @@ return {createExperimentalRig,createAdaptiveRigController};
         });
       }
 
-      return { createTouchState };
+      return { createPointerDragState, createTouchState };
       })();
       // FO_MODULE_SCOPE_END
+      const foPointerDrag=createPointerDragState();
+
       const foTouchState=createTouchState();
 
       // FO_MODULE_SCOPE_BEGIN
@@ -22515,7 +22505,7 @@ return {createExperimentalRig,createAdaptiveRigController};
       })();
       // FO_MODULE_SCOPE_END
       // FO_MODULE_SCOPE_BEGIN
-      const { createFrameTimingService } = (() => {
+      const { createFrameTimingService, createFrameClock } = (() => {
       function createFrameTimingService({matchElapsed,frameBudget}) {
         if(typeof matchElapsed!=='function'||typeof frameBudget!=='function')
           throw new TypeError('Frame timing dependencies must be functions');
@@ -22528,11 +22518,6 @@ return {createExperimentalRig,createAdaptiveRigController};
         return Object.freeze({prepare});
       }
 
-      return { createFrameTimingService };
-      })();
-      // FO_MODULE_SCOPE_END
-      // FO_MODULE_SCOPE_BEGIN
-      const { createFrameClock } = (() => {
       function createFrameClock({now,prepare,initialTime}) {
         if(typeof now!=='function'||typeof prepare!=='function')
           throw new TypeError('Frame clock dependencies must be functions');
@@ -22558,7 +22543,7 @@ return {createExperimentalRig,createAdaptiveRigController};
         return Object.freeze({beginFrame,markVisibilityChanged,clearDebt,resetTimestamp,resetTiming,advanceHud,consumeHudSync});
       }
 
-      return { createFrameClock };
+      return { createFrameTimingService, createFrameClock };
       })();
       // FO_MODULE_SCOPE_END
       const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});

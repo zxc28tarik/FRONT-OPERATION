@@ -1,5 +1,5 @@
 import { foG320DeathmatchPresentation, foG320BombPresentation, foG320DefaultSpectatorHint } from './mode-presentation.mjs';
-import { foG320Write } from './dom-write.mjs';
+import { foG320Write } from './ui-helpers.mjs';
       function foG320SyncModePresentation(state,bomb,rules,target,actor,teamBots,spectator,doc,context=null){
         const status=doc.getElementById('fo-bomb-status'),timer=doc.getElementById('match-timer');
         if(!status||!timer)return;

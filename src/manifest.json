@@ -130,21 +130,18 @@
     "src/game/rendering/equipment-presentation.mjs",
     "src/game/ui/hud.js.part",
     "src/game/ui/mode-presentation.mjs",
-    "src/game/ui/dom-write.mjs",
+    "src/game/ui/ui-helpers.mjs",
     "src/game/ui/mode-dom-sync.mjs",
     "src/game/ui/hud/00-mode-sync.js.part",
     "src/game/ui/rescue-presentation.mjs",
-    "src/game/ui/clock-format.mjs",
     "src/game/ui/result-presentation.mjs",
     "src/game/ui/hud/01-mode-presentation/01-result-and-hud.js.part",
     "src/game/ui/hud-context.mjs",
     "src/game/ui/hud/01-mode-presentation/02-hud-update.js.part",
     "src/game/ui/scoreboard-view.mjs",
     "src/game/ui/hud/02-radar.js.part",
-    "src/game/player/pointer-state.mjs",
-    "src/game/player/pointer-state-wiring.js.part",
-    "src/game/player/touch-state.mjs",
-    "src/game/player/touch-state-wiring.js.part",
+    "src/game/player/pointer-touch-state.mjs",
+    "src/game/player/pointer-touch-wiring.js.part",
     "src/game/ui/pause-view.mjs",
     "src/game/player/input.js.part",
     "src/game/player/class-menu-presentation.mjs",
@@ -157,7 +154,6 @@
     "src/game/player/viewport-wiring.js.part",
     "src/game/core/loop.js.part",
     "src/game/core/timing.mjs",
-    "src/game/core/frame-service.mjs",
     "src/game/core/frame-clock.mjs",
     "src/game/core/frame-service-wiring.js.part",
     "src/game/rendering/character-presentation.mjs",
@@ -180,29 +176,11 @@
       "foMatchElapsed",
       "foFrameBudget"
     ],
-    "src/game/core/frame-service.mjs": [
-      "createFrameTimingService"
-    ],
-    "src/game/core/frame-clock.mjs": [
-      "createFrameClock"
-    ],
     "src/game/ui/menu-state.mjs": [
       "createMenuState"
     ],
-    "src/game/player/pointer-state.mjs": [
-      "createPointerDragState"
-    ],
-    "src/game/player/touch-state.mjs": [
-      "createTouchState"
-    ],
     "src/game/player/keyboard-state.mjs": [
       "createKeyboardState"
-    ],
-    "src/game/ui/dom-write.mjs": [
-      "foG320Write"
-    ],
-    "src/game/ui/clock-format.mjs": [
-      "foG324Clock"
     ],
     "src/game/ui/mode-presentation.mjs": [
       "foG320DeathmatchPresentation",
@@ -348,18 +326,24 @@
     ],
     "src/game/rendering/effects/resource-release.mjs": [
       "foReleaseEquipment"
+    ],
+    "src/game/player/pointer-touch-state.mjs": [
+      "createPointerDragState",
+      "createTouchState"
+    ],
+    "src/game/core/frame-clock.mjs": [
+      "createFrameTimingService",
+      "createFrameClock"
+    ],
+    "src/game/ui/ui-helpers.mjs": [
+      "foG320Write",
+      "foG324Clock"
     ]
   },
   "isolatedModules": [
     "src/game/core/timing.mjs",
-    "src/game/core/frame-service.mjs",
-    "src/game/core/frame-clock.mjs",
     "src/game/ui/menu-state.mjs",
-    "src/game/player/pointer-state.mjs",
-    "src/game/player/touch-state.mjs",
     "src/game/player/keyboard-state.mjs",
-    "src/game/ui/dom-write.mjs",
-    "src/game/ui/clock-format.mjs",
     "src/game/ui/mode-presentation.mjs",
     "src/game/ui/mode-dom-sync.mjs",
     "src/game/ui/rescue-presentation.mjs",
@@ -396,7 +380,10 @@
     "src/game/rendering/viewmodels/resource-disposal.mjs",
     "src/game/rendering/viewmodels/static-batching.mjs",
     "src/game/rendering/characters/animation-presentation.mjs",
-    "src/game/rendering/effects/resource-release.mjs"
+    "src/game/rendering/effects/resource-release.mjs",
+    "src/game/player/pointer-touch-state.mjs",
+    "src/game/core/frame-clock.mjs",
+    "src/game/ui/ui-helpers.mjs"
   ],
   "moduleImports": {
     "src/game/ui/mode-dom-sync.mjs": [
@@ -409,7 +396,7 @@
         ]
       },
       {
-        "from": "src/game/ui/dom-write.mjs",
+        "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write"
         ]
@@ -423,9 +410,10 @@
         ]
       },
       {
-        "from": "src/game/ui/dom-write.mjs",
+        "from": "src/game/ui/ui-helpers.mjs",
         "names": [
-          "foG320Write"
+          "foG320Write",
+          "foG324Clock"
         ]
       },
       {
@@ -433,17 +421,11 @@
         "names": [
           "foG324RescuePresentation"
         ]
-      },
-      {
-        "from": "src/game/ui/clock-format.mjs",
-        "names": [
-          "foG324Clock"
-        ]
       }
     ],
     "src/game/ui/hud-context.mjs": [
       {
-        "from": "src/game/ui/dom-write.mjs",
+        "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write"
         ]
@@ -462,7 +444,7 @@
         ]
       },
       {
-        "from": "src/game/ui/dom-write.mjs",
+        "from": "src/game/ui/ui-helpers.mjs",
         "names": [
           "foG320Write"
         ]

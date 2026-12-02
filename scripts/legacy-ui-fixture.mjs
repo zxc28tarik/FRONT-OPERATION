@@ -2,8 +2,7 @@ import {fileURLToPath} from 'node:url';
 import {readManifest,readPart} from './source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const uiModules=[
-  "src/game/ui/dom-write.mjs",
-  "src/game/ui/clock-format.mjs",
+  "src/game/ui/ui-helpers.mjs",
   "src/game/ui/mode-presentation.mjs",
   "src/game/ui/mode-dom-sync.mjs",
   "src/game/ui/rescue-presentation.mjs",

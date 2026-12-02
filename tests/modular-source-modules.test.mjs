@@ -7,11 +7,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as config from '../src/game/config/definitions.mjs';
 import * as timing from '../src/game/core/timing.mjs';
-import { createFrameTimingService } from '../src/game/core/frame-service.mjs';
+import { createFrameTimingService } from '../src/game/core/frame-clock.mjs';
 import { createFrameClock } from '../src/game/core/frame-clock.mjs';
 import { createMenuState } from '../src/game/ui/menu-state.mjs';
-import { createPointerDragState } from '../src/game/player/pointer-state.mjs';
-import { createTouchState } from '../src/game/player/touch-state.mjs';
+import { createPointerDragState } from '../src/game/player/pointer-touch-state.mjs';
+import { createTouchState } from '../src/game/player/pointer-touch-state.mjs';
 import { createKeyboardState } from '../src/game/player/keyboard-state.mjs';
 import { readManifest, readPart } from '../scripts/source-linker.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),m=readManifest(root);
@@ -125,7 +125,7 @@ test('Frame service receives injected dependencies and preserves previous frame 
 });
 test('Generated frame service is isolated and actually wired into the game loop',()=>{
   const html=fs.readFileSync(path.join(root,m.output),'utf8');
-  const p='src/game/core/frame-service.mjs';
+  const p='src/game/core/frame-clock.mjs';
   assert(m.isolatedModules.includes(p));
   assert(html.includes('const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});'));
   assert(html.includes('const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{'));
@@ -203,7 +203,7 @@ test('Menu state has a single runtime owner and explicit access from each consum
 });
 
 test('Pointer drag state is independent in native and generated runtime modules',()=>{
-  for(const factory of [createPointerDragState,legacy('src/game/player/pointer-state.mjs').createPointerDragState]){
+  for(const factory of [createPointerDragState,legacy('src/game/player/pointer-touch-state.mjs').createPointerDragState]){
     const a=factory(),b=factory();assert(Object.isFrozen(a));
     assert.deepEqual([a.active,a.x,a.y],[false,0,0]);
     a.active=true;a.x=10;a.y=20;
@@ -223,7 +223,7 @@ test('Input files retain explicit ordered responsibilities and one pointer state
 });
 
 test('Touch state ownership preserves defaults, identity and independent instances',()=>{
-  for(const factory of [createTouchState,legacy('src/game/player/touch-state.mjs').createTouchState]){
+  for(const factory of [createTouchState,legacy('src/game/player/pointer-touch-state.mjs').createTouchState]){
     const a=factory(),b=factory(),vec=a.touchMoveVec;
     assert(Object.isFrozen(a));assert.equal(vec.x,0);assert.equal(vec.y,0);
     assert.notEqual(vec,b.touchMoveVec);
@@ -240,7 +240,7 @@ test('Touch state ownership preserves defaults, identity and independent instanc
 });
 test('Touch state has a single runtime owner and explicitly wired consumers',()=>{
   const html=fs.readFileSync(path.join(root,m.output),'utf8');
-  const block=readPart(root,m,'src/game/player/touch-state.mjs').toString('utf8');
+  const block=readPart(root,m,'src/game/player/pointer-touch-state.mjs').toString('utf8');
   assert(html.includes(block));
   const names='touchMoveVec|touchDroneAlt|moveTouchId|lookTouchId|lastLookTouchX|lastLookTouchY|fireTouchId|upTouchId|downTouchId|objectiveTouchId';
   const outside=html.replace(block,'').replace(new RegExp('\\bfoTouchState\\.(?:'+names+')\\b','g'),'');
