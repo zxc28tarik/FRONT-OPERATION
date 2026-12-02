@@ -41,3 +41,6 @@ MOD02 kaynak incelemesi ve analiz aracı: [MOD02_DEPENDENCIES_TR.md](MOD02_DEPEN
 
 
 MOD03A: [Bağımsız kaynak modülleri](MOD03A_MODULES_TR.md). Manifest v2 kayıtlı .mjs export footer'larını kaldırır; çalışma zamanı kapsamı değişmez.
+
+
+MOD03B: [Çalışma zamanı izolasyonu](MOD03B_RUNTIME_TR.md). Manifest v3 kayıtlı iki modülü closure ile izole eder; üretilen HTML kaynakla eşleşmelidir ancak MOD01 blob'u artık tarihsel referanstır.

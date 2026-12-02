@@ -3,3 +3,5 @@
 Önce kök AGENTS.md ve docs/MODULAR_ARCHITECTURE_TR.md kurallarını uygula. Görev alanına göre src/game altındaki ilgili dizinde sembol ara; bütün kaynakları veya üretilen index.html dosyasını varsayılan olarak okuma. Gerekli bağımlılıkları takip et. .js.part dosyaları ortak IIFE kapsamında sıralı parçalardır; import/export ekleme, başlatma sırasını değiştirme veya izolasyon varsayma. Kaynakta düzenle; build-game.mjs --write ile çıktı üret, --check ve ilgili testleri çalıştır. Yeni davranış veya denge değişikliği ancak mevcut proje izinleri dahilinde yapılır.
 
 MOD03A: kayıtlı .mjs dosyaları native bağımsız modüllerdir. Export footer sözleşmesini koru. Genel ESM import dönüşümü yoktur. `node --test tests/modular-source-modules.test.mjs` çalıştır.
+
+MOD03B: manifest v3 isolatedModules kayıtları açık export sınırı olan closure üretir. Linker tarafından eklenen scope dışında elle HTML düzenleme yok; kaynak nesne kimliğini/başlatma sırasını ve test sözleşmelerini koru.

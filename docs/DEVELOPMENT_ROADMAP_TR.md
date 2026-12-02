@@ -450,3 +450,7 @@ A–D kod kapsamı tamamlandı. Yürüyüş/koşu, zemin temas ağırlığı, ç
 
 ### MOD03A — Bağımsız config ve timing kaynak modülleri (2 Aralık 2026)
 - MOD02 AST ve genel CI PASS (46837174277, 46837174160). Config/timing native ESM API, manifest v2, kontrollü linker ve bağımsız testler eklendi. HTML aynı; runtime izolasyonu ve CI kabulü açık. [Rapor](MOD03A_MODULES_TR.md).
+
+
+### MOD03B — İlk runtime izolasyonu (2 Aralık 2026)
+- MOD03A genel CI ve AST PASS (46837797262, 46837797428). Config ve timing closure izolasyonu, manifest v3, açık export bağları, bağımsız runtime parity testleri eklendi. HTML yalnız wrapper ekleriyle değişti; CI ve gerçek WebGL kabulü açık. [Rapor](MOD03B_RUNTIME_TR.md).

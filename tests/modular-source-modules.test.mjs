@@ -30,3 +30,26 @@ test('Frame budget conserves time and bounds catch-up',()=>{
   }
 });
 test('Source linker preserves checked-in HTML',()=>assert(Buffer.concat(m.parts.map(p=>readPart(root,m,p))).equals(fs.readFileSync(path.join(root,m.output)))));
+
+test('Isolated runtime exports only the declared names, with no leaked local bindings',()=>{
+  for(const p of m.isolatedModules){
+    const src=readPart(root,m,p).toString('utf8');
+    const names=m.moduleExports[p];
+    assert(src.includes('const { '+names.join(', ')+' } = (() => {'));
+    assert(src.includes('return { '+names.join(', ')+' };'));
+    const actual=legacy(p);
+    assert.deepEqual(Object.keys(actual).sort(),[...names].sort());
+  }
+});
+test('Runtime closure creates independent instances without exposing browser globals',()=>{
+  const a=legacy(cp),b=legacy(cp);
+  assert.notEqual(a.CLASSES,b.CLASSES);
+  assert.equal(a.foFactionSlots('blue','assault'),a.CLASSES.assault.slots);
+  assert.equal(b.foFactionSlots('blue','assault'),b.CLASSES.assault.slots);
+  assert.notEqual(a.foFactionSlots('blue','assault'),b.foFactionSlots('blue','assault'));
+  const t=legacy(tp);
+  for(const x of [0,.016,.1,.5,1,NaN,Infinity,-1]){
+    assert.equal(t.foMatchElapsed(x,false,false),timing.foMatchElapsed(x,false,false));
+    assert.deepEqual(json(t.foFrameBudget(x,.01)),json(timing.foFrameBudget(x,.01)));
+  }
+});

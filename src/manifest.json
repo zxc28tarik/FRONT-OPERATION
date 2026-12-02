@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "output": "index.html",
   "baseline": {
     "commit": "e42eef2e8e8746083d622475fe57f76d23a70d93",
@@ -51,5 +51,9 @@
       "foMatchElapsed",
       "foFrameBudget"
     ]
-  }
+  },
+  "isolatedModules": [
+    "src/game/config/definitions.mjs",
+    "src/game/core/timing.mjs"
+  ]
 }
