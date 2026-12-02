@@ -79,3 +79,6 @@ MOD03C-QA3 genel CI PASS (46843976824), AST PASS (46843976847), full browser bas
 
 ### MOD04B — Menü/duraklatma durumu
 MOD04A genel CI ve AST PASS (46845585198, 46845585116), full browser baseline/candidate PASS (46845585105), candidate class UI PASS (46845585158). Beş menü durumu tek menu-state.mjs closure'ında; erişim açık accessor API ile. Dört tüketici kaynak parçası ve eski test fixture'ları güncellendi. Oyun kuralları değiştirilmedi; yeni CI kabulü açık. Diğer ortak durumlar henüz ayrılmadı.
+
+
+MOD04B-R1: 46846250036 tam WebGL, 46846250004 arayüz ve 46846250037 AST PASS. Genel CI 46846250166 REDESIGN02 fixture eski global isimleri nedeniyle FAIL. REDESIGN02 gerçek menu-state factory enjeksiyonu ile çalışır; REDESIGN02/03 kaynak guard kontrolleri yeni erişim yoluna taşındı. Senaryolar, eşikler ve üretim HTML değişmedi. CI yeniden kabulü açık.

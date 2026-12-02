@@ -21,3 +21,5 @@ MOD03C-QA3: sınıf UI testleri gerçek başlangıç sınıfını doğrular; ma�
 MOD04A: frame-clock.mjs dört zaman durumunun tek sahibidir. Pause ve loop yalnız açık API çağırır; state'i yeniden ortak kapsamda tanımlama. Yeni CI/browser kabulü açık.
 
 MOD04B: menu-state.mjs menü ve duraklatma durumunun tek sahibidir. Tüketiciler foMenuState API kullanır; ortak değişkenleri yeniden tanımlama.
+
+MOD04B-R1: REDESIGN fixture'ları gerçek createMenuState API kullanır. CI kabulü açık.
