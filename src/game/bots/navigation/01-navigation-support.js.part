@@ -1,0 +1,237 @@
+      function recordBotStuckHotspot(bot, nodeIdx) {
+        if (!bot) return;
+        const key = Number.isInteger(nodeIdx) && nodeIdx >= 0 && nodeIdx < 80
+          ? String(nodeIdx) : 'unknown';
+        const bucket = BOT_METRICS.stuckNodes;
+        if (!bucket[key]) bucket[key] = {total:0,classes:{},teams:{}};
+        const row=bucket[key];
+        row.total++;
+        row.classes[bot.classId]=(row.classes[bot.classId]||0)+1;
+        row.teams[bot.team]=(row.teams[bot.team]||0)+1;
+      }
+      // V43 QA: Capture *actual movement intent* on a stalled tick rather
+      // than assuming bot.path[pathIndex] was the movement target. In-memory,
+      // bounded and only exported via the existing localhost QA snapshot.
+      function recordBotStuckContext(bot, actualTarget, routeNode, atSec, detail=null) {
+        if (!bot) return;
+        const counts = BOT_METRICS.stuckEventCounts;
+        const seen = counts[bot.id] = (counts[bot.id] || 0) + 1;
+        // Count all recovery events before sampling the bounded context ring.
+        for(const [field,value] of Object.entries({state:bot.state||'unknown',classId:bot.classId||'unknown',
+            route:bot.behaviorPlan?.kind||'unknown',trigger:detail?.trigger||'unknown'})){
+          const bucket=BOT_METRICS.stuckBreakdown[field];
+          bucket[value]=(bucket[value]||0)+1;
+        }
+        // Save first incidents and every fourth repeat, not every frozen frame.
+        if (seen > 4 && seen % 4 !== 0) return;
+        let probeClear = null, probeDistance = 0, remaining = 0;
+        if (actualTarget && Number.isFinite(actualTarget.x) && Number.isFinite(actualTarget.z)) {
+          const dx = actualTarget.x - bot.pos.x;
+          const dz = actualTarget.z - bot.pos.z;
+          remaining = Math.hypot(dx, dz);
+          probeDistance = Math.min(8, remaining);
+          const steps = Math.max(1, Math.ceil(probeDistance / 0.25));
+          probeClear = true;
+          for (let j = 1; j <= steps; j++) {
+            const f = (j / steps) * (probeDistance / Math.max(0.001, remaining));
+            if (!isPositionWalkable(bot.pos.x + dx * f, bot.pos.y, bot.pos.z + dz * f)) {
+              probeClear = false;
+              break;
+            }
+          }
+        }
+        const round = v => Math.round(v * 100) / 100;
+        BOT_METRICS.stuckContexts.push({
+          at: round(atSec), bot: bot.id, classId: bot.classId,
+          team: bot.team, state: bot.state, coverPhase: bot.coverPhase,
+          waypoint: Number.isInteger(routeNode) ? routeNode : null,
+          goal: bot.goalNode, supportGoal: bot.supportGoalNode,
+          rallyGoal: bot.rallyGoalNode, coverNode: bot.coverNode,
+          pathIndex: bot.pathIndex, pathLength: bot.path ? bot.path.length : 0,
+          canSeeEnemy: !!bot.visibleEnemy,
+          heard: !!bot.hearingPos,
+          recovering: !!bot.unstuckTarget,
+          yielding: !!bot.passageStepTarget,
+          position: { x: round(bot.pos.x), z: round(bot.pos.z) },
+          target: actualTarget
+            ? { x: round(actualTarget.x), z: round(actualTarget.z) } : null,
+          remaining: round(remaining),
+          probeDistance: round(probeDistance), probeClear,
+          motion:detail?{...detail}:null
+        });
+        if (BOT_METRICS.stuckContexts.length > 100) BOT_METRICS.stuckContexts.shift();
+      }
+      function recordBotShot(bot, hit, drone = false) {
+        recordBotMetric(bot,drone?'droneShots':'shots');
+        if(hit) recordBotMetric(bot,drone?'droneHits':'hits');
+      }
+      function sampleBotMetrics(dt, roster) {
+        if (!Number.isFinite(dt) || dt <= 0) return;
+        BOT_METRICS.carry += Math.min(dt,0.1);
+        while (BOT_METRICS.carry >= 1) {
+          BOT_METRICS.carry--;
+          BOT_METRICS.samples++;
+          BOT_METRICS.seconds++;
+          const sample={second:BOT_METRICS.seconds};
+          for (const bot of roster) {
+            if (!bot.alive) continue;
+            recordBotMetric(bot,'aliveSeconds');
+            if(bot.botReload)recordBotMetric(bot,'ammoReloadSeconds');
+            if(typeof isFoBombMode==='function'&&isFoBombMode()){
+              const role=foBotPlan.orders.get(bot.id)?.role;
+              const field={PLANT:'rolePlantSeconds',DEFUSE:'roleDefuseSeconds',ESCORT:'roleEscortSeconds',
+                GUARD:'roleGuardSeconds',HOLD:'roleHoldSeconds',RETAKE:'roleRetakeSeconds'}[role];
+              if(field)recordBotMetric(bot,field);
+            }
+            if (bot.visibleEnemy) recordBotMetric(bot,'engagedSeconds');
+            if (bot.coverPhase === 'MOVE_TO_COVER') {
+              recordBotMetric(bot,'coverApproachSeconds');
+              if (bot.coverNode < 0 || !bot._coverAudit ||
+                  bot._coverAudit.node !== bot.coverNode)
+                recordBotMetric(bot,'coverOrphanSeconds');
+            }
+            if (bot.coverPhase === 'PEEK_FIRE' || bot.coverPhase === 'CROUCH_HOLD')
+              recordBotMetric(bot,'coverHoldSeconds');
+            if (Math.hypot(bot.moveVelX || 0, bot.moveVelZ || 0) > 0.75)
+              recordBotMetric(bot,'movingSeconds');
+          }
+          for (const team of ['blue','red']) {
+            const group=roster.filter(b=>b.alive && b.team===team);
+            if (!group.length) {sample[team]=null;continue;}
+            const cx=group.reduce((n,b)=>n+b.pos.x,0)/group.length;
+            const cz=group.reduce((n,b)=>n+b.pos.z,0)/group.length;
+            const radius=group.reduce((n,b)=>
+              n+Math.hypot(b.pos.x-cx,b.pos.z-cz),0)/group.length;
+            let closePairs=0;
+            for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++) {
+              const a=group[i],b=group[j];
+              if(Math.abs(a.pos.y-b.pos.y)<1.4 &&
+                 Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z)<2.2)closePairs++;
+            }
+            const stats=BOT_METRICS.spread[team];
+            stats.sum+=radius;stats.observations++;stats.closePairs+=closePairs;
+            const focusClaims = new Map();
+            for (const member of group) {
+              const enemyId = member.visibleEnemy && member.visibleEnemy.id;
+              if (enemyId) focusClaims.set(enemyId, (focusClaims.get(enemyId) || 0) + 1);
+            }
+            if (focusClaims.size) {
+              stats.focusSum += Math.max(...focusClaims.values());
+              stats.focusSamples++;
+            }
+            sample[team]={alive:group.length,radius:Math.round(radius*10)/10,closePairs};
+          }
+          BOT_METRICS.recent.push(sample);
+          if(BOT_METRICS.recent.length>20)BOT_METRICS.recent.shift();
+        }
+      }
+      function getBotMetricsSnapshot() {
+        const copy=JSON.parse(JSON.stringify(BOT_METRICS));
+        for(const table of ['difficulty','classes','teams','actors'])
+          for(const stats of Object.values(copy[table])) {
+            stats.accuracy=stats.shots?Math.round(stats.hits/stats.shots*1000)/1000:null;
+            stats.droneAccuracy=stats.droneShots?
+              Math.round(stats.droneHits/stats.droneShots*1000)/1000:null;
+            stats.kd=stats.deaths?Math.round(stats.kills/stats.deaths*100)/100:null;
+          }
+        copy.frame.averageMs = copy.frame.count ?
+          Math.round(copy.frame.sumMs / copy.frame.count * 100) / 100 : null;
+        copy.frame.fps = copy.frame.count && copy.frame.sumMs > 0 ?
+          Math.round(copy.frame.count * 1000 / copy.frame.sumMs * 10) / 10 : null;
+        copy.frame.slowPercent = copy.frame.count ?
+          Math.round(copy.frame.slowFrames / copy.frame.count * 1000) / 10 : null;
+        for(const team of ['blue','red']) {
+          const d=copy.spread[team];
+          d.meanRadius=d.observations?Math.round(d.sum/d.observations*100)/100:null;
+          d.meanClosePairs=d.observations?
+            Math.round(d.closePairs/d.observations*100)/100:null;
+          d.meanLargestFocus=d.focusSamples ?
+            Math.round(d.focusSum/d.focusSamples*100)/100 : null;
+        }
+        return copy;
+      }
+
+      let botLifeSequence = 0;
+      function chooseBotDifficultyForSpawn() {
+        const index = botLifeSequence++;
+        // Slot 15 / 15 is Normal in the base 3+2 pattern. Substitute it.
+        return index % 15 === 14
+          ? 'expert'
+          : BOT_DIFFICULTY_SEQUENCE[index % BOT_DIFFICULTY_SEQUENCE.length];
+      }
+      function getBotSkillProfile(bot) {
+        return BOT_SKILL_PROFILES[bot.difficulty] || BOT_SKILL_PROFILES.normal;
+      }
+
+      const NAV_NODES = [
+        // 0..3: South Base (Derbaran)
+        { x: -12, y: 0, z: 50, tag: 'blue_spawn' },
+        { x: 0,   y: 0, z: 51, tag: 'blue_spawn' },
+        { x: 12,  y: 0, z: 50, tag: 'blue_spawn' },
+        { x: -26, y: 0, z: 44, tag: 'blue_west_exit' }, // V41: outside the solid central base barrier
+
+        // 4..13: West Lane (Warehouse) & Side Portals (10 nodes)
+        { x: -28, y: 0, z: 44, tag: 'west' },
+        { x: -34, y: 0, z: 30, tag: 'west' },
+        { x: -23, y: 0, z: 30, tag: 'west' },
+        { x: -21, y: 0, z: 14, tag: 'west_door' },
+        { x: -34, y: 0, z: 14, tag: 'west' },
+        { x: -24, y: 0, z: 0,  tag: 'west_mid' },
+        { x: -34, y: 0, z: -14, tag: 'west' },
+        { x: -21, y: 0, z: -14, tag: 'west_door' },
+        { x: -28, y: 0, z: -30, tag: 'west' },
+        { x: -28, y: 0, z: -44, tag: 'west' },
+
+        // 14..23: Center Lane (Mid Courtyard) (10 nodes)
+        { x: -12, y: 0, z: 36, tag: 'mid' },
+        { x: 12,  y: 0, z: 36, tag: 'mid' },
+        { x: 0,   y: 0, z: 26, tag: 'mid_cover' },
+        { x: -13, y: 0, z: 12, tag: 'mid_west_entry' },
+        { x: 6,   y: 0, z: 14, tag: 'mid_cover' },
+        { x: -5.5,y: 0, z: 0,  tag: 'mid_center' },
+        { x: 5.5, y: 0, z: 0,  tag: 'mid_center' },
+        { x: -6,  y: 0, z: -14, tag: 'mid_cover' },
+        { x: -13, y: 0, z: -12, tag: 'mid_west_entry' },
+        { x: 0,   y: 0, z: -26, tag: 'mid_cover' },
+
+        // 24..25: North-Center Transitions
+        { x: -12, y: 0, z: -36, tag: 'mid' },
+        { x: 12,  y: 0, z: -36, tag: 'mid' },
+
+        // 26..37: East Lane (Open Industrial Yard) (12 nodes)
+        { x: 28,  y: 0, z: 44, tag: 'east' },
+        { x: 34,  y: 0, z: 33, tag: 'east' },
+        { x: 23,  y: 0, z: 33, tag: 'east_door' },
+        { x: 29,  y: 0, z: 20, tag: 'east' },
+        { x: 22,  y: 0, z: 10, tag: 'east_door' },
+        { x: 35,  y: 0, z: 9,  tag: 'east' },
+        { x: 24,  y: 0, z: 0,  tag: 'east_mid' },
+        { x: 35,  y: 0, z: -9, tag: 'east' },
+        { x: 22,  y: 0, z: -10, tag: 'east_door' },
+        { x: 29,  y: 0, z: -20, tag: 'east' },
+        { x: 23,  y: 0, z: -33, tag: 'east_door' },
+        { x: 34,  y: 0, z: -33, tag: 'east' },
+
+        // 38..39: North East Exit
+        { x: 28,  y: 0, z: -44, tag: 'east' },
+        { x: -26, y: 0, z: -44, tag: 'red_west_exit' }, // V41: outside the solid central base barrier
+
+        // 40..42: North Base (N.I.U.)
+        { x: -12, y: 0, z: -50, tag: 'red_spawn' },
+        { x: 0,   y: 0, z: -51, tag: 'red_spawn' },
+        { x: 12,  y: 0, z: -50, tag: 'red_spawn' },
+
+        // 43..45: South 2-Story Building Ramp & Upper Deck
+        { x: -6.0,  y: 0.0,  z: 28.0, tag: 'ramp_s_bot' },
+        { x: -6.0,  y: 3.62, z: 18.2, tag: 'ramp_s_top' },
+        { x: -11.5, y: 3.62, z: 18.5, tag: 'sniper_south' },
+
+        // 46..48: North 2-Story Building Ramp & Upper Deck
+        { x: 6.0,   y: 0.0,  z: -28.0, tag: 'ramp_n_bot' },
+        { x: 6.0,   y: 3.62, z: -18.2, tag: 'ramp_n_top' },
+        { x: 11.5,  y: 3.62, z: -18.5, tag: 'sniper_north' },
+
+        // 49: Mid-East Cross Connector
+        { x: 15,    y: 0,    z: 10,   tag: 'mid_east_entry' }
+      ];
+

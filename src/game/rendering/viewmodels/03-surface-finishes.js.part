@@ -1,0 +1,166 @@
+      let foV336VisualSeed=0x36a791fd;
+      function foV336WeaponFinish(root,refs,id){
+        if(id!=='minimi'&&id!=='p320')return;
+        const savedRandom=Math.random;
+        try{
+          Math.random=()=>((foV336VisualSeed=(Math.imul(foV336VisualSeed,1664525)+1013904223)>>>0)/4294967296);
+          if(id==='minimi'){
+            const ring=root.children.find(n=>n.isMesh&&n.geometry.type==='TorusGeometry'&&n.position.z===-.355);
+            const post=root.children.find(n=>n.isMesh&&n.material===WEAPON_MATS.tritiumGreen&&n.position.z===-.355);
+            // A continuous, tapered visual silhouette from the existing barrel to the sight.
+            const support=createExtrudedProfile([[-.014,.020],[.014,.020],[.014,.037],[.007,.048],[.005,.066],[.0022,.066],[.0022,.084],[-.0022,.084],[-.0022,.066],[-.005,.066],[-.007,.048],[-.014,.037]],.018,WEAPON_MATS.metalDark);
+            support.name='V336_Minimi_sight_support';support.position.z=-.355;root.add(support);
+            ring.rotation.z=Math.PI*.8;ring.name='V336_Minimi_sight_guard';
+            post.scale.y=.33;post.position.y=.084;post.name='V336_Minimi_sight_tip';
+          }else{
+            const slide=refs.slideMesh,main=slide.children[0],top=slide.children[1];
+            main.material=main.material.clone();main.material.color.copy(WEAPON_MATS.gunmetal.color);
+            main.material.roughness=.55;main.material.metalness=.64;
+            top.material=WEAPON_MATS.gunmetal;top.scale.y=.54;top.position.y=.038;
+            main.name='V336_P320_satin_slide';
+            const ribs=new THREE.InstancedMesh(new THREE.BoxGeometry(.0018,.014,.0018),WEAPON_MATS.metalDark,20);
+            const dummy=new THREE.Object3D();let k=0;
+            for(const side of [-1,1])for(const start of [.038,-.066])for(let i=0;i<5;i++){
+              dummy.position.set(side*.0119,.026,start+i*.0048);dummy.rotation.set(-.22,0,0);dummy.updateMatrix();ribs.setMatrixAt(k++,dummy.matrix);
+            }
+            ribs.instanceMatrix.needsUpdate=true;ribs.name='V336_P320_slide_detail';slide.add(ribs);
+            const port=new THREE.Mesh(new THREE.BoxGeometry(.014,.002,.025),WEAPON_MATS.metalDark);
+            port.position.set(.003,.0395,-.010);port.name='V336_P320_chamber_detail';slide.add(port);
+            const bridge=new THREE.Mesh(new THREE.BoxGeometry(.015,.025,.006),WEAPON_MATS.polymerFDE);
+            bridge.position.set(0,-.014,-.024);bridge.rotation.x=-.16;bridge.name='V336_P320_guard_bridge';root.add(bridge);
+          }
+        }finally{Math.random=savedRandom;}
+      }
+
+      // FO_V336_END viewmodel-helper
+
+      // FO_MILIS05_BEGIN ADS artwork sight correction.
+      // Camera model placement only; never change actual aim vectors or WEAPONS stats.
+      // X/Y visual offsets were calibrated with 6 Chromium projected sight references.
+      const FO_MILIS05_ADS_VISUAL=Object.freeze({
+        akm:Object.freeze([-.042,.038]),
+        uzi:Object.freeze([-.030,.018]),
+        svd:Object.freeze([-.0606,.007]),
+        pkm:Object.freeze([-.053,.028]),
+        tt33:Object.freeze([-.050,-.002]),
+        rpg7:Object.freeze([-.0536,.007])
+      });
+      // FO_MILIS05_END ADS artwork sight correction.
+
+      // FO_MILIS07_BEGIN portrait-fit: aspect-ratio-only visual gun placement.
+      // Keep the desktop view unchanged, shift narrow-screen hip models inward
+      // and slightly back. ADS compensates the X shift so the sight remains
+      // centered. No camera rays, ballistics, hitboxes or weapon stats change.
+      const FO_MILIS07_PORTRAIT_X=Object.freeze({
+        akm:.125,uzi:.112,svd:.132,pkm:.154,
+        tt33:.107,rpg7:.139,molotov:.092
+      });
+      function foMilis07ApplyPortraitFit(root,id){
+        if(!root.userData.foMilis07BasePosition)
+          root.userData.foMilis07BasePosition=root.position.clone();
+        root.position.copy(root.userData.foMilis07BasePosition);
+        const aspect=window.innerWidth/Math.max(1,window.innerHeight);
+        const strength=Math.max(0,Math.min(1,(.86-aspect)/.38));
+        const x=-strength*(FO_MILIS07_PORTRAIT_X[id]||0);
+        const z=-strength*.048;
+        root.position.x+=x;
+        root.position.z+=z;
+        root.userData.foMilis07Portrait={strength,x,z,aspect};
+        return root.userData.foMilis07Portrait;
+      }
+      // FO_MILIS07_END portrait-fit.
+
+      // FO_MILIS10_BEGIN: shared deterministic 32x32 steel roughness.
+      // Green-channel texture is cached for all future weapon switches.
+      let foMilis10CachedRoughness=null;
+      function foMilis10RoughnessTexture(){
+        if(foMilis10CachedRoughness)return foMilis10CachedRoughness;
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const hash=(Math.imul(x+31,73856093)^Math.imul(y+17,19349663))>>>0;
+          const grain=(hash%25)-12;
+          const brush=y%8===0?-13:y%8===1?-5:0;
+          const value=Math.max(175,Math.min(247,222+grain+brush));
+          const k=(y*n+x)*4;
+          data[k]=255;data[k+1]=value;data[k+2]=255;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS10_metal_roughness_shared';
+        foMilis10CachedRoughness=tex;
+        return tex;
+      }
+      // FO_MILIS10_END shared finish.
+      // FO_MILIS11: shared stylized grain and individual art palettes.
+      const FO_MILIS11_PALETTES=Object.freeze({
+        akm:[0x30383b,0x465054,0x848981,0x865338,0x553323],
+        uzi:[0x33383b,0x4a5154,0x929891,0x665544,0x40362b],
+        svd:[0x353b38,0x515b54,0x999c8c,0x976b40,0x5d402b],
+        pkm:[0x303b37,0x46554c,0x828c81,0x75573a,0x453523],
+        tt33:[0x30343a,0x505961,0x9ba3a5,0x70503c,0x463126],
+        rpg7:[0x363c32,0x5b624d,0x888b78,0x906344,0x523928]
+      });
+      let foMilis11WoodMap=null;
+      function foMilis11WoodTexture(){
+        if(foMilis11WoodMap)return foMilis11WoodMap;
+        const n=64,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
+          // FO_MILIS25: broad stylized grain with a quieter fine pattern.
+          const warp=.65*Math.sin(v)+.35*Math.sin(2*v+u);
+          const broad=Math.sin(4*u+warp);
+          const fine=Math.sin(13*u+warp*1.8);
+          const h=(Math.imul(x+17,73856093)^Math.imul(y+43,19349663))>>>0;
+          const shade=Math.max(190,Math.min(255,236+broad*13+fine*5+(h%5)-2));
+          const k=(y*n+x)*4;
+          data[k]=shade;data[k+1]=shade;data[k+2]=shade;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS11_wood_shared';
+        foMilis11WoodMap=tex;return tex;
+      }
+      const foMilis11MetalCache=new Map();
+      function foMilis11MetalFinishes(id){
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return [WEAPON_MATS.metalDark,WEAPON_MATS.gunmetal,WEAPON_MATS.metalSteel];
+        if(foMilis11MetalCache.has(id))return foMilis11MetalCache.get(id);
+        const grain=foMilis10RoughnessTexture();
+        // FO_MILIS21: keep stylized surfaces readable under the existing scene lights.
+        const mats=[
+          new THREE.MeshStandardMaterial({color:p[0],roughness:.76,metalness:.34,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[1],roughness:.63,metalness:.42,roughnessMap:grain}),
+          new THREE.MeshStandardMaterial({color:p[2],roughness:.47,metalness:.54,roughnessMap:grain})
+        ];
+        foMilis11MetalCache.set(id,mats);return mats;
+      }
+      // FO_MILIS20: subtle stylized textile and matte surface patterns.
+      const foMilis20TextureCache=new Map();
+      function foMilis20SurfaceTexture(kind){
+        if(foMilis20TextureCache.has(kind))return foMilis20TextureCache.get(kind);
+        const n=32,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const h=(Math.imul(x+23,73856093)^Math.imul(y+51,19349663))>>>0;
+          const pattern=kind==='cloth'
+            ? ((x+y)%4===0?-13:0)+(x%4===0||y%4===0?-6:0)
+            : (h%11)-5;
+          const v=Math.max(190,Math.min(255,244+pattern+(h%7)-3));
+          const k=(y*n+x)*4;
+          data[k]=v;data[k+1]=v;data[k+2]=v;data[k+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;
+        tex.name='FO_MILIS20_'+kind;
+        foMilis20TextureCache.set(kind,tex);return tex;
+      }
+      // FO_MILIS03_BEGIN viewmodel: original low-cost militia weapon silhouettes.
+      // Visual only. Never changes damage, reload timers, projectiles, aim, or AI.

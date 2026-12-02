@@ -1,0 +1,131 @@
+      function initPlayerLoadout(classId) {
+        foReloadCancelUntil=0;
+        if (typeof droneSystem !== 'undefined') {
+          droneSystem.onOperatorInterrupted('player');
+        }
+        player.classId = classId;
+        const slots=foFactionSlots(player.team,classId);
+        player.ammoState = {};
+        [1, 2, 3, 4].forEach((s) => {
+          const wId = slots[s];
+          if (wId) {
+            const w = WEAPONS[wId];
+            player.ammoState[wId] = {
+              mag: w.magSize,
+              reserve: w.reserveMax
+            };
+          }
+        });
+        player.slot = 1;
+        player.reloading = false;
+        player.ads = false;
+        player.scopeStage = 0;
+        player.consecutiveShots = 0;
+        player.recoilVelPitch = 0;
+        player.recoilVelYaw = 0;
+        player.recoilRecoveryPitch = 0;
+        player.recoilRecoveryYaw = 0;
+        player.recoilRecoveryDelayTimer = 0;
+        player.fovKickCurrent = 0;
+        player.vmOffsetZ = 0;
+        player.vmOffsetY = 0;
+        player.vmRotX = 0;
+        player.vmRotY = 0;
+        player.vmRotZ = 0;
+        player.vmVelZ = 0;
+        player.vmVelY = 0;
+        player.vmVelRotX = 0;
+        player.vmVelRotY = 0;
+        player.vmVelRotZ = 0;
+        player.boltAnimTimer = 0;
+        player.switchAnim = 1.0;
+        updateSniperScopeUI();
+        buildViewmodel(slots[1]);
+        updateHUD();
+      }
+
+      function switchSlot(slotNum) {
+        if (!player.alive) return;
+        if (typeof droneSystem !== 'undefined' && droneSystem.isPlayerControlling()) return;
+        const slots = foFactionSlots(player.team,player.classId);
+        if (!slots[slotNum]) return;
+
+        // If slot 4 is DRONE and already selected, pressing 4 again launches drone if 1/1 charge available
+        if (slotNum === 4 && slots[4] === 'drone' && player.slot === 4) {
+          if (typeof droneSystem !== 'undefined') {
+            droneSystem.tryDeployPlayerDrone();
+          }
+          return;
+        }
+
+        if (player.slot === slotNum && !player.reloading) return;
+
+        if(player.reloading)foReloadCancelUntil=performance.now()+850;
+        player.slot = slotNum;
+        player.reloading = false;
+        player.ads = false;
+        player.scopeStage = 0;
+        player.consecutiveShots = 0;
+        player.recoilVelPitch = 0;
+        player.recoilVelYaw = 0;
+        player.recoilRecoveryPitch = 0;
+        player.recoilRecoveryYaw = 0;
+        player.recoilRecoveryDelayTimer = 0;
+        player.fovKickCurrent = 0;
+        player.vmOffsetZ = 0;
+        player.vmOffsetY = 0;
+        player.vmRotX = 0;
+        player.vmRotY = 0;
+        player.vmRotZ = 0;
+        player.vmVelZ = 0;
+        player.vmVelY = 0;
+        player.vmVelRotX = 0;
+        player.vmVelRotY = 0;
+        player.vmVelRotZ = 0;
+        player.boltAnimTimer = 0;
+        player.switchAnim = 1.0;
+        document.getElementById('reload-indicator').classList.add('hidden');
+        updateSniperScopeUI();
+        buildViewmodel(slots[slotNum]);
+        updateHUD();
+      }
+
+      // RD-034: match the existing primary-pointer touch UI.
+      function foUsesTouchControls(){return typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;}
+      function foScopeControlText(stage,touch){
+        const key=touch?'NİŞAN':'SAĞ TIK';
+        return stage===1?'ZOOM: 4.0X ['+key+': 10.0X]':'ZOOM: 10.0X ['+key+': KAPAT]';
+      }
+      function foDroneControlText(armed,touch){
+        if(touch)return armed?'HIZLI MOD · SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · PATLAT · R GERİ ÇAĞIR':'SOL JOYSTICK UÇUŞ · ALÇAL/YÜKSEL · İŞARET · HIZLI MOD · PATLAT · R GERİ ÇAĞIR';
+        return armed?'HIZLI MOD  ·  WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  SAĞ TIK/ÇARPMA PATLAT  ·  R GERİ ÇAĞIR':'WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR';
+      }
+      function foDroneTargetText(cand,canSpot,feedback,now,touch){
+        if(feedback&&feedback.id===cand.id&&now<feedback.until)return 'İŞARETLENDİ: '+cand.name;
+        return (canSpot?(touch?'[İŞARET] ':'[F] '):'GÖRÜLDÜ · ')+cand.name+' ('+Math.round(cand.dist)+'m)';
+      }
+      function updateSniperScopeUI() {
+        const scopeEl = document.getElementById('sniper-scope');
+        const chEl = document.getElementById('crosshair');
+        const labelEl = document.getElementById('scope-zoom-label');
+        const w = getCurrentWeapon();
+
+        if (typeof droneSystem !== 'undefined' && droneSystem.isPlayerControlling()) {
+          scopeEl.style.display = 'none';
+          chEl.style.opacity = '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = false;
+          return;
+        }
+
+        if (w && w.category === 'sniper' && player.scopeStage > 0 && player.alive) {
+          scopeEl.style.display = 'block';
+          chEl.style.opacity = '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = false;
+          labelEl.textContent = foScopeControlText(player.scopeStage,foUsesTouchControls());
+        } else {
+          scopeEl.style.display = 'none';
+          chEl.style.opacity = player.alive ? '1' : '0';
+          if (currentViewmodelMesh) currentViewmodelMesh.visible = player.alive;
+        }
+      }
+

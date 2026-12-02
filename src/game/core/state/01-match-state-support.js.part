@@ -1,0 +1,191 @@
+      function foClassOperatorBias(bot){
+        if(bot.classId==='engineer')return -3;
+        if(bot.classId==='sniper')return 4;
+        if(bot.classId==='heavy')return 2;
+        return 0;
+      }
+      function foClassGuardCost(bot,site,node,role){
+        const travel=Math.hypot(bot.pos.x-node.x,bot.pos.z-node.z);
+        const range=Math.hypot(node.x-site.x,node.z-site.z);
+        const ideal=bot.classId==='sniper'?19:bot.classId==='heavy'?13:
+          bot.classId==='assault'?9:bot.classId==='medic'?7:bot.classId==='engineer'?6:null;
+        if(ideal===null)return travel;
+        const moving=role==='ESCORT'||role==='RETAKE';
+        const preferred=ideal-(moving?2:0);
+        return travel+Math.min(6,Math.abs(range-preferred)*(moving?.25:.45));
+      }
+      function foSiteTravelCost(group,site){
+        return group.reduce((sum,b)=>sum+Math.hypot(b.pos.x-site.x,b.pos.z-site.z),0);
+      }
+      function foChooseOperator(group,site,previous,actor,actionSite){
+        const active=group.find(b=>b.id===actor&&actionSite===site.id);
+        if(active)return active;
+        const healthy=group.filter(b=>b.hp>=28&&!b.activeDroneId);
+        const available=healthy.length?healthy:group.filter(b=>!b.activeDroneId);
+        const pool=available.length?available:group;
+        const old=pool.find(b=>b.id===previous);
+        if(old&&!old.visibleEnemy)return old;
+        const cost=b=>foSiteTravelCost([b],site)+(b.visibleEnemy?30:0)+(b.hp<28?12:0)+(b.activeDroneId?60:0)+foClassOperatorBias(b);
+        return pool.slice().sort((a,b)=>cost(a)-cost(b)||String(a.id).localeCompare(String(b.id)))[0];
+      }
+      function foReportedSitePressure(intel,sites,now){
+        return sites.map(site=>intel.reduce((sum,s)=>{
+          if(!s||!s.pos||now<s.timestamp||now-s.timestamp>2.6)return sum;
+          const d=Math.hypot(s.pos.x-site.x,s.pos.z-site.z);
+          return sum+(d<20?1:0);
+        },0));
+      }
+      function foBotMissionEligible(bot){
+        const role=foBotPlan.orders.get(bot.id)?.role;
+        return bot.hp>=28||role==='PLANT'||role==='DEFUSE';
+      }
+      // V63: live infantry collides as a circle, whereas the conservative
+      // static graph validator uses a square. At obstacle corners a valid
+      // standing soldier can therefore have no square-clear route origin.
+      function foBotRoutePointClear(x,y,z){
+        if(typeof mapColliders==='undefined')return isPositionWalkable(x,y,z);
+        if(Math.abs(x)>foWorldX(38.5)||Math.abs(z)>foWorldZ(59.5))return false;
+        for(const c of mapColliders){
+          if(y+1.7<=c.minY+.05||y>=c.maxY-.28)continue;
+          const dx=x-Math.max(c.minX,Math.min(x,c.maxX));
+          const dz=z-Math.max(c.minZ,Math.min(z,c.maxZ));
+          if(dx*dx+dz*dz<.42*.42-1e-8)return false;
+        }
+        return true;
+      }
+      function foBotSegmentClear(pos,n){
+        if(!n)return false;
+        if(typeof foActiveMap!=='undefined'&&foActiveMap==='rescue')return foPrisonRouteClear(pos,n,mapColliders,mapRamps)||foPrisonRouteClear(pos,n,mapColliders,mapRamps,true);
+        const dx=n.x-pos.x,dz=n.z-pos.z,count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18));
+        for(let k=1;k<=count;k++)if(!foBotRoutePointClear(pos.x+dx*k/count,pos.y,pos.z+dz*k/count))return false;
+        return true;
+      }
+      function foFindObjectiveRoute(bot,goal){
+        const dest=NAV_NODES[goal];
+        if(!dest)return [];
+        // Prefer the existing graph origin when reachable; otherwise try
+        // nearby origins using the actual body footprint, not a wall shortcut.
+        const from=findNearestNavNode(bot.pos,true);
+        const origins=[from,...NAV_NODES.map((n,i)=>({i,d:Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z,2*(n.y-bot.pos.y))}))
+          .sort((a,b)=>a.d-b.d).map(n=>n.i)];
+        for(const idx of new Set(origins)){
+          if(!NAV_NODES[idx]||!foBotSegmentClear(bot.pos,NAV_NODES[idx]))continue;
+          const route=findPathAStar(idx,goal,bot.blockedNode);
+          if(route.length&&route[0]===idx&&route[route.length-1]===goal)return route;
+          // Legacy A* uses a singleton on failure. It is usable only
+          // when the full direct movement to the goal is actually clear.
+          if(route.length===1&&route[0]===goal&&foBotSegmentClear(bot.pos,dest))return route;
+        }
+        return foBotSegmentClear(bot.pos,dest)?[goal]:[];
+      }
+      function foFindRouteRecovery(bot){
+        // A short, collision-checked move back onto free ground, never teleport.
+        for(const d of [.7,1.3,2.0])for(let i=0;i<16;i++){
+          const a=i*Math.PI/8,p={x:bot.pos.x+Math.sin(a)*d,y:bot.pos.y,z:bot.pos.z+Math.cos(a)*d};
+          if(!isPositionWalkable(p.x,p.y,p.z)||!foBotSegmentClear(bot.pos,p))continue;
+          if(NAV_NODES.some(n=>Math.hypot(n.x-p.x,n.z-p.z)<12&&foBotSegmentClear(p,n)))return p;
+        }
+        return null;
+      }
+      // V75: a game mission must not be starved indefinitely by a stationary
+      // ENGAGE state. Retry is bounded and cannot override safety gates.
+      function foShouldRetryObjective(bot,order,now,eligible,stationary){
+        if(!order||!['PLANT','DEFUSE'].includes(order.role)||!order.site||!Number.isFinite(now)){
+          bot.foObjectiveDelay=null;return false;
+        }
+        const key=order.role+':'+order.site.id;
+        let s=bot.foObjectiveDelay;
+        if(!s||s.key!==key||now<s.last){
+          s=bot.foObjectiveDelay={key,last:now,since:null,until:0,readyAt:0};
+        }
+        s.last=now;
+        const d=Math.hypot(bot.pos.x-order.site.x,bot.pos.z-order.site.z);
+        if(!eligible||d<=4){
+          s.since=null;s.until=0;return false;
+        }
+        if(now<s.until)return true;
+        if(!stationary){s.since=null;return false;}
+        if(s.since===null)s.since=now;
+        if(now-s.since<12||now<s.readyAt)return false;
+        s.since=null;s.until=now+1.6;s.readyAt=now+10;
+        if(typeof recordBotMetric==='function')recordBotMetric(bot,'objectiveRetryStarts');
+        return true;
+      }
+      // V97: a defender owns a local sector, with bounded holds and short graph patrols.
+      // No hidden enemy positions are used. Calling twice in a frame does not advance time.
+      function foGuardPatrol(bot,key,goals,now,nodes=NAV_NODES){
+        const unique=[...new Set(goals)].filter(i=>nodes[i]);
+        if(!unique.length)return -1;
+        let s=bot.foGuardPatrol;
+        if(!s||s.key!==key||now<s.last||!unique.includes(s.goal)){
+          s=bot.foGuardPatrol={key,goal:unique[0],arrival:null,last:now,failedSince:null};
+        }
+        s.last=now;
+        const n=nodes[s.goal];
+        const arrived=Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<1.3&&Math.abs(n.y-bot.pos.y)<.55;
+        if(!arrived)s.arrival=null;
+        else if(s.arrival===null)s.arrival=now;
+        const hold=bot.classId==='sniper'?9:bot.classId==='heavy'?5.5:3.4;
+        const failed=s.failedSince!==null&&now-s.failedSince>=2.2;
+        if((failed||arrived&&now-s.arrival>=hold)&&unique.length>1){
+          s.goal=unique[(unique.indexOf(s.goal)+1)%unique.length];s.arrival=null;s.failedSince=null;
+        }
+        return s.goal;
+      }
+      function foGuardScan(bot,now){
+        const phase=now*.85+(Number(bot.id.split('_')[1])||0)*1.6;
+        return (bot.team==='red'?0:Math.PI)+Math.sin(phase)*.95;
+      }
+      function foRescueGuardPoints(bot,unsecured){
+        const idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        const side=idx%2===0?-1:1,x=side*18,Y=FO_PRISON_UPPER;
+        if(!unsecured)return [{x:side*21,z:24},{x:side*24,z:12},{x:side*18,z:20}];
+        if(bot.classId==='sniper')return [FO_RESCUE_SNIPER,{x:18,y:Y,z:-30},{x:18,y:Y,z:-36}];
+        if(bot.classId==='heavy')return [{x,z:-29},{x:side*24,z:-34},{x,z:-36}];
+        if(idx===1||idx===4)return [{x,y:Y,z:-36},{x:side*12,y:Y,z:-36},{x,y:Y,z:-30}];
+        if(bot.classId==='medic')return [{x,z:-36},{x:side*12,z:-36},{x,z:-42}];
+        return [{x:side*24,z:-30},{x,z:-36},{x:side*30,z:-36}];
+      }
+      // V98: reserve distinct map sectors for the living rescue defenders.
+      // Stable assignments survive casualties unless a higher-priority sector is vacant.
+      function foRescueDefenseSectors(unsecured,count,upper=FO_PRISON_UPPER){
+        const p=(x,z,y=0)=>({x,y,z});
+        const sectors=unsecured?[
+          {id:'west',points:[p(-18,-30),p(-24,-34),p(-26,-36)],roles:['heavy','assault','engineer']},
+          {id:'east',points:[p(18,-30),p(24,-34),p(26,-36)],roles:['heavy','assault','engineer']},
+          {id:'link',points:[p(0,-36),p(-5,-36),p(5,-36)],roles:['medic','engineer','assault']},
+          {id:'east_overwatch',points:[p(22.5,-36),p(18,-30,upper),p(18,-36,upper)],roles:['sniper']},
+          {id:'west_upper',points:[p(-18,-36,upper),p(-12,-36,upper),p(-18,-30,upper)],roles:['assault','sniper','medic']},
+          {id:'west_rear',points:[p(-30,-36),p(-29,-42),p(-29,-30)],roles:['engineer','assault','medic']}
+        ]:[
+          {id:'exit_west',points:[p(-21,24),p(-24,12),p(-18,20)],roles:['heavy','assault']},
+          {id:'exit_east',points:[p(21,24),p(24,12),p(18,20)],roles:['heavy','assault']},
+          {id:'exit_mid',points:[p(0,20),p(3,12),p(0,8)],roles:['engineer','medic']},
+          {id:'east_overwatch_exit',points:[p(30,14),p(30,24),p(28,7)],roles:['sniper']},
+          {id:'west_rear_exit',points:[p(-30,16),p(-30,24),p(-28,4)],roles:['assault','engineer']},
+          {id:'rear_link_exit',points:[p(0,-10),p(0,-5),p(3,-12)],roles:['medic','engineer']}
+        ];
+        if(count===1)return [sectors[2]];
+        // Preserve the two flanks first; a sniper's dedicated angle comes before extra rooms.
+        const priority=count===3&&unsecured?[0,1,3]:[0,1,2,3,4,5];
+        return priority.slice(0,count).map(i=>sectors[i]);
+      }
+      function foAllocateRescueDefense(roster,sectors,prior=new Map()){
+        const live=roster.filter(b=>b.alive&&b.team==='red');
+        const assigned=new Map(),used=new Set();
+        // Keep the old occupant when its sector still belongs in the smaller plan.
+        for(const s of sectors){
+          const incumbent=live.find(b=>!assigned.has(b.id)&&prior.get(b.id)===s.id);
+          if(incumbent){assigned.set(incumbent.id,s.id);used.add(s.id);}
+        }
+        // Specialists take their suitable unoccupied sector before flexible assignments.
+        const remaining=sectors.filter(s=>!used.has(s.id)).sort((a,b)=>a.roles.length-b.roles.length);
+        for(const s of remaining){
+          const p=s.points[0];
+          const cost=b=>Math.hypot(b.pos.x-p.x,b.pos.z-p.z,2*(b.pos.y-p.y))+
+            (s.roles.includes(b.classId)?0:18)+(b.classId==='sniper'&&!s.roles.includes('sniper')?12:0);
+          const best=live.filter(b=>!assigned.has(b.id)).sort((a,b)=>cost(a)-cost(b)||a.id.localeCompare(b.id))[0];
+          if(best){assigned.set(best.id,s.id);used.add(s.id);}
+        }
+        return assigned;
+      }

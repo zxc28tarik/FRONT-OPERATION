@@ -1,0 +1,475 @@
+        // V249: physically separated, shared surface finishes. No scene light,
+        // faction palette, hitbox, firearm, rig, geometry or additional draw call.
+        // A few 64px procedural maps are shared by all 30 soldiers.
+        if(!G.v249&&typeof THREE.DataTexture==='function'){
+          const size=64,sets=new Map(),clamp=n=>Math.max(0,Math.min(255,Math.round(n)));
+          const texture=data=>{
+            const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+            map.wrapS=map.wrapT=THREE.RepeatWrapping;
+            map.magFilter=THREE.LinearFilter;
+            map.minFilter=THREE.LinearMipmapLinearFilter;
+            map.generateMipmaps=true;map.needsUpdate=true;
+            return map;
+          };
+          const types=['ballistic','canvas','rubber','hardware'];
+          for(const kind of types){
+            const albedo=new Uint8Array(size*size*4);
+            const relief=new Uint8Array(albedo.length),roughness=new Uint8Array(albedo.length);
+            for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+              const n=(Math.imul(x+37,73856093)^Math.imul(y+11,19349663)^0x295417)>>>0;
+              const grain=((n&255)/255-.5);
+              const ux=x*Math.PI*2/size,uy=y*Math.PI*2/size;
+              const warp=Math.sin(ux*12)*Math.cos(uy*16);
+              const cross=Math.sin((ux+uy)*9)*Math.cos((ux-uy)*7);
+              const brush=Math.sin(uy*22)+.42*Math.sin(uy*29+ux*3);
+              const ribs=Math.sin(ux*20)+.20*Math.cos(uy*12);
+              const scuff=Math.pow(Math.max(0,Math.sin(ux*5+uy*3)*Math.sin(uy*7-ux*2)),3);
+              const wear=Math.max(0,scuff-.30)*(kind==='hardware'?9:kind==='ballistic'?5:2);
+              const pattern=kind==='canvas'?warp*7+cross*2:
+                kind==='ballistic'?cross*4+warp*2:
+                kind==='rubber'?ribs*5:brush*4;
+              const base=kind==='hardware'?245:kind==='canvas'?243:kind==='ballistic'?247:244;
+              const bump=kind==='canvas'?11:kind==='rubber'?10:kind==='hardware'?7:6;
+              const rough=kind==='hardware'?169:kind==='ballistic'?228:kind==='rubber'?240:247;
+              const i=(y*size+x)*4;
+              const rgb=clamp(base+pattern*.42+grain*3-wear);
+              const h=clamp(128+pattern+grain*4+scuff*bump);
+              const r=clamp(rough+pattern*.38+grain*5+wear*.55);
+              for(let k=0;k<3;k++){albedo[i+k]=rgb;relief[i+k]=h;roughness[i+k]=r;}
+              albedo[i+3]=relief[i+3]=roughness[i+3]=255;
+            }
+            const maps={albedo:texture(albedo),relief:texture(relief),roughness:texture(roughness)};
+            // Lightweight scene mocks omit Texture.repeat; real WebGL textures have it.
+            if(typeof maps.albedo.repeat?.set==='function')maps.albedo.repeat.set(2,2);
+            if(typeof maps.relief.repeat?.set==='function')maps.relief.repeat.set(3,3);
+            if(typeof maps.roughness.repeat?.set==='function')maps.roughness.repeat.set(2,2);
+            sets.set(kind,maps);
+          }
+          G.v249={sets,materials:new Map(),size};
+        }
+        if(G.v249&&typeof model.root.traverse==='function'){
+          const protectedMaterials=new Set([mats.blueIFF,mats.redIFF,mats.medCross]);
+          const hardName=n=>n.name||'';
+          const materialClass=n=>{
+            const m=n.material,name=hardName(n),ud=n.userData||{};
+            if(!m||Array.isArray(m)||protectedMaterials.has(m))return null;
+            if(m.emissive&&m.emissive.r+m.emissive.g+m.emissive.b>.005)return null;
+            if(/eye_protection|goggle|visor|lens|face|skin/.test(name))return null;
+            if(n===helmetMesh||name==='v105_role_vest'||ud.v139Carrier)return 'ballistic';
+            if(ud.v176Equipment==='pouch'||ud.v176Equipment==='admin'||ud.v149Pack)return 'canvas';
+            if(ud.v247Tailored)return 'uniform';
+            if(ud.v176Equipment==='kneepad'||ud.v176Equipment==='belt'||
+              ud.v164Textile==='leather'||/hearing_protection|chin_retention|glove/.test(name))return 'rubber';
+            if(/accessory_rail|nvg_mount|shell_rim/.test(name)||
+              (m.metalness>.24&&m.roughness>.32))return 'hardware';
+            return null;
+          };
+          const coat=(n,kind)=>{
+            const source=n.material;
+            const key=source.uuid+':'+kind;
+            let m=G.v249.materials.get(key);
+            if(!m){
+              m=source.clone();
+              // Preserve exactly the previous albedo / team colors and decals
+              // for uniforms, IFF patches and approved camouflage.
+              if(kind!=='uniform'){
+                const maps=G.v249.sets.get(kind);
+                if(!source.map)m.map=maps.albedo;
+                else if(kind==='ballistic'||kind==='canvas')m.map=maps.albedo;
+                m.bumpMap=maps.relief;
+                m.roughnessMap=maps.roughness;
+                m.bumpScale=kind==='ballistic'?.0015:kind==='canvas'?.0023:
+                  kind==='rubber'?.0017:.00085;
+                m.roughness=kind==='ballistic'?.88:kind==='canvas'?.965:
+                  kind==='rubber'?.96:Math.max(.43,Math.min(.67,source.roughness||.51));
+                m.metalness=kind==='ballistic'?.045:kind==='canvas'?0:
+                  kind==='rubber'?.006:Math.max(.30,source.metalness||0);
+              }else{
+                m.roughness=.99;m.metalness=0;
+                m.bumpScale=Math.min(.00235,Math.max(.0016,source.bumpScale||.0018));
+              }
+              m.name=(source.name||'surface')+' V249 '+kind;
+              m.needsUpdate=true;
+              G.v249.materials.set(key,m);
+            }
+            n.material=m;
+            n.userData=n.userData||{};
+            n.userData.v249Finish=kind;
+          };
+          const visit=(n,weaponBranch)=>{
+            const isWeapon=weaponBranch||n===model.weaponPivot;
+            if(isWeapon)return;
+            if(n.isMesh){
+              const kind=materialClass(n);
+              if(kind)coat(n,kind);
+            }
+            for(const child of n.children||[])visit(child,isWeapon);
+          };
+          visit(model.root,false);
+        }
+        // V250: Assault / Medic silhouettes using approved existing mesh slots.
+        // Carrier profile, magazines and bag contours are refitted without
+        // adding meshes, changing team insignia, rig, weapon or collision.
+        if((classId==='assault'||classId==='medic')&&
+          typeof v248Front?.geometry?.getAttribute==='function'){
+          if(!G.v250)G.v250={armor:new Map(),packs:new Map()};
+          const role=classId;
+          for(const n of [v248Front,v248Back]){
+            const face=n.position.z>0?'front':'back',key=role+':'+face;
+            let shaped=G.v250.armor.get(key);
+            if(!shaped){
+              const source=n.geometry;
+              shaped=source.clone();
+              if(!shaped.boundingBox)shaped.computeBoundingBox();
+              const bounds=shaped.boundingBox;
+              const halfX=Math.max(.05,(bounds.max.x-bounds.min.x)*.5);
+              const halfY=Math.max(.05,(bounds.max.y-bounds.min.y)*.5);
+              const centerY=(bounds.max.y+bounds.min.y)*.5;
+              const p=shaped.getAttribute('position');
+              const front=face==='front'?1:-1;
+              for(let i=0;i<p.count;i++){
+                const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+                const t=Math.max(-1,Math.min(1,(y-centerY)/halfY));
+                const top=Math.max(0,t),bottom=Math.max(0,-t);
+                const nx=Math.abs(x)/halfX;
+                const soft=1-Math.min(1,nx*nx);
+                const shoulder=Math.exp(-((t-.70)**2)/.16);
+                const waist=Math.exp(-((t+.65)**2)/.22);
+                const change=role==='assault'
+                  ?(.009*waist-.030*shoulder-.018*bottom*bottom)
+                  :(.014*waist-.047*shoulder-.012*bottom*bottom);
+                const width=1+change;
+                const compress=role==='assault'?.006:.0035;
+                const swell=(role==='medic'?.0055:.0035)*soft*(1-.42*Math.abs(t));
+                const setZ=z+front*(swell-compress*nx*top*.35);
+                const setY=y-(role==='medic'?.0023:.0017)*shoulder*nx;
+                p.setXYZ(i,x*width,setY,setZ);
+              }
+              p.needsUpdate=true;
+              shaped.computeVertexNormals();
+              shaped.computeBoundingBox();
+              shaped.computeBoundingSphere();
+              G.v250.armor.set(key,shaped);
+            }
+            n.geometry=shaped;
+            n.userData.v250ArmorContour=role;
+          }
+          // Assault keeps a staggered, quick-access magazine arrangement;
+          // medic runs a lower, slimmer carry set with a clear upper chest.
+          for(const n of model.upperBody.children){
+            const type=n.userData?.v176Equipment;
+            if(type!=='pouch'&&type!=='admin')continue;
+            const side=Math.sign(n.position.x);
+            if(role==='assault'){
+              if(type==='pouch'){
+                n.position.y+=(side===0?-.006:.008);
+                n.rotation.z+=side*.048;
+              }else n.position.y+=.016;
+            }else{
+              if(type==='pouch'){
+                n.scale.x*=.94;n.scale.y*=.92;
+                n.position.y-=.012;
+                n.rotation.z+=side*.022;
+              }else{
+                n.scale.x*=1.035;
+                n.position.y+=.018;
+              }
+            }
+            n.userData.v250RoleArrangement=role;
+          }
+          for(const n of model.upperBody.children){
+            if(n.geometry!==G.carrierStrap)continue;
+            const side=Math.sign(n.position.x);
+            n.position.x*=role==='medic'?.965:1.017;
+            n.rotation.z+=side*(role==='medic'?.023:.035);
+            n.userData.v250StrapContour=role;
+          }
+          if(role==='medic'){
+            const pack=model.upperBody.children.find(n=>n.userData?.v149Pack);
+            if(pack?.geometry?.getAttribute){
+              let medicPack=G.v250.packs.get('medic');
+              if(!medicPack){
+                medicPack=pack.geometry.clone();
+                if(!medicPack.boundingBox)medicPack.computeBoundingBox();
+                const bounds=medicPack.boundingBox;
+                const halfWidth=Math.max(.06,(bounds.max.x-bounds.min.x)*.5);
+                const halfHeight=Math.max(.08,(bounds.max.y-bounds.min.y)*.5);
+                const p=medicPack.getAttribute('position');
+                for(let i=0;i<p.count;i++){
+                  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+                  const ax=Math.min(1,Math.abs(x)/halfWidth);
+                  const ay=Math.min(1,Math.abs(y)/halfHeight);
+                  const panel=(1-ax*ax)*(1-ay*ay);
+                  const cuff=Math.exp(-((ay-.78)**2)/.032);
+                  const outside=z<0;
+                  const xFit=x*(1-.018*Math.max(0,y/halfHeight));
+                  const zFit=z-(outside?.0048*panel-.0014*cuff:0);
+                  p.setXYZ(i,xFit,y,zFit);
+                }
+                p.needsUpdate=true;
+                medicPack.computeVertexNormals();
+                medicPack.computeBoundingBox();
+                medicPack.computeBoundingSphere();
+                G.v250.packs.set('medic',medicPack);
+              }
+              pack.geometry=medicPack;
+              pack.userData.v250MedicContour=true;
+            }
+          }
+        }
+        // V251: class-specific Engineer load-bearing and Sniper low-profile kit.
+        // Reshape only existing static meshes and keep the V250 Assault/Medic
+        // sculpt, all rig/hitbox mounts and gameplay weapon visuals untouched.
+        if((classId==='engineer'||classId==='sniper')&&
+           typeof v248Front?.geometry?.getAttribute==='function'){
+          if(!G.v251)G.v251={surfaces:new Map()};
+          const v251Role=classId;
+          const shapeExisting=(key,source,deform)=>{
+            let g=G.v251.surfaces.get(key);
+            if(!g&&source&&typeof source.getAttribute==='function'&&typeof source.clone==='function'){
+              g=source.clone();
+              if(!g.boundingBox)g.computeBoundingBox();
+              const b=g.boundingBox,p=g.getAttribute('position');
+              const hx=Math.max(.01,(b.max.x-b.min.x)*.5);
+              const hy=Math.max(.01,(b.max.y-b.min.y)*.5);
+              const hz=Math.max(.01,(b.max.z-b.min.z)*.5);
+              const centerY=(b.min.y+b.max.y)*.5;
+              for(let i=0;i<p.count;i++){
+                const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+                const nx=x/hx,ny=(y-centerY)/hy,nz=z/hz;
+                p.setXYZ(i,...deform(x,y,z,nx,ny,nz));
+              }
+              p.needsUpdate=true;
+              g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+              G.v251.surfaces.set(key,g);
+            }
+            return g;
+          };
+          // Engineer has a reinforced rectangular work carrier and broad
+          // tool clearance. Sniper narrows the upper carrier and softens the
+          // chest/belt line for a less bulky silhouette.
+          for(const n of [v248Front,v248Back]){
+            if(!n)continue;
+            const face=n.position.z>0?'front':'back',side=face==='front'?1:-1;
+            const key='carrier:'+v251Role+':'+face;
+            const shaped=shapeExisting(key,n.geometry,(x,y,z,nx,ny,nz)=>{
+              const top=Math.max(0,ny),lower=Math.max(0,-ny);
+              const shoulder=Math.exp(-((ny-.65)**2)/.20);
+              const middle=Math.exp(-(ny**2)/.48);
+              const edge=Math.min(1,Math.abs(nx));
+              const width=v251Role==='engineer'
+                ?1+.032*shoulder+.012*middle-.013*lower
+                :1-.047*shoulder-.018*middle+.011*lower;
+              const panel=v251Role==='engineer'
+                ?.0050*middle*(1-edge*.7)
+                :.0028*(1-top*.5)*(1-edge*.6);
+              const rim=.0018*edge*(v251Role==='engineer'?1:-.5);
+              return [x*width,y-side*.0018*shoulder*edge,z+side*(panel+rim)];
+            });
+            if(shaped){n.geometry=shaped;n.userData.v251Carrier=v251Role;}
+          }
+          // Fit original four pockets and two carrier straps to the selected
+          // class. Never duplicate them or move their parent rig.
+          for(const n of model.upperBody.children){
+            const type=n.userData?.v176Equipment;
+            if(type==='pouch'||type==='admin'){
+              const side=Math.sign(n.position.x);
+              if(v251Role==='engineer'){
+                n.position.y+=type==='admin'?.010:side===0?-.013:.009;
+                n.scale.x*=type==='admin'?1.055:1.035;
+                n.rotation.z+=side*.036;
+              }else{
+                n.scale.x*=.955;n.scale.y*=.93;n.scale.z*=.94;
+                n.position.y+=type==='admin'?.003:-.014;
+                n.position.z-=.005;
+                n.rotation.z+=side*.018;
+              }
+              n.userData.v251Loadout=v251Role;
+            }
+            if(n.geometry===G.carrierStrap){
+              const side=Math.sign(n.position.x);
+              n.position.x*=v251Role==='engineer'?1.035:.947;
+              n.rotation.z+=side*(v251Role==='engineer'?.031:.015);
+              n.userData.v251Harness=v251Role;
+            }
+          }
+          if(v251Role==='engineer'){
+            const pack=model.upperBody.children.find(n=>n.userData?.v149Pack);
+            if(pack){
+              const shaped=shapeExisting('engineer:field-pack',pack.geometry,(x,y,z,nx,ny,nz)=>{
+                const edge=Math.min(1,Math.abs(nx));
+                const top=Math.max(0,ny);
+                const front=Math.max(0,nz);
+                const rib=Math.sin(ny*6.0+nx*2.0)*.0018*(1-edge);
+                const bulge=(1-edge*edge)*(.0033*(1-Math.abs(ny)*.45));
+                return [x*(1+.023*top-.008*Math.max(0,-ny)),y,
+                  z+front*(bulge+rib)];
+              });
+              if(shaped){pack.geometry=shaped;pack.userData.v251EngineerPack=true;}
+            }
+            // Original tool tube and utility panel remain next to the pack;
+            // only adjust their existing attachment alignment.
+            for(const n of model.upperBody.children){
+              const base=geomOf(n);
+              if(base===approved.engTube){
+                n.position.x+=.009;
+                n.position.z-=.007;
+                n.rotation.z+=.065;
+                n.userData.v251ToolMounted=true;
+              }else if(base===approved.claymoreBack){
+                n.position.x-=.009;
+                n.position.y-=.003;
+                n.userData.v251UtilityMounted=true;
+              }
+            }
+          }else{
+            // Existing partial cape gets a soft asymmetric cloth fall rather
+            // than a circular rigid cylinder; the existing hood becomes a
+            // slimmer cowl without changing helmet articulation.
+            const cape=model.upperBody.children.find(n=>geomOf(n)===approved.sniperCape);
+            if(cape){
+              const shaped=shapeExisting('sniper:shoulder-drape',cape.geometry,(x,y,z,nx,ny,nz)=>{
+                const bottom=Math.max(0,-ny),edge=Math.min(1,Math.abs(nx));
+                const fold=Math.sin(nx*5.2+ny*3.4)*.0041*bottom;
+                const flank=(nx>.0?1:-1)*.0042*bottom;
+                const width=1+.025*bottom-.012*(1-bottom);
+                return [x*width+flank,y-.0045*bottom*edge,
+                  z+.0032*bottom+fold-.0018*edge];
+              });
+              if(shaped){
+                cape.geometry=shaped;
+                cape.scale.x*=1.025;
+                cape.scale.z*=1.018;
+                cape.userData.v251DrapedCape=true;
+              }
+            }
+            const hood=model.head.children.find(n=>geomOf(n)===approved.sniperHood);
+            if(hood){
+              const shaped=shapeExisting('sniper:cloth-hood',hood.geometry,(x,y,z,nx,ny,nz)=>{
+                const lower=Math.max(0,-ny);
+                const face=Math.max(0,nz);
+                return [x*(1-.024*face+.013*lower),y-.0028*lower*face,
+                  z-.0035*face+Math.sin(nx*5+ny*4)*.0011*lower];
+              });
+              if(shaped){hood.geometry=shaped;hood.userData.v251FittedHood=true;}
+            }
+          }
+        }
+        // V252: Heavy armor mass and integrated support equipment, replacing
+        // only the existing class geometry surfaces and attachment transforms.
+        // Preserve previous V246 helmet, V249 finishes, weapon and hit volumes.
+        if(classId==='heavy'&&typeof v248Front?.geometry?.getAttribute==='function'){
+          if(!G.v252)G.v252={geometry:new Map()};
+          const moldHeavy=(key,source,fn)=>{
+            let shape=G.v252.geometry.get(key);
+            if(!shape&&source?.getAttribute&&source.clone){
+              shape=source.clone();
+              if(!shape.boundingBox)shape.computeBoundingBox();
+              const b=shape.boundingBox,p=shape.getAttribute('position');
+              const cx=(b.min.x+b.max.x)*.5,cy=(b.min.y+b.max.y)*.5,cz=(b.min.z+b.max.z)*.5;
+              const hx=Math.max(.015,(b.max.x-b.min.x)*.5);
+              const hy=Math.max(.015,(b.max.y-b.min.y)*.5);
+              const hz=Math.max(.015,(b.max.z-b.min.z)*.5);
+              for(let i=0;i<p.count;i++){
+                const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+                const nx=(x-cx)/hx,ny=(y-cy)/hy,nz=(z-cz)/hz;
+                p.setXYZ(i,...fn(x,y,z,nx,ny,nz));
+              }
+              p.needsUpdate=true;shape.computeVertexNormals();
+              shape.computeBoundingBox();shape.computeBoundingSphere();
+              G.v252.geometry.set(key,shape);
+            }
+            return shape;
+          };
+          // Broad, slightly chamfered plate carrier, with a distinct
+          // reinforcement ridge at upper chest. Same mounts and vertex count.
+          for(const n of [v248Front,v248Back]){
+            const forward=n.position.z>0,side=forward?1:-1;
+            const form=moldHeavy('carrier:'+(forward?'front':'rear'),n.geometry,(x,y,z,nx,ny,nz)=>{
+              const upper=Math.max(0,ny),lower=Math.max(0,-ny),edge=Math.min(1,Math.abs(nx));
+              const rib=Math.exp(-((ny-.40)**2)/.12);
+              const shoulder=Math.exp(-((ny-.72)**2)/.18);
+              const broad=1+.039*shoulder+.016*rib-.021*lower*lower;
+              const plate=.0059*(1-edge*.68)*rib+.0019*lower;
+              return [x*broad,y-.0016*edge*shoulder,z+side*plate];
+            });
+            if(form){n.geometry=form;n.userData.v252HeavyCarrier=true;}
+          }
+          // Original shoulder plates gain overlapping, trapezoid mass.
+          // Rear pack clearance is kept by deforming only each plate surface.
+          const shoulderMeshes=model.upperBody.children.filter(n=>
+            n.geometry===H.shapes.get(approved.heavyShoulder));
+          for(const n of shoulderMeshes){
+            const form=moldHeavy('shoulder-pad',n.geometry,(x,y,z,nx,ny,nz)=>{
+              const top=Math.max(0,ny),outside=Math.abs(nx);
+              const bevel=.014*top*(1-outside*.45);
+              const pectoral=.0055*(1-Math.min(1,ny*ny))*(1-outside*.55);
+              return [x*(1+.058*top-.017*Math.max(0,-ny)),
+                y+bevel,z+Math.sign(nz||1)*pectoral];
+            });
+            if(form){
+              n.geometry=form;
+              const sign=Math.sign(n.position.x)||1;
+              n.position.x+=sign*.010;
+              n.scale.x*=1.028;n.scale.z*=1.026;
+              n.userData.v252ShoulderShield=true;
+            }
+          }
+          const collar=model.upperBody.children.find(n=>geomOf(n)===approved.heavyCollar);
+          if(collar){
+            const form=moldHeavy('collar',collar.geometry,(x,y,z,nx,ny,nz)=>{
+              const side=Math.min(1,Math.abs(nx)),front=Math.max(0,nz);
+              const gap=Math.max(0,1-side*side);
+              return [x*(1+.018*Math.max(0,ny)),y+.005*side*Math.max(0,ny),
+                z-.0054*front*gap];
+            });
+            if(form){collar.geometry=form;collar.userData.v252HeavyCollar=true;}
+          }
+          // Three ammo pouches and their admin pocket remain original pieces.
+          for(const n of model.upperBody.children){
+            const type=n.userData?.v176Equipment;
+            if(type==='pouch'||type==='admin'){
+              const side=Math.sign(n.position.x);
+              if(type==='pouch'){
+                n.scale.x*=1.05;n.scale.y*=1.035;
+                n.position.y+=(side===0?-.011:.006);
+                n.position.x+=side*.005;
+              }else{
+                n.scale.x*=1.055;
+                n.position.y+=.008;
+              }
+              n.userData.v252AmmoLoadout=true;
+            }
+            if(n.geometry===G.carrierStrap){
+              n.position.x*=1.045;
+              n.scale.x*=1.045;
+              n.userData.v252Harness=true;
+            }
+          }
+          // Upper rear ammo pack: subtle stacked load silhouette using
+          // the same rounded base volume, and original ammunition-feed link.
+          const pack=model.upperBody.children.find(n=>n.userData?.v149Pack);
+          if(pack){
+            const shape=moldHeavy('heavy:ammo-pack',pack.geometry,(x,y,z,nx,ny,nz)=>{
+              const top=Math.max(0,ny),edge=Math.min(1,Math.abs(nx));
+              const rib=Math.cos(ny*9)*.0018*(1-edge);
+              const bulky=.0043*(1-edge*edge)*(1-Math.abs(ny)*.34);
+              return [x*(1+.029*top-.012*Math.max(0,-ny)),y,
+                z-Math.max(0,-nz)*(bulky+rib)];
+            });
+            if(shape){pack.geometry=shape;pack.userData.v252AmmoPack=true;}
+          }
+          const feed=model.upperBody.children.find(n=>geomOf(n)===approved.ammoFeed);
+          if(feed){
+            const shape=moldHeavy('heavy:feed-link',feed.geometry,(x,y,z,nx,ny,nz)=>{
+              const mid=Math.max(0,1-Math.abs(ny)),lip=Math.max(0,nz);
+              return [x*(1+.025*mid),y,z+.0035*lip*mid];
+            });
+            if(shape){
+              feed.geometry=shape;
+              feed.position.z-=.006;
+              feed.rotation.x-=.028;
+              feed.userData.v252FeedIntegration=true;
+            }
+          }
+        }

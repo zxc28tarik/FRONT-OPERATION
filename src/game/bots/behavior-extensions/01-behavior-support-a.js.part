@@ -1,0 +1,188 @@
+      function buildBotMapAwareness(nodes,adj,walk){
+        return nodes.map((n,i)=>{
+          const arcs=[];
+          for(let j=0;j<16;j++){
+            const yaw=j*Math.PI/8,dx=Math.sin(yaw),dz=Math.cos(yaw);
+            let reach=0;
+            for(let step=1;step<=32;step++){
+              const r=step*.2;
+              if(!walk(n.x+dx*r,n.y,n.z+dz*r))break;
+              reach=r;
+            }
+            arcs.push({yaw,reach});
+          }
+          const exits=(adj[i]||[]).map(e=>nodes[e.to]).filter(q=>q&&Math.abs(q.y-n.y)<.4);
+          const open=arcs.filter(a=>a.reach>=4.8).length;
+          const nearWall=arcs.filter(a=>a.reach<=1.21).length;
+          const tag=n.tag||'';
+          const choke=nearWall>=4&&open<=7||/door|entry|exit|gate|portal/.test(tag);
+          const corner=nearWall>=2&&open>=2&&open<=11;
+          const guard=nearWall>=2&&open>=2||/sniper|cover|guard/.test(tag);
+          const directions=exits.map(q=>Math.atan2(q.x-n.x,q.z-n.z));
+          return {node:i,open,nearWall,choke,corner,guard,directions,arcs};
+        });
+      }
+      function getBotMapAwareness(){
+        // Installing a map replaces node objects, including when returning to Marien.
+        if(!botMapAwarenessCache||botMapAwarenessCache.first!==NAV_NODES[0]||
+            botMapAwarenessCache.size!==NAV_NODES.length){
+          botMapAwarenessCache={first:NAV_NODES[0],size:NAV_NODES.length,
+            data:buildBotMapAwareness(NAV_NODES,NAV_ADJ,isPositionWalkable)};
+        }
+        return botMapAwarenessCache.data;
+      }
+      function botMapGuardYaw(profile,forward,phase){
+        if(!profile)return forward;
+        const choices=profile.arcs.filter(a=>a.reach>=3.2).map(a=>{
+          const delta=Math.atan2(Math.sin(a.yaw-forward),Math.cos(a.yaw-forward));
+          return {...a,delta,score:a.reach-Math.abs(delta)*2.6};
+        }).filter(a=>Math.abs(a.delta)<1.7).sort((a,b)=>b.score-a.score);
+        if(!choices.length)return forward;
+        const best=choices[0],alternate=choices.find(a=>Math.abs(a.delta-best.delta)>.45&&a.score>=best.score-2.5);
+        return (phase%3===2&&alternate?alternate:best).yaw;
+      }
+      function chooseBotMapLook(bot,plan,leg,profile,now){
+        if(!profile||!['ROUTE','MISSION_ROUTE','GUARD_SCAN'].includes(plan.lookOwner))return null;
+        const node=NAV_NODES[profile.node];
+        if(!node||Math.abs(node.y-bot.pos.y)>.45)return null;
+        const d=Math.hypot(node.x-bot.pos.x,node.z-bot.pos.z);
+        const forward=Number.isFinite(plan.yaw)?plan.yaw:bot.upperYaw;
+        if(plan.speed<=0){
+          if(!profile.guard||d>2.5)return null;
+          const phase=Math.floor((now+(bot.animPhase||0)*.1)/1.8);
+          const guardForward=bot.team==='blue'?Math.PI:bot.team==='red'?0:forward;
+          return {owner:'MAP_GUARD',yaw:botMapGuardYaw(profile,guardForward,phase),pitch:0};
+        }
+        if(!leg||!leg.next||d>3.5||d<.45||!(profile.corner||profile.choke))return null;
+        if(Math.abs(leg.next.y-node.y)>.4)return null;
+        const nextYaw=Math.atan2(leg.next.x-node.x,leg.next.z-node.z);
+        const delta=Math.atan2(Math.sin(nextYaw-forward),Math.cos(nextYaw-forward));
+        if(Math.abs(delta)<.42||Math.abs(delta)>2.15)return null;
+        // Look into the upcoming route without forcing a full turn before the corner.
+        return {owner:'MAP_CORNER',yaw:forward+delta*.65,pitch:0,speedCap:2.6};
+      }
+
+      // V59: one cover cycle for visible and remembered contact. The
+      // remembered point is frozen by perception; no live hidden position is read.
+      function resetBotCoverCycle(bot){
+        bot.combatCoverCycle=null;
+      }
+      function tickBotCoverCycle(bot,anchor,threat,dt,visible,walk,see){
+        const old=bot.combatCoverCycle;
+        if(!old||old.node!==bot.coverNode||bot.coverPhase==='MOVE_TO_COVER'||bot.coverPhase==='NONE'){
+          bot.combatCoverCycle={node:bot.coverNode,phase:'RETURN',elapsed:0,peek:null};
+        }
+        const s=bot.combatCoverCycle;
+        const holdSec=bot.personalityTuning?.holdSec??.85,peekSec=bot.personalityTuning?.peekSec??1.65;
+        const home={x:anchor.x,y:anchor.y,z:anchor.z};
+        const dist=p=>Math.hypot(p.x-bot.pos.x,p.z-bot.pos.z);
+        const result=(phase,target,speed,crouch,fire)=>{
+          bot.coverPhase=phase==='AIM'?'PEEK_FIRE':'CROUCH_HOLD';
+          bot.coverPhaseTimer=Math.max(0,(phase==='AIM'?peekSec:holdSec)-s.elapsed);
+          return {target,speed,crouch,fire,phase};
+        };
+        if(s.phase==='RETURN'){
+          if(dist(home)>.38){
+            s.elapsed+=dt;
+            if(walk(bot.pos,home)&&s.elapsed<2.2)return result('RETURN',home,2.1,1,false);
+            if(s.elapsed>=2.2){bot.coverNode=-1;bot.coverPhase='NONE';bot.coverSearchCooldown=1.2;bot.combatCoverCycle=null;return {target:null,speed:0,crouch:1,fire:false,phase:'REPLAN'};}
+            return result('RETURN',null,0,1,false);
+          }
+          s.phase='HOLD';s.elapsed=0;s.peek=null;
+        }
+        if(s.phase==='HOLD'){
+          s.elapsed+=dt;
+          if(s.elapsed<holdSec||!threat)return result('HOLD',null,0,1,false);
+          if(bot.coverIsPartial){s.peek=home;}
+          else {
+            const dx=threat.x-home.x,dz=threat.z-home.z,len=Math.max(.01,Math.hypot(dx,dz));
+            const preferred=bot.strafeDir===-1?-1:1;
+            for(const side of [preferred,-preferred]){
+              const p={x:home.x+dz/len*side*1.15,y:home.y,z:home.z-dx/len*side*1.15};
+              if(walk(home,p)&&see({x:p.x,y:p.y+1.45,z:p.z},{x:threat.x,y:threat.y+1.45,z:threat.z})){s.peek=p;break;}
+            }
+          }
+          if(!s.peek){
+            s.failedPeeks=(s.failedPeeks||0)+1;
+            if(s.failedPeeks>=3){bot.coverNode=-1;bot.coverPhase='NONE';bot.coverSearchCooldown=2.4;bot.combatCoverCycle=null;return {target:null,speed:0,crouch:.2,fire:false,phase:'REPLAN'};}
+            s.elapsed=0;return result('HOLD',null,0,1,false);
+          }
+          s.failedPeeks=0;
+          s.phase='OUT';s.elapsed=0;
+        }
+        if(s.phase==='OUT'){
+          s.elapsed+=dt;
+          if(!walk(bot.pos,s.peek)||s.elapsed>1.35){s.phase='RETURN';s.elapsed=0;return result('RETURN',home,2.1,1,false);}
+          if(dist(s.peek)>.32){bot.coverPhase='PEEK_FIRE';return {target:s.peek,speed:2.2,crouch:.15,fire:false,phase:'OUT'};}
+          s.phase='AIM';s.elapsed=0;
+        }
+        s.elapsed+=dt;
+        if(s.elapsed>=(visible?peekSec:.95)){s.phase='RETURN';s.elapsed=0;return result('RETURN',dist(home)>.38?home:null,2.1,1,false);}
+        return result('AIM',null,0,0,visible);
+      }
+      function botCombatFireReady(bot,kind,plannedSpeed,coverFire){
+        if(coverFire===false)return false;
+        const speed=Math.hypot(bot.moveVelX||0,bot.moveVelZ||0);
+        if(kind==='RETREAT'||kind==='FLANK')return false;
+        if(plannedSpeed>3.1||speed>3.4)return false;
+        return true;
+      }
+
+      // V82: the Heavy's special launcher is never the opening shot.
+      // Track only uninterrupted direct contact with the current visible target.
+      function updateBotHeavyGustavContact(bot,enemy,now){
+        if(bot.classId!=='heavy'||!enemy){bot.gustavContact=null;return;}
+        const old=bot.gustavContact;
+        if(!old||old.id!==enemy.id||now<old.lastSeen||now-old.lastSeen>0.25){
+          bot.gustavContact={id:enemy.id,started:now,lastSeen:now,rounds:0};
+        }else old.lastSeen=now;
+      }
+      function botHeavyGustavReady(bot,enemy,now,distance){
+        const c=bot.gustavContact;
+        return bot.classId==='heavy'&&!bot.gustavUsedThisLife&&!!enemy&&!!c&&
+          c.id===enemy.id&&now===c.lastSeen&&now-c.started>=1.5&&c.rounds>=3&&
+          distance>=11&&distance<=38;
+      }
+      function recordBotHeavyGustavRound(bot,enemy){
+        if(bot.classId==='heavy'&&bot.gustavContact&&enemy&&
+           bot.gustavContact.id===enemy.id)bot.gustavContact.rounds++;
+      }
+
+      // V63: a newly acquired direct contact gets a bounded firing opportunity.
+      // No hidden coordinates or snap aim; existing reaction, muzzle and LOS gates remain.
+      function updateBotContactOpportunity(bot,enemy,now){
+        const old=bot.contactOpportunity;
+        if(!enemy){
+          if(old&&now-old.lastSeen>1.2)bot.contactOpportunity=null;
+          return null;
+        }
+        if(!old||old.id!==enemy.id||now-old.lastSeen>1.2){
+          bot.contactOpportunity={id:enemy.id,started:now,lastSeen:now,fired:false};
+        }else old.lastSeen=now;
+        return bot.contactOpportunity;
+      }
+      // FO_BOT02_BEGIN heavy-helper
+      // BOT02: retain one real contact briefly through a blocked muzzle lane.
+      // This is movement intent only; actual fire still requires the real lane.
+      function foBot02ContactCommit(bot,enemy,now,direct,previousTarget,hasAmmo,mode){
+        if(mode!=='deathmatch'||bot.classId!=='heavy')return direct;
+        const c=bot.contactOpportunity;
+        if(!c||!enemy||c.id!==enemy.id)return direct;
+        if(direct){c.lastClearAt=now;return true;}
+        if(previousTarget!==enemy.id||!hasAmmo||bot.hp<52){c.lastClearAt=null;return false;}
+        return Number.isFinite(c.lastClearAt)&&now>=c.lastClearAt&&now-c.lastClearAt<=.65;
+      }
+      // FO_BOT02_END heavy-helper
+      function botShouldHoldContact(bot,enemy,now,clearLane,wounded,tooClose){
+        const contact=bot.contactOpportunity;
+        if(!enemy||!contact||contact.id!==enemy.id||wounded||tooClose||bot.coverNode>=0||
+           bot.teamFlankGoalNode>=0||!clearLane||contact.fired)return false;
+        const elapsed=now-contact.started;
+        return elapsed>=0&&elapsed<1.55;
+      }
+      // V83: weapon recovery elapses in real game time, independently of aim.
+      function tickBotFireCooldown(bot,dt){
+        bot.fireTimer=Math.max(0,(Number.isFinite(bot.fireTimer)?bot.fireTimer:0)-Math.max(0,dt));
+      }
+      // Preserve an exposed, clear opening shot while aiming or slowing down.
+      // Never override wounded retreat, close sniper retreat or an existing cover.

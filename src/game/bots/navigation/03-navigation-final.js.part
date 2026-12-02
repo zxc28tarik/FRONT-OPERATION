@@ -1,0 +1,222 @@
+      function botCoverDutyPenalty(node,anchor){
+        if(!anchor)return 0;
+        return Math.min(3,Math.max(0,Math.hypot(node.x-anchor.x,node.z-anchor.z)-6)*.20);
+      }
+      function findBestCoverNode(botPos, threatPos, bot = null) {
+        if (!threatPos) return -1;
+        _coverThreatEye.set(threatPos.x, threatPos.y + 1.45, threatPos.z);
+
+        const classId = bot ? bot.classId : 'assault';
+        const team = bot ? bot.team : 'blue';
+        const isWounded = bot ? (bot.hp < (classId === 'heavy' ? 52 : 42)) : false;
+        const maxYDiff = classId === 'sniper' ? 3.8 : 1.35;
+        const minDistFromBot = isWounded ? 0.5 : 1.4;
+        const maxDistFromBot = isWounded ? 28.0 : 25.5;
+
+        const preference=botCoverPreference(bot,threatPos,isWounded);
+        const idealRange=preference.range;
+
+        const toThreatX = threatPos.x - botPos.x;
+        const toThreatZ = threatPos.z - botPos.z;
+        const toThreatLen = Math.max(0.001, Math.hypot(toThreatX, toThreatZ));
+        const threatDirX = toThreatX / toThreatLen;
+        const threatDirZ = toThreatZ / toThreatLen;
+
+        let bestNode = -1;
+        let bestScore = Infinity;
+        let bestIsPartial = false;
+        let bestIsFull = false;
+
+        for (let i = 0; i < NAV_NODES.length; i++) {
+          const n = NAV_NODES[i];
+          if (Math.abs(n.y - botPos.y) > maxYDiff) continue;
+
+          const dxBot = n.x - botPos.x;
+          const dzBot = n.z - botPos.z;
+          const dBot = Math.hypot(dxBot, dzBot);
+          if (dBot < minDistFromBot || dBot > maxDistFromBot) continue;
+
+          const dThreat = Math.hypot(n.x - threatPos.x, n.z - threatPos.z);
+          if (dThreat < 4.8 && !isWounded) continue;
+
+          _coverCrouchEye.set(n.x, n.y + 0.92, n.z);
+          _coverStandEye.set(n.x, n.y + 1.48, n.z);
+
+          const concealedCrouch = !hasLineOfSight(_coverThreatEye, _coverCrouchEye);
+          const concealedStand = !hasLineOfSight(_coverThreatEye, _coverStandEye);
+          const isFullCover = concealedCrouch && concealedStand;
+          const isPartialCover = concealedCrouch && !concealedStand;
+          if (!isFullCover && !isPartialCover) continue; // V20: reject positions without actual cover
+
+          let score = dBot * 0.95;
+
+          if (isFullCover) {
+            score -= isWounded ? 28.0 : 18.5;
+          } else if (isPartialCover) {
+            score -= isWounded ? 14.0 : 22.0;
+          } else {
+            score += 24.0;
+          }
+
+          if (dBot > 0.25) {
+            const moveDirX = dxBot / dBot;
+            const moveDirZ = dzBot / dBot;
+            const towardThreatDot = moveDirX * threatDirX + moveDirZ * threatDirZ;
+            if (isWounded || (bot && bot.state === 'RETREAT')) {
+              if (towardThreatDot > 0.15) score += towardThreatDot * 22.0;
+              else score += towardThreatDot * 9.0;
+            } else {
+              if (towardThreatDot > 0.65) score += 8.5;
+              else if (Math.abs(towardThreatDot) < 0.45) score -= 4.5;
+            }
+          }
+
+          if (dThreat >= idealRange[0] && dThreat <= idealRange[1]) {
+            score -= 6.5;
+          } else if (dThreat < idealRange[0]) {
+            score += (idealRange[0] - dThreat) * 0.65;
+          } else {
+            score += (dThreat - idealRange[1]) * 0.35;
+          }
+
+          if (classId === 'sniper' && !preference.sidearm && (n.tag === 'sniper_south' || n.tag === 'sniper_north' || n.tag === 'mid_cover')) {
+            score -= 9.0;
+          } else if (classId === 'engineer' && (n.tag.endsWith('door') || n.tag.endsWith('entry'))) {
+            score -= 5.5;
+          }
+
+          score+=botCoverDutyPenalty(n,preference.anchor);
+          const occupancy = getCoverOccupancyCount(i, team, bot ? bot.id : null);
+          score += occupancy * 24.0;
+
+          if (bot && bot.coverNode === i && occupancy === 0) {
+            score -= 5.0;
+          }
+
+          if (score < bestScore) {
+            bestScore = score;
+            bestNode = i;
+            bestIsPartial = isPartialCover;
+            bestIsFull = isFullCover;
+          }
+        }
+
+        if (bot) {
+          bot._coverEval = {
+            nodeIdx: bestNode,
+            isPartialCover: bestIsPartial,
+            isFullCover: bestIsFull
+          };
+        }
+        return bestNode;
+      }
+
+      // V48: Keep the V20-approved cover scoring function byte-for-byte
+      // intact. This emergency-only alternative selector validates the
+      // same crouched concealment with V42/V45 physical A* reachability.
+      function selectAlternativeReachableCover(bot,threatPos,avoidNode) {
+        if (!bot || !threatPos) return null;
+        const start=findNearestNavNode(bot.pos,true);
+        const origin=NAV_NODES[start];
+        if (!origin) return null;
+        if (Math.abs(bot.pos.y)<=0.65 &&
+            !isBotDirectWalkingLineClear(bot.pos,origin)) return null;
+        const eye=new THREE.Vector3(threatPos.x,threatPos.y+1.45,threatPos.z);
+        let winner=null, best=Infinity;
+        const isWounded=bot.hp < (bot.classId==='heavy'?52:42);
+        for(let node=0;node<NAV_NODES.length;node++) {
+          if(node===avoidNode || (bot.coverAvoidNode===node &&
+             bot.coverAvoidUntil>botAiClockSec)) continue;
+          const point=NAV_NODES[node];
+          const d=Math.hypot(point.x-bot.pos.x,point.z-bot.pos.z);
+          // Recovery is intentionally local. Long replacement trips create
+          // fresh exposure and another stuck cover loop.
+          const limit=bot.classId==='sniper'?24:18;
+          if(d<0.5||d>limit||
+             Math.abs(point.y-bot.pos.y)>(bot.classId==='sniper'?3.8:1.35))
+            continue;
+          const distEnemy=Math.hypot(point.x-threatPos.x,point.z-threatPos.z);
+          if(distEnemy<4.8&&!isWounded)continue;
+          const crouch=new THREE.Vector3(point.x,point.y+0.92,point.z);
+          if(hasLineOfSight(eye,crouch))continue;
+          const stand=new THREE.Vector3(point.x,point.y+1.48,point.z);
+          const isPartial=hasLineOfSight(eye,stand);
+          const route=findPathAStar(start,node,bot.blockedNode);
+          const valid=route && route.length && route[0]===start &&
+            route[route.length-1]===node;
+          if(!valid) {
+            recordBotMetric(bot,'coverRouteRejected');
+            continue;
+          }
+          let routeDistance=Math.hypot(bot.pos.x-origin.x,bot.pos.z-origin.z);
+          for(let j=1;j<route.length;j++) {
+            const a=NAV_NODES[route[j-1]], b=NAV_NODES[route[j]];
+            routeDistance+=Math.hypot(b.x-a.x,b.z-a.z,(b.y-a.y)*1.4);
+          }
+          if(routeDistance>Math.min(32,Math.max(18,d*2.2+8))) {
+            recordBotMetric(bot,'coverRouteRejected');
+            continue;
+          }
+          const occupants=getCoverOccupancyCount(node,bot.team,bot.id);
+          const score=routeDistance*0.7+d*0.3+occupants*24-
+            (isPartial?13:17) +(distEnemy<10?9:0);
+          if(score<best) {
+            best=score;
+            winner={node,route,partial:isPartial};
+          }
+        }
+        if(winner) recordBotMetric(bot,'coverAlternativeSelected');
+        return winner;
+      }
+
+      // Do not wait for the 4th full stuck recovery if an approach hasn't
+      // made meaningful route progress. A failed alternative is allowed
+      // to fall back to existing combat tactics, never a wall-clipping move.
+      function recoverBotStalledCover(bot, nowSec) {
+        const audit=bot && bot._coverAudit;
+        if (!bot || !bot.alive || !bot.visibleEnemy || !audit ||
+            bot.coverNode<0 || bot.coverNode!==audit.node || audit.arrived ||
+            bot.coverPhase!=='MOVE_TO_COVER' ||
+            (bot.coverRecoveryUntil||0)>nowSec ||
+            bot.teamFlankGoalNode>=0) return false;
+        const age=nowSec-audit.since;
+        const noProgress=nowSec-audit.routeLastProgressAt;
+        // Early escape needs a *real* collision-recovery failure as well
+        // as route stagnation. Without a collision, only a prolonged
+        // 7.2-second dead approach merits switching to another cover.
+        const confirmedBlock=age>=4.2 && noProgress>=4.2 &&
+          bot.stuckFailures>=1;
+        const longDeadEnd=age>=7.2 && noProgress>=7.2;
+        if(!confirmedBlock && !longDeadEnd) return false;
+        const failed=bot.coverNode;
+        bot.coverRecoveryUntil=nowSec+4.5;
+        const alternate=selectAlternativeReachableCover(bot,bot.visibleEnemy.pos,failed);
+        if(alternate && alternate.node!==failed) {
+          bot.coverNode=alternate.node;
+          bot.coverIsPartial=alternate.partial;
+          bot.coverPhase='MOVE_TO_COVER';
+          bot.coverThreatAnchor=bot.visibleEnemy.pos.clone();
+          bot.coverCommitTimer=2.6;
+          bot.coverRelocateCooldown=3;
+          bot.path=alternate.route;
+          bot.pathIndex=0;
+          bot.stuckFailures=0;
+          recordBotMetric(bot,'coverStallReroutes');
+          return true;
+        }
+        bot.coverNode=-1;
+        bot.coverPhase='NONE';
+        bot.coverSearchCooldown=Math.max(bot.coverSearchCooldown||0,2);
+        bot.stuckFailures=0;
+        recordBotMetric(bot,'coverStallFallbacks');
+        return true;
+      }
+
+      function setBotState(bot, nextState, lockSec = 0.85, force = false) {
+        if (bot.state === nextState) return true;
+        if (!force && bot.stateLockTimer > 0) return false;
+        bot.state = nextState;
+        bot.stateLockTimer = lockSec;
+        return true;
+      }
+

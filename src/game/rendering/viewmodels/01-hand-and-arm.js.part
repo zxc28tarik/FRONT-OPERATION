@@ -1,0 +1,215 @@
+      function createFirstPersonHandArm(side = 'right', gripStyle = 'pistol_grip') {
+        const g = new THREE.Group();
+        const sign = side === 'right' ? 1 : -1;
+
+        const armUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.25, 12), WEAPON_MATS.sleeveFabric);
+        armUpper.rotation.x = Math.PI / 2 - 0.16;
+        armUpper.rotation.z = -sign * 0.24;
+        armUpper.position.set(sign * 0.042, -0.052, 0.155);
+        g.add(armUpper);
+
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.037, 0.032, 12), WEAPON_MATS.sleeveCuff);
+        cuff.rotation.x = Math.PI / 2 - 0.12;
+        cuff.rotation.z = -sign * 0.18;
+        cuff.position.set(sign * 0.014, -0.022, 0.048);
+        g.add(cuff);
+
+        if (side === 'left') {
+          const watchStrap = new THREE.Mesh(new THREE.CylinderGeometry(0.0335, 0.0335, 0.014, 12), WEAPON_MATS.rubberGrip);
+          watchStrap.rotation.x = Math.PI / 2 - 0.12;
+          watchStrap.position.set(sign * 0.011, -0.019, 0.034);
+          g.add(watchStrap);
+
+          const watchFace = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.006, 0.022), WEAPON_MATS.metalDark);
+          watchFace.position.set(-0.018, 0.008, 0.032);
+          g.add(watchFace);
+        }
+
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.032, 0.058), WEAPON_MATS.gloveLeather);
+        palm.position.set(0, -0.002, 0.002);
+        g.add(palm);
+
+        const knucklePad = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.011, 0.018), WEAPON_MATS.glovePad);
+        knucklePad.position.set(0, 0.014, -0.014);
+        g.add(knucklePad);
+
+        const fingerZ = [-0.019, -0.007, 0.005, 0.017];
+        const fingerLen = [0.024, 0.026, 0.024, 0.020];
+
+        if (gripStyle === 'foregrip_horizontal') {
+          palm.rotation.z = sign * 0.35;
+          knucklePad.position.set(-sign * 0.014, -0.010, -0.010);
+          for (let i = 0; i < 4; i++) {
+            const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.016, 0.0095), WEAPON_MATS.gloveLeather);
+            f1.position.set(-sign * 0.021, 0.004, fingerZ[i]);
+            g.add(f1);
+            const f2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.009, 0.0095), WEAPON_MATS.glovePad);
+            f2.position.set(-sign * 0.015, 0.013, fingerZ[i]);
+            g.add(f2);
+          }
+          const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.012, 0.026), WEAPON_MATS.gloveLeather);
+          thumb.position.set(sign * 0.020, 0.007, -0.014);
+          thumb.rotation.x = -0.35;
+          g.add(thumb);
+        } else if (gripStyle === 'knife_grip') {
+          for (let i = 0; i < 4; i++) {
+            const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.018, 0.0095), WEAPON_MATS.gloveLeather);
+            f1.position.set(-sign * 0.022, -0.004, fingerZ[i]);
+            g.add(f1);
+          }
+          const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.011, 0.028), WEAPON_MATS.glovePad);
+          thumb.position.set(0, 0.015, -0.018);
+          g.add(thumb);
+        } else {
+          for (let i = 0; i < 4; i++) {
+            const prox = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.011, 0.0095), WEAPON_MATS.gloveLeather);
+            prox.position.set(-sign * 0.022, 0.006, fingerZ[i]);
+            g.add(prox);
+
+            const dist = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.018, 0.0095), WEAPON_MATS.glovePad);
+            dist.position.set(-sign * 0.027, -0.006, fingerZ[i]);
+            g.add(dist);
+
+            const tip = new THREE.Mesh(new THREE.BoxGeometry(fingerLen[i] * 0.65, 0.009, 0.009), WEAPON_MATS.gloveLeather);
+            tip.position.set(-sign * 0.019, -0.015, fingerZ[i]);
+            g.add(tip);
+          }
+          const thumbBase = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.013, 0.022), WEAPON_MATS.gloveLeather);
+          thumbBase.position.set(sign * 0.021, 0.002, -0.012);
+          thumbBase.rotation.y = sign * 0.35;
+          g.add(thumbBase);
+
+          const thumbTip = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.011, 0.020), WEAPON_MATS.glovePad);
+          thumbTip.position.set(sign * 0.015, 0.005, -0.028);
+          thumbTip.rotation.y = sign * 0.65;
+          g.add(thumbTip);
+        }
+
+        return g;
+      }
+
+      let currentViewmodelMesh = null;
+      let vmRefs = {
+        muzzlePoint: new THREE.Object3D(),
+        ejectPoint: new THREE.Object3D(),
+        slideMesh: null,
+        boltMesh: null,
+        magazineMesh: null
+      };
+
+      // V259: shared, deterministic 64x64 cosmetic surface maps.
+      const V259_DETAIL_TEXTURES=new Map(),V259_DETAIL_MATERIALS=new Map();
+      function v259SurfaceTexture(kind){
+        if(V259_DETAIL_TEXTURES.has(kind))return V259_DETAIL_TEXTURES.get(kind);
+        const n=64,data=new Uint8Array(n*n*4);
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+          const noise=((Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0)%17;
+          // V264: tonal detail without extra texture samples or larger maps.
+          const grain=((Math.imul(x+19,83492791)^Math.imul(y+31,2971215073))>>>0)%13;
+          let value=248-noise*.42;
+          if(kind==='rubber'){
+            const cellX=x%8,cellY=y%8;
+            const recess=cellX===0||cellY===0;
+            const crown=cellX>=2&&cellX<=5&&cellY>=2&&cellY<=5;
+            value-=recess?23:crown?3:10;
+          }else if(kind==='polymer'){
+            value-=grain*.72+((x+3*y)%13===0?6:0);
+          }else{
+            value-=(y%8===0?8:y%8===1?4:1)+grain*.30;
+            if(x%16===7&&y%8===2)value+=4;
+          }
+          const i=(y*n+x)*4;data[i]=data[i+1]=data[i+2]=Math.round(value);data[i+3]=255;
+        }
+        const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);
+        tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+        tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;tex.needsUpdate=true;V259_DETAIL_TEXTURES.set(kind,tex);
+        return tex;
+      }
+      // V266: refine only the larger glove pads, leaving finger poses intact.
+      function refineV266GloveSurfaces(root){
+        root.traverse(n=>{
+          if(!n.isMesh||n.geometry.type!=='BoxGeometry')return;
+          if(n.material!==WEAPON_MATS.gloveLeather&&n.material!==WEAPON_MATS.glovePad)return;
+          const {width,height,depth}=n.geometry.parameters;
+          if(width<.035||depth<.015)return;
+          const old=n.geometry;
+          n.geometry=createV256ChamferedBox(width,height,depth,.0011,'pad');
+          n.geometry.userData.v266Glove=true;
+          old.dispose();
+        });
+      }
+      function applyV259ViewmodelDetail(root){
+        root.traverse(node=>{
+          if(!node.isMesh||!node.geometry.userData.v256Chamfer)return;
+          const base=node.material;
+          const kind=base===WEAPON_MATS.rubberGrip?'rubber':
+            [WEAPON_MATS.polymerBlack,WEAPON_MATS.polymerTan,WEAPON_MATS.polymerFDE].includes(base)?'polymer':
+            [WEAPON_MATS.gunmetal,WEAPON_MATS.metalDark,WEAPON_MATS.metalSteel,WEAPON_MATS.chromeSlide,WEAPON_MATS.olivePaint].includes(base)?'metal':null;
+          if(!kind)return;
+          const geo=node.geometry,p=geo.getAttribute('position'),normal=geo.getAttribute('normal');
+          geo.computeBoundingBox();
+          const lo=geo.boundingBox.min,span=geo.boundingBox.getSize(new THREE.Vector3());
+          const uv=new Float32Array(p.count*2);
+          for(let i=0;i<p.count;i++){
+            const x=(p.getX(i)-lo.x)/span.x,y=(p.getY(i)-lo.y)/span.y,z=(p.getZ(i)-lo.z)/span.z;
+            const nx=Math.abs(normal.getX(i)),ny=Math.abs(normal.getY(i)),nz=Math.abs(normal.getZ(i));
+            if(nx>=ny&&nx>=nz){uv[2*i]=z;uv[2*i+1]=y;}
+            else if(ny>=nz){uv[2*i]=z;uv[2*i+1]=x;}
+            else{uv[2*i]=x;uv[2*i+1]=y;}
+          }
+          geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+          if(!V259_DETAIL_MATERIALS.has(base)){
+            const mat=base.clone();mat.map=v259SurfaceTexture(kind);
+            mat.userData.v259Surface=kind;V259_DETAIL_MATERIALS.set(base,mat);
+          }
+          node.material=V259_DETAIL_MATERIALS.get(base);
+        });
+      }
+      // V260: cosmetic magazine displacement follows the existing reload timer.
+      // Never changes ammo, input, recoil, firing or the muzzle/ejection anchors.
+      function applyV260MagazinePose(refs,progress){
+        const mesh=refs.magazineMesh,rest=refs.magazineRest;
+        if(!mesh||!rest)return;
+        const t=Number.isFinite(progress)?Math.max(0,Math.min(1,progress)):0;
+        const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        const amount=smooth((t-.12)/.23)*(1-smooth((t-.58)/.28));
+        mesh.position.copy(rest.position);mesh.rotation.copy(rest.rotation);
+        mesh.position.y-=amount*rest.travel;
+        mesh.rotation.z+=amount*rest.tilt;
+        // V267: small support-hand follow-through; the right-hand grip and all
+        // gameplay timers remain untouched. Always restore the exact rest pose.
+        const support=refs.supportRest;
+        if(support){
+          support.mesh.position.copy(support.position);
+          support.mesh.rotation.copy(support.rotation);
+          support.mesh.position.y-=amount*rest.travel*.55;
+          support.mesh.rotation.z+=amount*rest.tilt*.45;
+        }
+      }
+
+      // V282–V286: presentation-only animation overlay. No new meshes, timers,
+      // ammo changes or input locks. All temporary transforms are restored before
+      // the next simulation step, including the original muzzle/ejection anchors.
+      const V287_POSES=Object.freeze({
+        hk416:{draw:.048,tilt:.11,drop:.032,side:.010,hand:.038,turn:.09,heft:.85},
+        mp7:{draw:.032,tilt:.075,drop:.026,side:.008,hand:.028,turn:.065,heft:.65},
+        mrad:{draw:.065,tilt:.13,drop:.031,side:.012,hand:.039,turn:.075,heft:1.10},
+        minimi:{draw:.072,tilt:.15,drop:.037,side:.020,hand:.044,turn:.08,heft:1.25},
+        p320:{draw:.025,tilt:.065,drop:.024,side:.006,hand:.026,turn:.065,heft:.52},
+        glock18c:{draw:.027,tilt:.075,drop:.022,side:.008,hand:.029,turn:.072,heft:.55},
+        carlgustaf:{draw:.070,tilt:.13,drop:0,side:0,hand:.026,turn:.055,heft:1.25},
+        akm:{draw:.054,tilt:.12,drop:.029,side:.014,hand:.039,turn:.08,heft:1.0},
+        uzi:{draw:.033,tilt:.083,drop:.026,side:.010,hand:.031,turn:.068,heft:.70},
+        svd:{draw:.063,tilt:.12,drop:.033,side:.014,hand:.039,turn:.071,heft:1.10},
+        pkm:{draw:.073,tilt:.155,drop:.040,side:.020,hand:.043,turn:.078,heft:1.26},
+        tt33:{draw:.026,tilt:.07,drop:.022,side:.007,hand:.027,turn:.07,heft:.56},
+        rpg7:{draw:.074,tilt:.138,drop:0,side:0,hand:.030,turn:.052,heft:1.32},
+        molotov:{draw:.031,tilt:.07,drop:0,side:0,hand:0,turn:0,heft:.50},
+        knife:{draw:.031,tilt:.08,drop:0,side:0,hand:0,turn:0,heft:.45},
+        drone:{draw:.025,tilt:.06,drop:0,side:0,hand:.012,turn:.035,heft:.65},
+        m67:{draw:.025,tilt:.065,drop:0,side:0,hand:0,turn:0,heft:.50},
+        medkit:{draw:.038,tilt:.075,drop:0,side:0,hand:0,turn:0,heft:.75},
+        claymore:{draw:.044,tilt:.085,drop:0,side:0,hand:0,turn:0,heft:.85}
+      });
+      // MILIS07: a single immutable model-ID lookup, no array allocation per frame.

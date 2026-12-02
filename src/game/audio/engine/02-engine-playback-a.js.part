@@ -1,0 +1,214 @@
+        _audioDistance(dist, range = 65) {
+          const d = Math.max(0, Number.isFinite(dist) ? dist : range);
+          const ratio = Math.min(1, d / range);
+          const fade = (start, end) => {
+            const t = Math.max(0, Math.min(1, (d - start) / (end - start)));
+            return 1 - t * t * (3 - 2 * t);
+          };
+          return {
+            ratio,
+            attenuation: 1 / (1 + Math.pow(d / (range * 0.37), 1.78)),
+            airCutHz: 650 + 17350 / (1 + Math.pow(d / 19, 1.9)),
+            crack: fade(26, 42),
+            sub: fade(33, 48)
+          };
+        }
+
+        playGunshot(category, dist = 0, weaponId = '') {
+          if (!this._canSpawnVoice(dist === 0)) return;
+          const now = this.ctx.currentTime;
+          const distance = this._audioDistance(dist);
+          const distRatio = distance.ratio;
+          const atten = distance.attenuation;
+          const prof = this._resolveWeaponProfile(category, weaponId);
+          const pitchJitter = 0.965 + Math.random() * 0.07;
+
+          const airCutHz = distance.airCutHz;
+          const distFilter = this.ctx.createBiquadFilter();
+          distFilter.type = 'lowpass';
+          distFilter.frequency.value = dist === 0 ? 18000 : airCutHz;
+
+          const wetSend = this.ctx.createGain();
+          wetSend.gain.value = (0.52 + distRatio * 0.46) * prof.reverbSend;
+
+          distFilter.connect(this.dryBus);
+          distFilter.connect(wetSend);
+          wetSend.connect(this.reverbNode);
+
+          // Shared routing must outlive every connected layer, not just the body.
+          let remaining = 1 + (dist < 42 ? 1 : 0) + (dist < 48 ? 1 : 0);
+          const releaseRoute = () => {
+            if (--remaining === 0) {
+              try { distFilter.disconnect(); } catch (e) {}
+              try { wetSend.disconnect(); } catch (e) {}
+            }
+          };
+          if (dist < 42) {
+            const crackSrc = this.ctx.createBufferSource();
+            crackSrc.buffer = this.noiseBuffers.crack;
+            crackSrc.playbackRate.value = pitchJitter;
+            const crackFlt = this.ctx.createBiquadFilter();
+            crackFlt.type = 'bandpass';
+            crackFlt.frequency.value = prof.crackFreq * pitchJitter;
+            crackFlt.Q.value = prof.crackQ;
+            const crackGain = this.ctx.createGain();
+            const cg = prof.crackGain * atten * distance.crack;
+            crackGain.gain.setValueAtTime(Math.max(0.00001, cg), now);
+            crackGain.gain.exponentialRampToValueAtTime(Math.max(0.000001, Math.min(0.001, cg * 0.02)), now + 0.042);
+
+            crackSrc.connect(crackFlt);
+            crackFlt.connect(crackGain);
+            crackGain.connect(distFilter);
+            crackSrc.start(now);
+            crackSrc.stop(now + 0.05);
+            this._autoCleanup(crackSrc, [crackSrc, crackFlt, crackGain], dist === 0, releaseRoute);
+          }
+
+          const bodySrc = this.ctx.createBufferSource();
+          // FO_V340_BEGIN mrad-noise
+          if(weaponId==='mrad')bodySrc.buffer=this.noiseBuffers.pink;
+          else
+          // FO_V340_END mrad-noise
+          // FO_V336_BEGIN audio-transient
+          if(weaponId==='mrad')bodySrc.buffer=this.noiseBuffers.white;
+          else
+          // FO_V336_END audio-transient
+          bodySrc.buffer = category === 'sniper' || category === 'rocket' ? this.noiseBuffers.pink : this.noiseBuffers.white;
+          bodySrc.playbackRate.value = pitchJitter;
+          const bodyFlt = this.ctx.createBiquadFilter();
+          bodyFlt.type = 'bandpass';
+          bodyFlt.frequency.setValueAtTime(prof.bodyFreq * pitchJitter, now);
+          bodyFlt.frequency.exponentialRampToValueAtTime(Math.max(180, prof.bodyFreq * 0.42), now + prof.bodyDur);
+          bodyFlt.Q.value = prof.bodyQ;
+
+          const bodyGain = this.ctx.createGain();
+          bodyGain.gain.setValueAtTime(Math.max(0.001, prof.bodyGain * atten), now);
+          // FO_V336_BEGIN audio-envelope
+          if(prof.bodyEarly)bodyGain.gain.exponentialRampToValueAtTime(Math.max(.001,prof.bodyGain*atten*prof.bodyEarlyGain),now+prof.bodyDur*prof.bodyEarly);
+          // FO_V336_END audio-envelope
+          bodyGain.gain.exponentialRampToValueAtTime(0.001, now + prof.bodyDur);
+
+          bodySrc.connect(bodyFlt);
+          bodyFlt.connect(bodyGain);
+          bodyGain.connect(distFilter);
+          bodySrc.start(now);
+          bodySrc.stop(now + prof.bodyDur + 0.02);
+          this._autoCleanup(bodySrc, [bodySrc, bodyFlt, bodyGain], dist === 0, releaseRoute);
+
+          if (dist < 48) {
+            const osc = this.ctx.createOscillator();
+            osc.type = category === 'sniper' || category === 'lmg' ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(prof.subStart * pitchJitter, now);
+            osc.frequency.exponentialRampToValueAtTime(prof.subEnd, now + prof.subDur);
+
+            const oscGain = this.ctx.createGain();
+            const subLevel = prof.subGain * atten * distance.sub;
+            oscGain.gain.setValueAtTime(Math.max(0.00001, subLevel), now);
+            // FO_V340_BEGIN mrad-sub
+            if(prof.subEarly)oscGain.gain.exponentialRampToValueAtTime(Math.max(.000001,subLevel*prof.subEarlyGain),now+prof.subDur*prof.subEarly);
+            // FO_V340_END mrad-sub
+            oscGain.gain.exponentialRampToValueAtTime(Math.max(0.000001, Math.min(0.001, subLevel * 0.02)), now + prof.subDur + 0.01);
+
+            osc.connect(oscGain);
+            oscGain.connect(distFilter);
+            osc.start(now);
+            osc.stop(now + prof.subDur + 0.02);
+            this._autoCleanup(osc, [osc, oscGain], dist === 0, releaseRoute);
+          }
+
+          if (dist === 0) {
+            // FO_V342_BEGIN mechanical-noise
+            if((weaponId==='mp7'||weaponId==='carlgustaf')&&this.noiseBuffers.white){
+              const source=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter(),gain=this.ctx.createGain();
+              const start=now+prof.mechDelay;
+              source.buffer=this.noiseBuffers.white;
+              filter.type='bandpass';filter.frequency.value=prof.mechFreq*pitchJitter;filter.Q.value=.65;
+              gain.gain.setValueAtTime(.00001,start);
+              gain.gain.linearRampToValueAtTime(prof.mechGain,start+.0015);
+              gain.gain.exponentialRampToValueAtTime(.00001,start+.023);
+              source.connect(filter);filter.connect(gain);gain.connect(this.dryBus);
+              source.start(start,weaponId==='mp7'?.36:.64);source.stop(start+.036);
+              this._autoCleanup(source,[source,filter,gain]);
+              return;
+            }
+            // FO_V342_END mechanical-noise
+            const mechOsc = this.ctx.createOscillator();
+            mechOsc.type = 'square';
+            mechOsc.frequency.setValueAtTime(prof.mechFreq * pitchJitter, now + prof.mechDelay);
+            mechOsc.frequency.exponentialRampToValueAtTime(prof.mechFreq * 0.55, now + prof.mechDelay + 0.026);
+            const mechGain = this.ctx.createGain();
+            mechGain.gain.setValueAtTime(0.001, now);
+            mechGain.gain.setValueAtTime(prof.mechGain, now + prof.mechDelay);
+            mechGain.gain.exponentialRampToValueAtTime(0.001, now + prof.mechDelay + 0.032);
+
+            mechOsc.connect(mechGain);
+            mechGain.connect(this.dryBus);
+            mechOsc.start(now + prof.mechDelay);
+            mechOsc.stop(now + prof.mechDelay + 0.036);
+            this._autoCleanup(mechOsc, [mechOsc, mechGain]);
+          }
+        }
+
+        // FO_V343_BEGIN drone-audio
+        // Drone-specific presentation; same two voice lifetimes as the legacy explosion.
+        playV343DroneExplosion(dist=0){
+          if(!this._canSpawnVoice(true))return;
+          const now=this.ctx.currentTime,d=this._audioDistance(dist,75),a=d.attenuation;
+          for(const [name,hz,q,level,early,tail,stop,wet] of [['pink',840,.58,3.5,.095,.52,1,1.05],['white',2550,.62,1.8,.018,.10,.75,.42]]){
+            const src=this.ctx.createBufferSource(),f=this.ctx.createBiquadFilter(),g=this.ctx.createGain(),w=this.ctx.createGain();
+            src.buffer=this.noiseBuffers[name];f.type='lowpass';f.Q.value=q;
+            f.frequency.setValueAtTime(Math.max(350,hz*(1-d.ratio*.65)),now);
+            f.frequency.exponentialRampToValueAtTime(name==='pink'?105:230,now+tail);
+            g.gain.setValueAtTime(Math.max(.0001,level*a),now);
+            g.gain.exponentialRampToValueAtTime(Math.max(.0001,level*a*.22),now+early);
+            g.gain.exponentialRampToValueAtTime(.0001,now+tail);
+            w.gain.value=wet;src.connect(f);f.connect(g);g.connect(this.dryBus);g.connect(w);w.connect(this.reverbNode);
+            src.start(now);src.stop(now+stop);this._autoCleanup(src,[src,f,g,w]);
+          }
+        }
+
+        // FO_V343_END drone-audio
+        playExplosion(dist = 0) {
+          if (!this._canSpawnVoice(true)) return;
+          const now = this.ctx.currentTime;
+          const distance = this._audioDistance(dist, 75);
+          const distRatio = distance.ratio;
+          const atten = distance.attenuation;
+
+          const wetSend = this.ctx.createGain();
+          wetSend.gain.value = 1.45;
+          wetSend.connect(this.reverbNode);
+
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffers.pink;
+          const flt = this.ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(Math.max(450, 1450 * (1 - distRatio * 0.6)), now);
+          flt.frequency.exponentialRampToValueAtTime(75, now + 0.92);
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(Math.max(0.001, 1.25 * atten), now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.96);
+
+          src.connect(flt);
+          flt.connect(g);
+          g.connect(this.dryBus);
+          g.connect(wetSend);
+          src.start(now);
+          src.stop(now + 1.0);
+          this._autoCleanup(src, [src, flt, g, wetSend]);
+
+          const sub = this.ctx.createOscillator();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(98, now);
+          sub.frequency.exponentialRampToValueAtTime(22, now + 0.68);
+          const sg = this.ctx.createGain();
+          sg.gain.setValueAtTime(Math.max(0.001, 1.15 * atten), now);
+          sg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          sub.connect(sg);
+          sg.connect(this.dryBus);
+          sub.start(now);
+          sub.stop(now + 0.75);
+          this._autoCleanup(sub, [sub, sg]);
+        }
+

@@ -1,0 +1,261 @@
+      const NAV_EDGES = [
+        [0, 1], [1, 2], [0, 3], [1, 3], [2, 3], [0, 4], [2, 26], [3, 14], [3, 4],
+        [4, 5], [4, 6], [5, 6], [5, 8], [6, 7], [7, 8], [7, 9], [8, 9],
+        [9, 10], [9, 11], [10, 11], [10, 12], [11, 12], [12, 13],
+        [7, 17], [11, 22], [14, 17], [17, 19], [19, 22], [22, 24],
+        [14, 15], [14, 16], [15, 16], [16, 17], [16, 18], [18, 19], [18, 20],
+        [19, 20], [19, 21], [20, 21], [21, 22], [21, 23], [23, 24], [23, 25], [24, 25],
+        [26, 27], [26, 28], [27, 28], [27, 29], [28, 29], [29, 30], [29, 31],
+        [30, 31], [30, 32], [31, 32], [32, 33], [32, 34], [33, 34], [33, 35],
+        [34, 35], [35, 36], [35, 37], [36, 37], [36, 38], [37, 38],
+        [15, 28], [18, 49], [30, 49], [20, 34], [25, 36],
+        [16, 43], [15, 43], [43, 44], [44, 45],
+        [23, 46], [24, 46], [46, 47], [47, 48],
+        [13, 40], [13, 39], [24, 39], [38, 42], [39, 40], [39, 41], [39, 42], [40, 41], [41, 42]
+      ];
+
+      const NAV_ADJ = Array.from({ length: NAV_NODES.length }, () => []);
+      NAV_EDGES.forEach(([a, b]) => {
+        const dist = Math.hypot(
+          NAV_NODES[a].x - NAV_NODES[b].x,
+          (NAV_NODES[a].y - NAV_NODES[b].y) * 1.4,
+          NAV_NODES[a].z - NAV_NODES[b].z
+        );
+        NAV_ADJ[a].push({ to: b, cost: dist });
+        NAV_ADJ[b].push({ to: a, cost: dist });
+      });
+
+      // V45: A bot standing outside a wall must not choose an A* origin
+      // on the OTHER side of that wall merely because it is closer.
+      // Goal-node lookups preserve the original nearest-node behavior.
+      function findNearestNavNode(pos, verifyApproach = false) {
+        let bestIdx = 0;
+        let bestScore = Infinity;
+        for (let i = 0; i < NAV_NODES.length; i++) {
+          const n = NAV_NODES[i];
+          const dy = Math.abs(n.y - pos.y);
+          const dxz = Math.hypot(n.x - pos.x, n.z - pos.z);
+          const score = dxz + dy * 4.5;
+          if (score < bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+        // Avoid overriding the existing two-floor ramp logic; collider
+        // visibility checks are used only for ground-level A* origins.
+        if (!verifyApproach || Math.abs(pos.y) > 0.65 || !mapColliders.length) {
+          return bestIdx;
+        }
+        const reachable = (idx) => {
+          const n = NAV_NODES[idx];
+          if (Math.abs(n.y - pos.y) > 1.25) return false;
+          const dx = n.x - pos.x, dz = n.z - pos.z;
+          const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
+          for (let j = 1; j <= steps; j++) {
+            const t = j / steps;
+            if (!isPositionWalkable(pos.x + dx * t, pos.y, pos.z + dz * t)) {
+              return false;
+            }
+          }
+          return true;
+        };
+        if (reachable(bestIdx)) return bestIdx;
+        let usable = -1, usableScore = Infinity;
+        for (let i = 0; i < NAV_NODES.length; i++) {
+          if (i === bestIdx) continue;
+          const n = NAV_NODES[i];
+          const score = Math.hypot(n.x - pos.x, n.z - pos.z) +
+            Math.abs(n.y - pos.y) * 4.5;
+          if (score < usableScore && reachable(i)) {
+            usable = i;
+            usableScore = score;
+          }
+        }
+        return usable >= 0 ? usable : bestIdx;
+      }
+
+      function findPathAStar(startIdx, goalIdx, blockedNodeIdx = -1) {
+        if (startIdx === goalIdx) return [goalIdx];
+        const nCount = NAV_NODES.length;
+        const gScore = new Float32Array(nCount).fill(Infinity);
+        const fScore = new Float32Array(nCount).fill(Infinity);
+        const cameFrom = new Int16Array(nCount).fill(-1);
+        const openSet = new Set([startIdx]);
+
+        gScore[startIdx] = 0;
+        fScore[startIdx] = Math.hypot(
+          NAV_NODES[startIdx].x - NAV_NODES[goalIdx].x,
+          NAV_NODES[startIdx].z - NAV_NODES[goalIdx].z
+        );
+
+        while (openSet.size > 0) {
+          let current = -1;
+          let lowestF = Infinity;
+          openSet.forEach((idx) => {
+            if (fScore[idx] < lowestF) {
+              lowestF = fScore[idx];
+              current = idx;
+            }
+          });
+
+          if (current === goalIdx) {
+            const path = [current];
+            while (cameFrom[current] !== -1) {
+              current = cameFrom[current];
+              path.unshift(current);
+            }
+            return path;
+          }
+
+          openSet.delete(current);
+          const neighbors = NAV_ADJ[current];
+          for (let i = 0; i < neighbors.length; i++) {
+            const nb = neighbors[i].to;
+            const penalty = nb === blockedNodeIdx ? 120 : 0;
+            const tentativeG = gScore[current] + neighbors[i].cost + penalty;
+            if (tentativeG < gScore[nb]) {
+              cameFrom[nb] = current;
+              gScore[nb] = tentativeG;
+              fScore[nb] = tentativeG + Math.hypot(
+                NAV_NODES[nb].x - NAV_NODES[goalIdx].x,
+                NAV_NODES[nb].z - NAV_NODES[goalIdx].z
+              );
+              openSet.add(nb);
+            }
+          }
+        }
+        return [goalIdx];
+      }
+
+      function isPositionWalkable(x, y, z) {
+        const boundX=typeof foWorldX==='function'?foWorldX(38.5):38.5;
+        const boundZ=typeof foWorldZ==='function'?foWorldZ(59.5):59.5;
+        if (x < -boundX || x > boundX || z < -boundZ || z > boundZ) return false;
+        const r = 0.42;
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          if (y + 1.6 <= c.minY + 0.05 || y >= c.maxY - 0.25) continue;
+          if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // V42: Validate ground-floor A* graph edges against the SAME collider
+      // geometry used by soldier motion; do not change mesh or physics.
+      // Upper-deck/ramp links are intentionally left to their existing rules.
+      const NAV_VALIDATION = { checked: 0, blockedEdges: [], activeEdges: NAV_EDGES.length };
+      function validateGroundNavEdges() {
+        NAV_VALIDATION.checked = 0;
+        NAV_VALIDATION.blockedEdges = [];
+        for (const [a, b] of NAV_EDGES) {
+          const from = NAV_NODES[a], to = NAV_NODES[b];
+          if (from.y !== 0 || to.y !== 0) continue;
+          NAV_VALIDATION.checked++;
+          const distance = Math.hypot(to.x - from.x, to.z - from.z);
+          const steps = Math.max(1, Math.ceil(distance / 0.22));
+          let clear = true;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            if (!isPositionWalkable(
+              from.x + (to.x - from.x) * t, 0,
+              from.z + (to.z - from.z) * t
+            )) {
+              clear = false;
+              break;
+            }
+          }
+          if (!clear) {
+            NAV_ADJ[a] = NAV_ADJ[a].filter(edge => edge.to !== b);
+            NAV_ADJ[b] = NAV_ADJ[b].filter(edge => edge.to !== a);
+            NAV_VALIDATION.blockedEdges.push(`${a}-${b}`);
+          }
+        }
+        NAV_VALIDATION.activeEdges = NAV_EDGES.length - NAV_VALIDATION.blockedEdges.length;
+        // Detect accidental graph partitions after removing blocked shortcuts.
+        const seen = new Set([0]);
+        const pending = [0];
+        while (pending.length) {
+          const node = pending.pop();
+          for (const edge of NAV_ADJ[node]) {
+            if (!seen.has(edge.to)) {
+              seen.add(edge.to);
+              pending.push(edge.to);
+            }
+          }
+        }
+        NAV_VALIDATION.reachableNodes = seen.size;
+        return NAV_VALIDATION;
+      }
+
+      // Recover from collisions by walking around obstacles, never by
+      // teleporting the soldier through geometry.
+      function findBotEscapePoint(bot, desiredPos) {
+        if (!desiredPos) return null;
+        const dx = desiredPos.x - bot.pos.x;
+        const dz = desiredPos.z - bot.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.5) return null;
+        const forwardX = dx / dist, forwardZ = dz / dist;
+        const sideX = -forwardZ, sideZ = forwardX;
+        const firstSide = bot.unstuckSide === -1 ? -1 : 1;
+        for (const side of [firstSide, -firstSide]) {
+          const offsetX = sideX * side * 1.9 + forwardX * 0.28;
+          const offsetZ = sideZ * side * 1.9 + forwardZ * 0.28;
+          let routeClear = true;
+          for (const t of [0.25, 0.5, 0.75, 1]) {
+            if (!isPositionWalkable(bot.pos.x + offsetX * t, bot.pos.y, bot.pos.z + offsetZ * t)) {
+              routeClear = false;
+              break;
+            }
+          }
+          if (routeClear) {
+            bot.unstuckSide = -side; // alternate the next escape direction
+            return new THREE.Vector3(bot.pos.x + offsetX, bot.pos.y, bot.pos.z + offsetZ);
+          }
+        }
+        return null;
+      }
+
+      const _coverThreatEye = new THREE.Vector3();
+      const _coverCrouchEye = new THREE.Vector3();
+      const _coverStandEye = new THREE.Vector3();
+
+      function getCoverOccupancyCount(nodeIdx, team, excludeBotId) {
+        const n = NAV_NODES[nodeIdx];
+        let count = 0;
+        if (player.alive && player.team === team) {
+          if (Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 2.3 && Math.abs(player.pos.y - n.y) < 1.3) {
+            count++;
+          }
+        }
+        for (let i = 0; i < bots.length; i++) {
+          const other = bots[i];
+          if (!other.alive || other.team !== team || other.id === excludeBotId) continue;
+          if (other.coverNode === nodeIdx) {
+            count++;
+          } else if (Math.hypot(other.pos.x - n.x, other.pos.z - n.z) < 2.35 && Math.abs(other.pos.y - n.y) < 1.3) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      // V71D: preference-only context; never weakens concealment or emergency retreat.
+      function botCoverPreference(bot,threatPos,isWounded){
+        const classId=bot?.classId||'assault';
+        const seen=bot?.visibleEnemy?.pos;
+        let weaponId=null;
+        if(!isWounded&&seen&&Math.hypot(seen.x-threatPos.x,seen.z-threatPos.z)<.5&&Math.abs(seen.y-threatPos.y)<.5){
+          const distance=Math.hypot(seen.x-bot.pos.x,seen.z-bot.pos.z);
+          weaponId=botAmmoWeapon(bot,botPreferredInfantryWeapon(bot,distance));
+        }
+        const sidearm=weaponId==='p320'||weaponId==='glock18c';
+        const order=!isWounded&&bot&&isFoBombMode()?foBotPlan.orders.get(bot.id):null;
+        const holding=order&&(order.role==='GUARD'||order.role==='HOLD');
+        const anchor=holding?NAV_NODES[order.goal]:null;
+        if(sidearm&&typeof recordBotMetric==='function')recordBotMetric(bot,'coverSidearmPreferences');
+        if(anchor&&typeof recordBotMetric==='function')recordBotMetric(bot,'coverDutyPreferences');
+        return {range:botCombatRangeBand(classId,weaponId),sidearm,anchor};
+      }

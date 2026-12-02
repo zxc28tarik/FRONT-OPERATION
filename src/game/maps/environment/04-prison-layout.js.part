@@ -1,0 +1,167 @@
+      const FO_RESCUE_POINTS=[{id:'1',x:-20.5,z:-36},{id:'2',x:-15.5,z:-36}];
+      const FO_RESCUE_ROOMS=[{id:'A',x:-18,z:-36},{id:'B',x:18,z:-36}];
+      const FO_RESCUE_BRANCHES=[
+        {id:'A_WEST',x:-32,z:-17,room:'A',approach:{x:-32,z:-24},search:{x:-18,z:-36}},
+        {id:'A_FRONT',x:-18,z:-17,room:'A',approach:{x:-18,z:-24},search:{x:-18,z:-36}},
+        {id:'LINK',x:0,z:-17,room:'LINK',approach:{x:0,z:-29},search:{x:0,z:-36}},
+        {id:'B_FRONT',x:18,z:-17,room:'B',approach:{x:20.5,z:-24},search:{x:18,z:-36}}
+      ];
+      function foRescueSpawnRoom(random=Math.random){return FO_RESCUE_ROOMS[random()<.5?0:1];}
+      const FO_RESCUE_EXIT={x:0,z:50,radius:6};
+      const FO_RESCUE_SNIPER={x:22.5,z:-36};
+      const FO_PRISON_UPPER=5.16;
+      function foPrisonRouteClear(a,b,solids,ramps,liveFootprint=false){
+        const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z,b.y-a.y)/.18));
+        for(let k=0;k<=n;k++){
+          const t=k/n,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;
+          if(Math.abs(x)>38.5||Math.abs(z)>59.5)return false;
+          if(solids.some(c=>{
+            if(y+1.7<=c.minY+.05||y>=c.maxY-.28)return false;
+            if(!liveFootprint)return x+.42>c.minX&&x-.42<c.maxX&&z+.42>c.minZ&&z-.42<c.maxZ;
+            const dx=x-Math.max(c.minX,Math.min(x,c.maxX)),dz=z-Math.max(c.minZ,Math.min(z,c.maxZ));
+            return dx*dx+dz*dz<.42*.42-1e-8;
+          }))return false;
+          let supported=Math.abs(y)<.36;
+          for(const c of solids)if(Math.abs(c.maxY-y)<.36&&x>=c.minX-.18&&x<=c.maxX+.18&&z>=c.minZ-.18&&z<=c.maxZ+.18)supported=true;
+          for(const r of ramps){
+            if(x<r.minX-.18||x>r.maxX+.18||z<Math.min(r.zStart,r.zEnd)-.2||z>Math.max(r.zStart,r.zEnd)+.2)continue;
+            const f=Math.max(0,Math.min(1,(z-r.zStart)/(r.zEnd-r.zStart)));
+            if(Math.abs(y-(r.yStart+f*(r.yEnd-r.yStart)))<.36)supported=true;
+          }
+          if(!supported)return false;
+        }
+        return true;
+      }
+      function foPrisonGraph(solids,ramps=[]){
+        const nodes=[],edges=[];
+        const low=solids.filter(c=>c.minY<1.55&&c.maxY>.25);
+        const walk=(x,z)=>Math.abs(x)<=38.5&&Math.abs(z)<=59.5&&
+          !low.some(c=>x+.48>c.minX&&x-.48<c.maxX&&z+.48>c.minZ&&z-.48<c.maxZ);
+        const clear=(a,b)=>{
+          for(const c of low){
+            let lo=0,hi=1;
+            for(const [p,q,min,max] of [[a.x,b.x,c.minX-.48,c.maxX+.48],[a.z,b.z,c.minZ-.48,c.maxZ+.48]]){
+              const v=q-p;
+              if(Math.abs(v)<1e-8){if(p<min||p>max){lo=2;break;}}
+              else{const t1=(min-p)/v,t2=(max-p)/v;lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));if(lo>hi)break;}
+            }
+            if(lo<=hi)return false;
+          }
+          return true;
+        };
+        const add=(x,z)=>{
+          if(walk(x,z)&&!nodes.some(n=>Math.hypot(n.x-x,n.z-z)<1))
+            nodes.push({x,y:0,z,tag:z>44?'blue_spawn':z<-44?'red_spawn':x<-12?'west':x>12?'east':'mid'});
+        };
+        add(0,50);for(const p of FO_RESCUE_ROOMS)add(p.x,p.z);
+        for(const room of FO_RESCUE_ROOMS)for(const off of [-2.5,2.5])add(room.x+off,room.z);
+        for(const x of [-21,21])add(x,28);
+        for(const r of FO_RESCUE_BRANCHES){add(r.x,r.z);add(r.approach.x,r.approach.z);add(r.search.x,r.search.z);}
+        add(-10,-36);add(10,-36);add(-26,-36);add(FO_RESCUE_SNIPER.x,FO_RESCUE_SNIPER.z);
+        for(let z=-54;z<=54;z+=6)for(let x=-36;x<=36;x+=6)add(x,z);
+        for(const dir of [-1,1])for(let x=25;x<=32;x+=1)for(let z=-44;z<=-28;z+=1)add(dir*x,z);
+        for(const q of low){
+          if(q.maxX-q.minX>70||q.maxZ-q.minZ>70)continue;
+          for(const x of [q.minX-1,q.maxX+1])for(const z of [q.minZ-1,q.maxZ+1])add(x,z);
+        }
+        const keys=new Set();
+        for(let i=0;i<nodes.length;i++){
+          const n=nodes[i];
+          const near=nodes.map((p,j)=>({j,d:Math.hypot(n.x-p.x,n.z-p.z)}))
+            .filter(p=>p.j!==i&&p.d<=14).sort((a,b)=>a.d-b.d);
+          let k=0;for(const p of near){if(!clear(n,nodes[p.j]))continue;
+            const key=Math.min(i,p.j)+':'+Math.max(i,p.j);
+            if(!keys.has(key)){keys.add(key);edges.push([i,p.j]);}
+            if(++k>=6)break;
+          }
+        }
+        const groundCount=nodes.length;
+        const append=(x,y,z,tag)=>{
+          const p={x,y,z,tag};if(!foPrisonRouteClear(p,p,solids,ramps))return -1;
+          const id=nodes.findIndex(n=>Math.hypot(n.x-x,n.z-z)<.32&&Math.abs(n.y-y)<.25);
+          if(id>=0)return id;nodes.push(p);return nodes.length-1;
+        };
+        for(const x of [-18,18])for(let dx=-6;dx<=6;dx+=2)for(let z=-44;z<=-28;z+=2)append(x+dx,FO_PRISON_UPPER,z,'upper');
+        for(const dir of [-1,1])for(let x=25;x<=32;x+=1)for(let z=-44;z<=-28;z+=1)append(dir*x,FO_PRISON_UPPER,z,'upper_annex');
+        for(let x=-10;x<=10;x+=2)for(const z of [-38,-36,-34])append(x,FO_PRISON_UPPER,z,'upper_link');
+        const upperEnd=nodes.length;
+        const link3=(a,b)=>{
+          if(a<0||b<0||a===b)return false;const key=Math.min(a,b)+':'+Math.max(a,b);
+          if(keys.has(key))return true;
+          if(!foPrisonRouteClear(nodes[a],nodes[b],solids,ramps))return false;
+          keys.add(key);edges.push([a,b]);return true;
+        };
+        for(let i=groundCount;i<upperEnd;i++){
+          const p=nodes[i];let k=0;
+          for(const q of nodes.slice(groundCount,upperEnd).map((q,j)=>({j:j+groundCount,d:Math.hypot(q.x-p.x,q.z-p.z)})).filter(q=>q.j!==i&&q.d<=5).sort((a,b)=>a.d-b.d)){
+            if(link3(i,q.j)&&++k>=8)break;
+          }
+        }
+        for(const r of ramps){
+          const chain=[],x=(r.minX+r.maxX)/2;
+          const steps=Math.ceil(Math.abs(r.zEnd-r.zStart)/1.4);
+          for(let k=0;k<=steps;k++){const t=k/steps;chain.push(append(x,r.yStart+(r.yEnd-r.yStart)*t,r.zStart+(r.zEnd-r.zStart)*t,'stairs'));}
+          if(chain.some(i=>i<0))throw Error('Prison stair blocked '+x+' '+chain);
+          for(let k=1;k<chain.length;k++)if(!link3(chain[k-1],chain[k]))throw Error('Prison stair leg blocked '+x+' '+k);
+          for(const [end,start,stop] of [[chain[0],0,groundCount],[chain.at(-1),groundCount,upperEnd]]){
+            const p=nodes[end];let k=0;
+            for(const q of nodes.slice(start,stop).map((q,j)=>({j:j+start,d:Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)})).filter(q=>q.j!==end&&q.d<7).sort((a,b)=>a.d-b.d)){
+              if(link3(end,q.j)&&++k>=5)break;
+            }
+            if(k===0&&!(end>=start&&end<stop))throw Error('Prison stair landing disconnected '+x);
+          }
+        }
+        const adj=nodes.map(()=>[]);for(const [a,b] of edges){adj[a].push(b);adj[b].push(a);}
+        const seen=new Set([0]),todo=[0];while(todo.length)for(const j of adj[todo.pop()])if(!seen.has(j)){seen.add(j);todo.push(j);}
+        if(!seen.has(1)||!seen.has(2)||nodes.slice(groundCount).some((n,i)=>!seen.has(groundCount+i)))throw Error('Rescue objective or upper floor disconnected');
+        const remap=new Map(),kept=[];nodes.forEach((n,i)=>{if(seen.has(i)){remap.set(i,kept.length);kept.push(n);}});
+        return {nodes:kept,edges:edges.filter(([a,b])=>seen.has(a)&&seen.has(b)).map(([a,b])=>[remap.get(a),remap.get(b)])};
+      }
+
+      // FO_CIV01_BEGIN - two lightweight civilian outfits, one worried face.
+      function foMakeRescueCivilianParts(p,variant){
+        const clothes=variant===0
+          ? {shirt:0x566a78,pants:0x363e49,shoe:0x34383b,hair:0x302922}
+          : {shirt:0xbab19e,pants:0x45443c,shoe:0x514438,hair:0x382f28};
+        const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
+        const shirt=mat(clothes.shirt),pants=mat(clothes.pants),shoes=mat(clothes.shoe);
+        const skin=mat(0xbe9580),hair=mat(clothes.hair),eye=mat(0x242021);
+        const eyeWhite=mat(0xe8e0d3),indicator=mat(0x82bba2);
+        const parts=[];
+        const attach=(geo,material,dx,y,dz,rz=0,isIndicator=false)=>{
+          const mesh=addDecoMesh(geo,material,p.x+dx,y,p.z+dz,0,0,rz);
+          parts.push({mesh,dx,y,dz,isIndicator});
+          return mesh;
+        };
+        const cube=(dx,y,dz,w,h,d,material,rz=0)=>
+          attach(new THREE.BoxGeometry(w,h,d),material,dx,y,dz,rz);
+        const sphere=(dx,y,dz,r,material)=>
+          attach(new THREE.SphereGeometry(r,10,8),material,dx,y,dz);
+        // Simple civilian clothes: T-shirt / everyday button-up shirt.
+        cube(0,1.14,0,.54,.67,.32,shirt);
+        cube(0,1.51,0,.13,.12,.13,skin);
+        for(const side of [-1,1]){
+          cube(side*.145,.48,0,.20,.76,.24,pants);
+          cube(side*.145,.082,.075,.22,.14,.36,shoes);
+          cube(side*.35,1.19,0,.18,.32,.28,shirt,side*.11);
+          cube(side*.38,.93,0,.14,.27,.16,skin,side*.08);
+          sphere(side*.38,.76,0,.085,skin);
+        }
+        if(variant===1){
+          const buttons=mat(0x77746a);
+          for(const y of [1.33,1.16,1.0])sphere(.012,y,.17,.016,buttons);
+        }
+        // Worried expression: wide eyes, raised inner brows, small open mouth.
+        sphere(0,1.69,0,.215,skin);
+        cube(0,1.886,-.015,.34,.074,.31,hair);
+        for(const side of [-1,1]){
+          sphere(side*.082,1.742,.192,.041,eyeWhite);
+          sphere(side*.082,1.74,.224,.022,eye);
+          cube(side*.085,1.813,.196,.12,.026,.028,hair,-side*.23);
+        }
+        sphere(0,1.622,.218,.042,eye);
+        // Keep the old objective locator, without making it part of the outfit.
+        attach(new THREE.OctahedronGeometry(.18),indicator,0,2.16,0,0,true);
+        return parts;
+      }
+      // FO_CIV01_END

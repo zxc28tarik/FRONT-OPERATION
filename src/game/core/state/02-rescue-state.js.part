@@ -1,0 +1,170 @@
+      let foRescueDefenseCache=null;
+      function foRescueDefenseAssignment(bot,unsecured,now){
+        const roster=bots.filter(b=>b.alive&&b.team==='red');
+        const first=NAV_NODES[0];
+        const key=String(unsecured)+':'+roster.map(b=>b.id+':'+b.classId).sort().join(',');
+        let s=foRescueDefenseCache;
+        if(!s||s.first!==first||now<s.last||s.key!==key){
+          const sectors=foRescueDefenseSectors(unsecured,roster.length);
+          const prior=s&&s.first===first&&now>=s.last?s.orders:new Map();
+          s=foRescueDefenseCache={first,key,last:now,sectors,orders:foAllocateRescueDefense(roster,sectors,prior)};
+        }
+        s.last=now;
+        return s.sectors.find(q=>q.id===s.orders.get(bot.id))||null;
+      }
+      function foRescueReservedPatrolGoals(bot,points,nodes,roster,nearest){
+        const occupied=new Set(roster.filter(b=>b!==bot&&b.alive&&b.team===bot.team&&b.foGuardPatrol&&
+          String(b.foGuardPatrol.key).startsWith('rescue:')).map(b=>b.foGuardPatrol.goal));
+        const goals=[];
+        for(const p of points){
+          const candidates=nodes.map((n,i)=>({i,d:Math.hypot(n.x-p.x,n.z-p.z),dy:Math.abs(n.y-(p.y??0))}))
+            .filter(q=>q.dy<.55&&q.d<=4&&!occupied.has(q.i)&&!goals.includes(q.i))
+            .sort((a,b)=>a.d-b.d||a.i-b.i);
+          const i=candidates[0]?.i??nearest(p);
+          if(nodes[i]&&!occupied.has(i)&&!goals.includes(i))goals.push(i);
+        }
+        // Never drop the current destination merely because another bot is passing nearby.
+        if(bot.foGuardPatrol&&goals.includes(bot.foGuardPatrol.goal))return goals;
+        return goals.length?goals:[nearest(points[0])];
+      }
+      function foMissionRecovery(bot,goal,role,now){
+        const d=NAV_NODES[goal];
+        if(d&&foBotSegmentClear(bot.pos,d)){if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;return {goal,role,target:new THREE.Vector3(d.x,d.y,d.z),speed:2.5};}
+        let recovery=bot.foRouteRecovery;
+        if(!recovery||Math.hypot(bot.pos.x-recovery.x,bot.pos.z-recovery.z)<.3||!foBotSegmentClear(bot.pos,recovery)){
+          recovery=bot.foRouteRecovery=foFindRouteRecovery(bot);
+        }
+        bot.foObjectiveRepath=0;
+        if(recovery&&foBotSegmentClear(bot.pos,recovery))return {goal,role,target:new THREE.Vector3(recovery.x,recovery.y,recovery.z),speed:2.1};
+        const s=bot.foGuardPatrol;
+        if(s){
+          if(s.failedSince===null)s.failedSince=now;
+          // The next patrol decision can skip an unreachable post, even before arrival.
+        }
+        return {goal,role,target:null,speed:0,yaw:foGuardScan(bot,now)};
+      }
+      function getFoBombBotOrder(bot,dt,allowContact=false){
+        if(!isFoBombMode()||foBomb.phase==='ended'||!bot.alive||(bot.visibleEnemy&&!allowContact)||bot.activeDroneId)return null;
+        const assigned=foBotPlan.orders.get(bot.id);
+        if(!assigned)return null;
+        const planted=foBomb.phase==='planted',idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        let goal=assigned.goal;
+        const now=typeof botAiClockSec==='number'?botAiClockSec:0;
+        if(assigned.role==='GUARD'||assigned.role==='HOLD'){
+          // Retain team reservations. Local extra nodes cannot steal another assigned slot.
+          const taken=new Set([...foBotPlan.orders.entries()].filter(([id,o])=>id!==bot.id&&o.role===assigned.role).map(([,o])=>o.goal));
+          const anchor=NAV_NODES[goal];
+          const local=anchor?NAV_NODES.map((n,i)=>({i,d:Math.hypot(n.x-anchor.x,n.z-anchor.z),dy:Math.abs(n.y-anchor.y)}))
+            .filter(q=>q.d>=3&&q.d<=15&&q.dy<.5&&!taken.has(q.i)&&q.i!==assigned.site.node)
+            .sort((a,b)=>a.d-b.d).slice(0,2).map(q=>q.i):[];
+          goal=foGuardPatrol(bot,'bomb:'+assigned.role+':'+assigned.site.id+':'+assigned.goal,[assigned.goal,...local],now);
+        }
+        if(!planted&&bot.team==='blue'){
+          if(bot.pos.z<foWorldZ(19))bot.foGatePassed=true;
+          if(bot.pos.z>foWorldZ(32)){bot.foGatePassed=false;bot.foGateEntryReached=false;}
+          if(!bot.foGatePassed){
+            // Pair route choice with the side of the assigned bomb site.
+            const sideRoutes=assigned.site.id==='A'?FO_TERSANE_ROUTES.slice(0,2):FO_TERSANE_ROUTES.slice(2);
+            const preferred=sideRoutes[Math.floor(idx/2)%sideRoutes.length];
+            if(bot.foGateSite!==assigned.site.id){bot.foGateEntryReached=false;bot.foGateSite=assigned.site.id;}
+            const route=preferred;
+            const entry=NAV_NODES[route.entry];
+            if(Math.hypot(bot.pos.x-entry.x,bot.pos.z-entry.z)<1.8)bot.foGateEntryReached=true;
+            goal=bot.foGateEntryReached?route.exit:route.entry;
+          }
+        }
+        const dest=NAV_NODES[goal];if(!dest)return null;
+        const dist=Math.hypot(dest.x-bot.pos.x,dest.z-bot.pos.z);
+        const objective=(assigned.role==='PLANT'||assigned.role==='DEFUSE')&&goal===assigned.goal;
+        if(dist<(objective?1.2:1.4)){
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foRouteRecovery=null;
+          // Guards scan the approach, not the floor waypoint; designated
+          // operators stop long enough to plant/defuse.
+          const approachYaw=bot.team==='red'?0:Math.PI;
+          return {target:null,speed:0,goal,role:assigned.role,
+            yaw:objective?approachYaw:foGuardScan(bot,now),
+            crouch:objective?.55:(assigned.role==='GUARD'||assigned.role==='HOLD'?.35:0)};
+        }
+        bot.foObjectiveRepath=Math.max(0,(bot.foObjectiveRepath||0)-dt);
+        const route=bot.foObjectivePath||[];
+        const wp=NAV_NODES[route[bot.foObjectiveIndex]];
+        // Preserve the current waypoint on a valid progressing path. Only
+        // replan after role/goal change, obstruction, exhaustion or recovery.
+        const needs=bot.foObjectiveGoal!==goal||
+          (bot.foObjectiveRepath<=0&&(!wp||!foBotSegmentClear(bot.pos,wp)));
+        if(!needs&&bot.foObjectiveRepath<=0)bot.foObjectiveRepath=.65;
+        if(needs){
+          bot.foObjectivePath=foFindObjectiveRoute(bot,goal);
+          bot.foRouteRecovery=null;
+          bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foObjectiveRepath=.65;
+        }
+        const path=bot.foObjectivePath||[];
+        while(path[bot.foObjectiveIndex]!==undefined){
+          const n=NAV_NODES[path[bot.foObjectiveIndex]];
+          if(Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)>.9){
+            // Skip the current point only when the NEXT leg is physically
+            // clear. Prevent turn-back oscillation and wall shortcuts.
+            const next=NAV_NODES[path[bot.foObjectiveIndex+1]];
+            if(next&&Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<2.2&&foBotSegmentClear(bot.pos,next)){
+              bot.foObjectiveIndex++;continue;
+            }
+            if(!foBotSegmentClear(bot.pos,n)){bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveRepath=0;break;}
+            if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;
+            return {target:new THREE.Vector3(n.x,n.y,n.z),speed:assigned.role==='GUARD'?3.4:4.2,goal,role:assigned.role};
+          }
+          bot.foObjectiveIndex++;
+        }
+        if(foBotSegmentClear(bot.pos,dest))return {target:new THREE.Vector3(dest.x,dest.y,dest.z),speed:2.8,goal,role:assigned.role};
+        return foMissionRecovery(bot,goal,assigned.role,now);
+      }
+      // V90 rescue objective: two protected noncombatant game tokens.
+      const FO_RESCUE_RULES=Object.freeze({roundSeconds:180,pickupRadius:2.3,holdSeconds:1});
+      const foRescue={captives:[],reason:'',roomId:null};
+      function isFoRescueMode(){return matchState.mode==='rescue';}
+      function foSingleLife(){return isFoBombMode()||isFoRescueMode();}
+      function foMapName(mode){return mode==='rescue'?'CEZAEVİ':mode==='bomb'?'TERSANE':'MARIEN';}
+      function resetFoRescue(random=Math.random){
+        foRescue.reason='';
+        if(typeof foRescueDefenseCache!=='undefined')foRescueDefenseCache=null;
+        const room=foRescueSpawnRoom(random);foRescue.roomId=room.id;
+        foRescue.captives=FO_RESCUE_POINTS.map((p,i)=>({id:p.id,x:room.x+(i===0?-2.5:2.5),z:room.z,carrier:null,actor:null,progress:0,saved:false,discovered:false}));
+        syncFoRescueMarkers();
+      }
+      // FO_INTERACT_F_BEGIN escort: keep the civilian visible next to the carrier.
+      function foEscortVisualPosition(carrier,x,z,floorAt,clear){
+        if(!carrier)return {x,y:0,z};
+        const y=floorAt(x,z,carrier.y+.35),baseY=floorAt(carrier.x,carrier.z,carrier.y+.35);
+        if(Math.abs(y-baseY)>.85||!clear(carrier.x,baseY,carrier.z,x,y,z))return {x:carrier.x,y:baseY,z:carrier.z};
+        return {x,y,z};
+      }
+      function syncFoRescueMarkers(dt=0){
+        for(const p of foRescue.captives){
+          const marker=FO_RESCUE_POINTS.find(q=>q.id===p.id);
+          let visibleX=p.x,visibleZ=p.z,visibleY=0;
+          if(p.carrier&&!p.saved){
+            const actor=foBombActors().find(a=>a.id===p.carrier&&a.alive);
+            const vx=actor?(actor.player?player.vel.x:(actor.moveVelX||0)):0;
+            const vz=actor?(actor.player?player.vel.z:(actor.moveVelZ||0)):0;
+            const v=Math.hypot(vx,vz);
+            if(v>.35)p.followDir={x:vx/v,z:vz/v};
+            const dir=p.followDir||{x:0,z:-1};
+            // Visual-only escort offset: game objectives still use carrier position.
+            const targetX=p.x-dir.x*1.0,targetZ=p.z-dir.z*1.0;
+            if(!Number.isFinite(p.visualX)){p.visualX=p.x;p.visualZ=p.z;}
+            const t=dt>0?Math.min(1,dt*7):1;
+            p.visualX+=(targetX-p.visualX)*t;
+            p.visualZ+=(targetZ-p.visualZ)*t;
+            const vpos=foEscortVisualPosition(actor?.pos,p.visualX,p.visualZ,getFloorHeightAt,(ax,ay,az,bx,by,bz)=>hasLineOfSight(new THREE.Vector3(ax,ay+.8,az),new THREE.Vector3(bx,by+.8,bz)));
+            p.visualX=visibleX=vpos.x;p.visualZ=visibleZ=vpos.z;visibleY=vpos.y;
+          }else{
+            p.visualX=p.x;p.visualZ=p.z;
+            p.followDir=null;
+          }
+          for(const part of marker.parts||[]){
+            // The rescue icon is hidden while escorted, but the person remains.
+            part.mesh.visible=!p.saved&&(!part.isIndicator||!p.carrier);
+            part.mesh.position.set(visibleX+(part.dx||0),visibleY+part.y,visibleZ+(part.dz||0));
+          }
+        }
+      }
+      // FO_INTERACT_F_END escort

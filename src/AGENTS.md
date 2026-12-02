@@ -29,3 +29,5 @@ MOD04C-1: input.js.part menü kontrolü; class-menu.js.part sınıf menüsü; ke
 MOD04C-2: touch-state.mjs dokunmatik durumun tek sahibidir; tüketiciler foTouchState API kullanır. Vektör kimliği korunur.
 
 MOD04C-3A: keyboard-state.mjs klavye sözlüğünü oluşturur, reset foKeyboardState.clear() üzerinden yapılır. Mevcut keys alias geçici uyumluluk içindir.
+
+MOD04D: Büyük .js.part dosyalarının devamı aynı isimli alt dizinlerde numaralı parçalardır. Sembol aramasını ilgili dizine daralt; sırayı manifest belirler. Parça sınırları bazen bir fonksiyon/sınıfın içindedir, bağımsız import edilemez. index.html kaynak değildir.

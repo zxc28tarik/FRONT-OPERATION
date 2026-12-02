@@ -94,3 +94,7 @@ MOD04C-1 genel CI PASS (46848591171), AST PASS (46848591146); browser kabulü ç
 
 ### MOD04C-3A — Klavye durumu
 MOD04C-2 genel CI PASS (46848935972), AST PASS (46848936196), full browser PASS (46848936176), class UI PASS (46848936090). keyboard-state.mjs tuş sözlüğünün tek oluşturucusu ve reset sahibidir. Var olan keys referansı uyumluluk için korunur; tüketiciler henüz salt okunur API'ye geçirilmedi. Reset aynı nesneyi ve tuş anahtarlarını korur. Fare tuşları sonraki ayrı adımda incelenir. Yeni CI/browser kabulü açık.
+
+
+### MOD04D — Büyük kaynak ayrıştırma paketi
+10 büyük kaynak grubu 55 sıralı parçaya bölündü. src/manifest.json tek sıra kaynağıdır; ilk parça mevcut dosya adını korur, devam parçaları aynı isimli alt dizindedir. Uzun fonksiyon ve sınıf içindeki görsel/işlevsel bölümler gerektiğinde sıralı fragment olarak ayrılır; tek başına çalıştırılabilir ES modülleri değildir. Her kaynak grubunun yeni parçaları birleştirildiğinde önceki kaynak metni birebir elde edilir. index.html değiştirilmedi, çalışma sırası ve oyun davranışı korunur. Kullanıcı isteğiyle yeni test paketi eklenmedi ve CI sonucu beklenmedi. Gerçek runtime izolasyonu bu kaynak ayrımından farklıdır.
