@@ -1,0 +1,61 @@
+name: FO playable HTML production only
+on:
+  push:
+    branches: ['build/fo-playable-html-20261203']
+permissions:
+  contents: write
+concurrency:
+  group: fo-playable-html-20261203
+  cancel-in-progress: false
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CANDIDATE: 4d996e056b6324cb1ff1148f419726f0c167bb85
+      BASE: ed347827485f5afb9e94c2fcd309149547958d20
+      TARGET: refactor/fo-modular-architecture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4d996e056b6324cb1ff1148f419726f0c167bb85
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require pinned candidate and main
+        run: |
+          set -euo pipefail
+          git fetch origin main "$TARGET"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse "origin/$TARGET")" = "$CANDIDATE"
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - name: Produce canonical HTML
+        run: node scripts/build-game.mjs --write
+      - name: Commit generated output to candidate only
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum index.html | cut -d' ' -f1)
+          blob=$(git hash-object index.html)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- index.html
+          git commit --allow-empty -m "Produce canonical HTML from pinned candidate [skip ci]" -m "Source: $CANDIDATE" -m "HTML SHA256: $sha" -m "HTML blob: $blob"
+          git fetch origin main "$TARGET"
+          test "$(git rev-parse "origin/$TARGET")" = "$CANDIDATE"
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git push origin "HEAD:refs/heads/$TARGET"
+          git rev-parse HEAD > COMMIT.txt
+          sha256sum index.html > SHA256.txt
+          echo "Published candidate $(git rev-parse HEAD), HTML SHA256 $sha"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FRONT_OPERATION_PLAYABLE_HTML
+          path: |
+            index.html
+            COMMIT.txt
+            SHA256.txt
+          if-no-files-found: error
+          retention-days: 30
