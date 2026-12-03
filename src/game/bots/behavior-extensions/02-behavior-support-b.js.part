@@ -1,0 +1,202 @@
+      function botOpeningFirePriority(bot,enemy,now,clearLane,wounded,tooClose,pressure){
+        const c=bot.contactOpportunity;
+        return !!(enemy&&c&&c.id===enemy.id&&!c.fired&&clearLane&&!wounded&&!tooClose&&
+          bot.coverNode<0&&now>=c.started&&now-c.started<2.5&&
+          (!pressure||bot.teamFlankGoalNode<0));
+      }
+      // V84: an actual shot starts a short follow-through window, not a
+      // reason to abandon an exposed opponent. Urgent retreat remains superior.
+      // V85: direct contact takes precedence until the visible target is gone
+      // or the shot is physically obstructed. Reloading is still combat.
+      // V86: standing can restore a shot lost only to automatic crouching.
+      // This is an intent test; the real muzzle/LOS gate still controls fire.
+      function botCanStandForContact(bot,enemy,currentLane,laneClear){
+        return !!(enemy&&!currentLane&&(bot.crouchAmt||0)>.08&&
+          laneClear({...bot,crouchAmt:0},enemy.eye));
+      }
+      function botContactCrouch(bot,enemy,standToFire,laneClear){
+        if(bot.classId!=='sniper'||standToFire||!enemy)return 0;
+        return laneClear({...bot,crouchAmt:.65},enemy.eye)?.65:0;
+      }
+      function botMustContinueContact(enemy,clearLane,hasAmmo){
+        return !!(enemy&&clearLane&&hasAmmo);
+      }
+      function botFollowThroughPriority(bot,enemy,now,clearLane,wounded,tooClose){
+        const c=bot.contactOpportunity;
+        return !!(enemy&&c&&c.id===enemy.id&&c.fired&&Number.isFinite(c.firstShotAt)&&
+          !wounded&&!tooClose&&clearLane&&bot.coverNode<0&&
+          now>=c.firstShotAt);
+      }
+      function recordBotContactShot(bot,now){
+        const c=bot.contactOpportunity;
+        if(!c)return;
+        if(!c.fired)c.firstShotAt=now;
+        c.fired=true;
+      }
+      function botMayPauseCoverApproach(bot,clearLane,pressure,wounded,tooClose){
+        return clearLane&&!pressure&&!wounded&&!tooClose&&bot.coverNode>=0&&bot.coverPhase==='MOVE_TO_COVER';
+      }
+      // Keep range falloff but avoid an almost harmless distant opponent.
+      function botInfantryDistanceFactor(distance){
+        return Math.max(.14,1-Math.max(0,distance)/75);
+      }
+      function botShouldSeekTacticalCover(bot,enemy,dist,clearLane,now){
+        if(!enemy)return false;
+        const threshold=bot.personalityTuning?.coverDistance??11.5;
+        if(botObservedPressure(bot,enemy,dist))return dist>threshold||bot.classId==='sniper'||bot.classId==='heavy';
+        // Clear, unpressured contact should not trigger routine retreat just
+        // because the opponent is distant. A blocked lane remains a reason
+        // to consider a position change, after the initial contact window.
+        return !clearLane&&dist>threshold;
+      }
+
+      // V68: shared finite ammunition state for every bot firearm path.
+      // Standalone V68 tests still run the original ammo functions in isolation.
+      function foBotOwnedSlots(bot){
+        return typeof foFactionSlots==='function'?foFactionSlots(bot.team,bot.classId):CLASSES[bot.classId]?.slots;
+      }
+      function foBotOwnedWeapon(bot,id){
+        return typeof foFactionWeapon==='function'?foFactionWeapon(bot.team,id):id;
+      }
+      function botAmmoSlot(bot,id){
+        // Only the current class's two firearm slots may create inventory.
+        const slots=foBotOwnedSlots(bot);
+        if(!slots||!id||(id!==slots[1]&&id!==slots[2]))return null;
+        const w=WEAPONS[id];
+        if(!w||!(w.magSize>0)||!(w.reloadTime>0))return null;
+        if(!bot.ammoState)bot.ammoState={};
+        return bot.ammoState[id]||(bot.ammoState[id]={mag:w.magSize,reserve:w.reserveMax});
+      }
+      function botPreferredInfantryWeapon(bot,distance){
+        const preferred=bot.classId==='assault'?'hk416':
+          (bot.classId==='medic'||bot.classId==='engineer')?'mp7':
+          bot.classId==='sniper'?(distance<11?'glock18c':'mrad'):'minimi';
+        return typeof foFactionWeapon==='function'?foFactionWeapon(bot.team,preferred):preferred;
+      }
+      function botAmmoWeapon(bot,preferred){
+        preferred=foBotOwnedWeapon(bot,preferred);
+        const s=botAmmoSlot(bot,preferred);
+        if(s&&(s.mag>0||s.reserve>0))return preferred;
+        const slots=foBotOwnedSlots(bot);
+        for(const id of [slots?.[2],slots?.[1]]){
+          const a=botAmmoSlot(bot,id);
+          if(a&&(a.mag>0||a.reserve>0))return id;
+        }
+        // Exhausted owned weapon can remain selected, but never allocate an
+        // unowned firearm; all firing paths already check spend success.
+        return s?preferred:(slots?.[1]||null);
+      }
+      function botAmmoAudit(bot,field){
+        if(typeof recordBotMetric==='function')recordBotMetric(bot,field);
+      }
+      function botCancelReload(bot){
+        if(!bot.botReload)return;
+        botAmmoAudit(bot,'ammoReloadCancels');
+        bot.botReload=null;
+      }
+      function botStartReload(bot,id,optional){
+        const s=botAmmoSlot(bot,id),w=WEAPONS[id];
+        if(!s||s.mag>=w.magSize||s.reserve<=0||bot.botReload)return false;
+        bot.botReload={id,left:w.reloadTime,optional:!!optional};
+        botAmmoAudit(bot,'ammoReloadStarts');
+        return true;
+      }
+      function botTrySpendRound(bot,id){
+        const s=botAmmoSlot(bot,id);
+        if(!s)return false;
+        if(bot.botReload&&bot.botReload.id!==id)botCancelReload(bot);
+        if(bot.botReload){
+          if(bot.botReload.optional&&s.mag>0)botCancelReload(bot);
+          else return false;
+        }
+        if(s.mag<=0){
+          if(s.reserve<=0)botAmmoAudit(bot,'ammoEmptyAttempts');
+          botStartReload(bot,id,false);return false;
+        }
+        s.mag--;
+        botAmmoAudit(bot,'ammoRounds');
+        if(id===foBotOwnedSlots(bot)?.[2])botAmmoAudit(bot,'ammoSidearmRounds');
+        if(bot.lastAmmoWeapon&&bot.lastAmmoWeapon!==id)botAmmoAudit(bot,'ammoWeaponSwitches');
+        bot.lastAmmoWeapon=id;
+        return true;
+      }
+      function tickBotAmmo(bot,dt,context){
+        // An objective operator without direct combat must be free to
+        // interact; interrupt reload without creating ammunition.
+        const operator=context.role==='PLANT'||context.role==='DEFUSE';
+        if(bot.botReload){
+          if((operator&&!context.contact)|| (context.contact&&bot.botReload.optional)){
+            botCancelReload(bot);
+          }else{
+            bot.botReload.left-=dt;
+            if(bot.botReload.left<=0){
+              const id=bot.botReload.id,s=botAmmoSlot(bot,id);
+              const take=Math.min(WEAPONS[id].magSize-s.mag,s.reserve);
+              s.mag+=take;s.reserve-=take;bot.botReload=null;
+              botAmmoAudit(bot,'ammoReloadCompletes');
+            }
+            return;
+          }
+        }
+        if(operator||context.contact||!context.quiet||!context.stationary)return;
+        const id=bot.lastAmmoWeapon||foBotOwnedSlots(bot)?.[1];
+        const s=botAmmoSlot(bot,id);
+        if(!s)return;
+        const guard=context.role==='GUARD'||context.role==='HOLD';
+        // During quiet game-objective holding, avoid running down a magazine;
+        // while moving/attacking, do not opportunistically interrupt travel.
+        const threshold=guard?.45:.25;
+        if(s.mag<=Math.floor(WEAPONS[id].magSize*threshold))
+          botStartReload(bot,id,s.mag>0);
+      }
+
+      // V114–V116: pure visual animation curves driven by game state.
+      // V122–V124: visual stance, carry and turning step. No AI decision or movement speed is written.
+      function botVisualStance(role,phase,speed,crouch,turnRate,quiet){
+        const c=Math.max(0,Math.min(1,crouch||0));
+        const run=Math.max(0,Math.min(1,(speed-2.4)/2.5));
+        const moving=Math.max(0,Math.min(1,speed/.6));
+        const roleWeight=role==='heavy'?.70:role==='sniper'?.83:1;
+        const turn=Math.max(-1,Math.min(1,turnRate/4));
+        const turnStep=(1-moving)*Math.abs(turn)*(1-c)*.22;
+        return {
+          carry:quiet?run*(1-c)*(role==='heavy'?.60:role==='sniper'?.82:1):0,
+          breath:(1-moving)*Math.sin(phase)*.012*roleWeight,
+          // V253: a crouched soldier retains a real support footprint rather
+          // than drawing both knees into the same narrow centerline.
+          stanceWidth:(role==='heavy'?.065:role==='sniper'?.025:.042)*(1-c*.28),
+          turnLeft:turnStep*(turn<0?1:.35),turnRight:turnStep*(turn>0?1:.35),
+          kneeBias:c*.04
+        };
+      }
+      // V132–V134: animation derived from resolved movement, including vertical displacement.
+      function botVisualGroundMotion(phase,speed,forward,side,crouch,slope,role){
+        const c=Math.max(0,Math.min(1,crouch||0)),run=Math.max(0,Math.min(1,(speed-2)/3));
+        const move=Math.max(0,Math.min(1,speed/.6)),grade=Math.max(-.7,Math.min(.7,slope||0))*move;
+        if(move===0)return {leftFoot:0,rightFoot:0,leftKnee:0,rightKnee:0,leftHip:0,rightHip:0,bob:0,weightShift:0};
+        const a=Math.sin(phase),b=Math.cos(phase),weight=role==='heavy'?.8:1;
+        const rise=Math.max(0,grade)*.23,down=Math.max(0,-grade)*.13;
+        return {leftFoot:move*(-b*.15*forward-grade*.23)*(1-c*.5),
+          rightFoot:move*(b*.15*forward-grade*.23)*(1-c*.5),
+          leftKnee:rise*Math.max(0,-a)+down*.4,rightKnee:rise*Math.max(0,a)+down*.4,
+          leftHip:grade*.12*forward,rightHip:grade*.12*forward,
+          bob:move*(.004+run*.011)*Math.cos(2*phase)*weight*(1-c*.5),
+          weightShift:move*a*.018*side*weight};
+      }
+      // V141–V143: visual acceleration, braking and cover transition envelope.
+      function botVisualTransition(previous,speed,dt,cover,crouch,role){
+        const d=Math.max(0,Math.min(.12,Number.isFinite(dt)?dt:0));
+        const target=Math.max(0,Math.min(7,Number.isFinite(speed)?speed:0));
+        const old=Number.isFinite(previous?.speed)?previous.speed:target;
+        const next=old+(target-old)*(1-Math.exp(-d*(target<old?11:7)));
+        const accel=Math.max(-1,Math.min(1,(target-old)/2.8));
+        const oldCover=Number.isFinite(previous?.cover)?previous.cover:0;
+        const coverTarget=cover==='CROUCH_HOLD'?1:cover==='PEEK_FIRE'?.45:0;
+        const coverBlend=oldCover+(coverTarget-oldCover)*(1-Math.exp(-d*12));
+        const c=Math.max(0,Math.min(1,crouch||0)),weight=role==='heavy'?.8:1;
+        return {speed:next,cover:coverBlend,accel,hipBias:accel*.045*weight,kneeBias:coverBlend*c*.10,footDamp:1-coverBlend*.32};
+      }
+      // V253: visual-only stance phase, planted-foot weighting and turn inertia.
+      // The foot lock is a contact *weight*: it never moves bot.pos, physics,
+      // hitboxes, pathfinding or tactical look vectors. No per-frame allocations
+      // beyond this fixed-size state object, and no new renderer meshes.

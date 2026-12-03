@@ -1,0 +1,4 @@
+# Preserve linker byte boundaries on Windows and Unix.
+/src/** text eol=lf
+/scripts/** text eol=lf
+/index.html text eol=lf linguist-generated=true

@@ -1,0 +1,205 @@
+        _resolveDroneCollision(drone, stepVec) {
+          const r = DRONE_CONFIG.hitboxRadius;
+          let hitSurface = false;
+
+          drone.pos.x += stepVec.x;
+          if (this._collidesWithMap(drone.pos, r)) {
+            drone.pos.x -= stepVec.x;
+            drone.vel.x = 0;
+            hitSurface = true;
+          }
+
+          drone.pos.z += stepVec.z;
+          if (this._collidesWithMap(drone.pos, r)) {
+            drone.pos.z -= stepVec.z;
+            drone.vel.z = 0;
+            hitSurface = true;
+          }
+
+          drone.pos.y += stepVec.y;
+          const floorY = getFloorHeightAt(drone.pos.x, drone.pos.z, drone.pos.y + 0.4);
+          if (drone.pos.y < floorY + DRONE_CONFIG.minAltitudeOffset) {
+            drone.pos.y = floorY + DRONE_CONFIG.minAltitudeOffset;
+            if (drone.vel.y < -1.5) hitSurface = true;
+            drone.vel.y = Math.max(0, drone.vel.y);
+          } else if (drone.pos.y > DRONE_CONFIG.maxAltitude) {
+            drone.pos.y = DRONE_CONFIG.maxAltitude;
+            drone.vel.y = Math.min(0, drone.vel.y);
+          } else if (this._collidesWithMap(drone.pos, r)) {
+            drone.pos.y -= stepVec.y;
+            drone.vel.y = 0;
+            hitSurface = true;
+          }
+
+          return hitSurface;
+        },
+
+        _checkActorCollisions(drone) {
+          if (drone.resolved) return false;
+          const r = DRONE_CONFIG.hitboxRadius + 0.36;
+
+          if (player.alive) {
+            const pCenter = new THREE.Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z);
+            const distP = drone.pos.distanceTo(pCenter);
+            if (distP < r) {
+              if (drone.team === player.team) {
+                const push = drone.pos.clone().sub(pCenter);
+                push.y = 0.2;
+                if (push.lengthSq() < 0.001) push.set(0.5, 0.2, 0.5);
+                push.normalize();
+                drone.pos.addScaledVector(push, 0.14);
+                drone.vel.addScaledVector(push, 2.5);
+              } else if (drone.state === 'ARMED_KAMIKAZE' && drone.deployTimer <= 0) {
+                this.endDroneSession(drone, 'DETONATED');
+                return true;
+              } else {
+                const bounce = drone.pos.clone().sub(pCenter).normalize();
+                drone.vel.addScaledVector(bounce, 3.0);
+              }
+            }
+          }
+
+          for (let i = 0; i < bots.length; i++) {
+            const b = bots[i];
+            if (!b.alive) continue;
+            const bCenter = new THREE.Vector3(b.pos.x, b.pos.y + 1.0, b.pos.z);
+            const distB = drone.pos.distanceTo(bCenter);
+            if (distB < r) {
+              if (drone.team === b.team) {
+                const push = drone.pos.clone().sub(bCenter);
+                push.y = 0.2;
+                if (push.lengthSq() < 0.001) push.set(-0.5, 0.2, 0.5);
+                push.normalize();
+                drone.pos.addScaledVector(push, 0.14);
+                drone.vel.addScaledVector(push, 2.5);
+              } else if (drone.state === 'ARMED_KAMIKAZE' && drone.deployTimer <= 0) {
+                this.endDroneSession(drone, 'DETONATED');
+                return true;
+              } else {
+                const bounce = drone.pos.clone().sub(bCenter).normalize();
+                drone.vel.addScaledVector(bounce, 3.0);
+              }
+            }
+          }
+          return false;
+        },
+
+        _updateBotDroneAI(drone, dt) {
+          const ownerBot = bots.find((b) => b.id === drone.ownerId);
+          if (!ownerBot || !ownerBot.alive) {
+            this.endDroneSession(drone, 'SIGNAL_LOST');
+            return;
+          }
+
+          drone.aiFlightTimer += dt;
+          drone.aiScanTimer -= dt;
+
+          if (drone.aiScanTimer <= 0) {
+            drone.aiScanTimer = 0.16;
+            const visibleTarget = this._findBestVisibleEnemyForDrone(drone, false);
+            if (visibleTarget) {
+              drone.aiTargetId = visibleTarget.id;
+              this.recordSpot(drone.team, drone.ownerId, visibleTarget.id, visibleTarget.pos);
+
+              if (drone.state === 'SCOUTING' && visibleTarget.dist <= 22.0 && drone.deployTimer <= 0) {
+                let friendlyBlocked = false;
+                const toTarget = new THREE.Vector3().subVectors(visibleTarget.eyePos, drone.pos).normalize();
+                for (let f = 0; f < bots.length; f++) {
+                  const ally = bots[f];
+                  if (!ally.alive || ally.team !== drone.team) continue;
+                  const toAlly = new THREE.Vector3(ally.pos.x - drone.pos.x, ally.pos.y + 1.0 - drone.pos.y, ally.pos.z - drone.pos.z);
+                  const dAlly = toAlly.length();
+                  if (dAlly < 4.5 && toAlly.divideScalar(Math.max(0.1, dAlly)).dot(toTarget) > 0.78) {
+                    friendlyBlocked = true;
+                    break;
+                  }
+                }
+                if (!friendlyBlocked && player.alive && player.team === drone.team) {
+                  const toPlayer = new THREE.Vector3(player.pos.x - drone.pos.x, player.pos.y + 1.0 - drone.pos.y, player.pos.z - drone.pos.z);
+                  const dP = toPlayer.length();
+                  if (dP < 4.5 && toPlayer.divideScalar(Math.max(0.1, dP)).dot(toTarget) > 0.78) {
+                    friendlyBlocked = true;
+                  }
+                }
+                if (!friendlyBlocked) {
+                  this.setDroneState(drone, 'ARMED_KAMIKAZE');
+                }
+              }
+            } else {
+              drone.aiTargetId = null;
+            }
+          }
+
+          const isArmed = drone.state === 'ARMED_KAMIKAZE';
+          const maxSpd = DRONE_CONFIG.normalSpeed * (isArmed ? DRONE_CONFIG.kamikazeSpeedMult : 0.92);
+          const inWestWarehouse = drone.pos.x < -17.5 && Math.abs(drone.pos.z) < 42.5;
+          let desiredDir = null;
+
+          if (drone.aiTargetId) {
+            const liveSnap = getLiveEntitySnapshot(drone.aiTargetId);
+            if (liveSnap && hasLineOfSight(drone.pos, liveSnap.eye)) {
+              const aimPt = new THREE.Vector3(liveSnap.pos.x, liveSnap.pos.y + 1.15, liveSnap.pos.z);
+              const delta = aimPt.sub(drone.pos);
+              const dTarget = delta.length();
+              desiredDir = delta.normalize();
+              drone.yaw = lerpAngle(drone.yaw, Math.atan2(-desiredDir.x, -desiredDir.z), dt * 8);
+
+              if (isArmed && dTarget <= 1.35 && drone.deployTimer <= 0) {
+                this.endDroneSession(drone, 'DETONATED');
+                return;
+              }
+            } else {
+              drone.aiTargetId = null;
+            }
+          }
+
+          if (!desiredDir) {
+            const laneX = drone.assignedLane === 0 ? -28 : (drone.assignedLane === 2 ? 28 : 0);
+            const fwdZ = drone.team === 'blue' ? -24 : 24;
+            const swayAmp = drone.assignedLane === 0 ? 3.2 : 6.5;
+            const patrolY = (inWestWarehouse || drone.assignedLane === 0)
+              ? 2.15 + Math.sin(drone.aiFlightTimer * 1.4) * 0.25
+              : 2.85 + Math.sin(drone.aiFlightTimer * 1.4) * 0.45;
+            const patrolTarget = new THREE.Vector3(
+              laneX + Math.sin(drone.aiFlightTimer * 0.9 + drone.hoverPhase) * swayAmp,
+              patrolY,
+              fwdZ
+            );
+            const delta = patrolTarget.sub(drone.pos);
+            if (delta.length() > 1.0) {
+              desiredDir = delta.normalize();
+              drone.yaw = lerpAngle(drone.yaw, Math.atan2(-desiredDir.x, -desiredDir.z), dt * 4.5);
+            } else {
+              desiredDir = new THREE.Vector3(-Math.sin(drone.yaw), 0, -Math.cos(drone.yaw));
+            }
+          }
+
+          if (!isArmed && inWestWarehouse && drone.pos.y > 2.75) {
+            desiredDir.y = Math.min(desiredDir.y, -0.35);
+            desiredDir.normalize();
+          }
+
+          if (!isArmed) {
+            const lookAhead = drone.pos.clone().addScaledVector(desiredDir, 1.85);
+            if (this._collidesWithMap(lookAhead, DRONE_CONFIG.hitboxRadius + 0.15)) {
+              const leftYaw = drone.yaw + 1.15;
+              const rightYaw = drone.yaw - 1.15;
+              const leftDir = new THREE.Vector3(-Math.sin(leftYaw), 0, -Math.cos(leftYaw));
+              const rightDir = new THREE.Vector3(-Math.sin(rightYaw), 0, -Math.cos(rightYaw));
+              const leftBlocked = this._collidesWithMap(drone.pos.clone().addScaledVector(leftDir, 1.85), DRONE_CONFIG.hitboxRadius + 0.15);
+              const rightBlocked = this._collidesWithMap(drone.pos.clone().addScaledVector(rightDir, 1.85), DRONE_CONFIG.hitboxRadius + 0.15);
+
+              const chosenDir = !leftBlocked ? leftDir : (!rightBlocked ? rightDir : leftDir);
+              const climbY = (inWestWarehouse || drone.pos.y > 3.8)
+                ? Math.max(-0.25, Math.min(0.15, 2.15 - drone.pos.y))
+                : 0.45;
+              desiredDir.set(chosenDir.x * 0.85, climbY, chosenDir.z * 0.85).normalize();
+              drone.yaw = lerpAngle(drone.yaw, Math.atan2(-desiredDir.x, -desiredDir.z), dt * 8.0);
+            }
+          }
+
+          const targetVel = desiredDir.multiplyScalar(maxSpd);
+          const accelAlpha = 1 - Math.exp(-7.5 * dt);
+          drone.vel.lerp(targetVel, accelAlpha);
+        },
+

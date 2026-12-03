@@ -1,0 +1,210 @@
+      function findTeamFlankRoute(bot, observedPoint) {
+        const teamMembers = bots.filter(b => b.alive && b.team === bot.team);
+        if (!teamMembers.length) return null;
+        const centerX = teamMembers.reduce((sum, b) => sum + b.pos.x, 0) / teamMembers.length;
+        const centerZ = teamMembers.reduce((sum, b) => sum + b.pos.z, 0) / teamMembers.length;
+        const vx = observedPoint.x - centerX, vz = observedPoint.z - centerZ;
+        const len = Math.max(0.1, Math.hypot(vx, vz));
+        const ux = vx / len, uz = vz / len;
+        const options = [];
+        for (let i = 0; i < NAV_NODES.length; i++) {
+          const n = NAV_NODES[i];
+          if (Math.abs(n.y - bot.pos.y) > 1.35) continue;
+          const fromBot = Math.hypot(n.x - bot.pos.x, n.z - bot.pos.z);
+          const fromThreat = Math.hypot(n.x - observedPoint.x, n.z - observedPoint.z);
+          const offset = Math.abs((n.x - centerX) * uz - (n.z - centerZ) * ux);
+          if (fromBot < 3.5 || fromBot > 30 || fromThreat < 9 ||
+              fromThreat > 28 || offset < 7.5 ||
+              !isPositionWalkable(n.x, n.y, n.z)) continue;
+          const sameNode = teamMembers.some(ally => ally.id !== bot.id &&
+            Math.abs(ally.pos.y - n.y) < 1.4 &&
+            Math.hypot(ally.pos.x - n.x, ally.pos.z - n.z) < 2.0);
+          if (sameNode) continue;
+          const score = fromBot * 0.85 + Math.abs(fromThreat - 16) * 0.35 -
+            Math.min(17, offset) * 0.65;
+          options.push({ node: i, score });
+        }
+        options.sort((a, b) => a.score - b.score || a.node - b.node);
+        const start = findNearestNavNode(bot.pos, true);
+        for (const option of options.slice(0, 9)) {
+          const route = findPathAStar(start, option.node, bot.blockedNode);
+          if (route.length > 1 && route[0] === start &&
+              route[route.length - 1] === option.node) {
+            return { node: option.node, route, observedPoint: observedPoint.clone() };
+          }
+        }
+        return null;
+      }
+
+      function getTeamFlankWaypoint(bot, nowSec) {
+        const order = TEAM_TACTICS[bot.team];
+        if (bot.teamRole !== 'FLANK' || !bot.visibleEnemy ||
+            !order || !order.focusPos ||
+            order.focusId !== bot.visibleEnemy.id ||
+            bot.hp < 55 || bot.pos.distanceTo(order.focusPos) < 12) return null;
+        const newFocus = bot.teamFlankTargetId !== order.focusId;
+        const shifted = bot.teamFlankThreatAnchor &&
+          bot.teamFlankThreatAnchor.distanceTo(order.focusPos) > 9;
+        if (newFocus || (shifted && nowSec >= bot.teamFlankCommitUntil)) {
+          bot.teamFlankGoalNode = -1;
+          bot.teamFlankRoute = [];
+          bot.teamFlankPathIndex = 0;
+        }
+        if (bot.teamFlankGoalNode === -1) {
+          if (nowSec < bot.teamFlankRestUntil) return null;
+          const choice = findTeamFlankRoute(bot, order.focusPos);
+          bot.teamFlankRestUntil = nowSec + (choice ? 0.7 : 2.1);
+          if (!choice) return null;
+          bot.teamFlankTargetId = order.focusId;
+          bot.teamFlankGoalNode = choice.node;
+          bot.teamFlankThreatAnchor = choice.observedPoint;
+          bot.teamFlankRoute = choice.route;
+          bot.teamFlankPathIndex = 0;
+          bot.teamFlankCommitUntil = nowSec + 3.0;
+        }
+        const route = bot.teamFlankRoute;
+        while (route && bot.teamFlankPathIndex < route.length) {
+          const wp = NAV_NODES[route[bot.teamFlankPathIndex]];
+          if (Math.hypot(wp.x - bot.pos.x, wp.z - bot.pos.z) >= 1.2 ||
+              Math.abs(wp.y - bot.pos.y) >= 1.4)
+            return new THREE.Vector3(wp.x, wp.y, wp.z);
+          bot.teamFlankPathIndex++;
+        }
+        bot.teamFlankGoalNode = -1;
+        bot.teamFlankRoute = [];
+        bot.teamFlankRestUntil = nowSec + 2.4;
+        return null;
+      }
+
+      function getTeamPinningOpportunity(bot, eye, nowSec) {
+        if (bot.teamRole !== 'PIN' || bot.hp < 50) return null;
+        const order = TEAM_TACTICS[bot.team];
+        if (!order || !order.focusId || !order.focusPos) return null;
+        const intel = TEAM_INTEL[bot.team].sightings[order.focusId];
+        if (!intel || nowSec - intel.timestamp > 1.6 ||
+            !isEntityStillAlive(intel.targetId) || intel.reporterId === bot.id) return null;
+        const dist = Math.hypot(intel.pos.x - bot.pos.x, intel.pos.z - bot.pos.z);
+        if (dist < 10 || dist > 34) return null;
+        const targetEye = new THREE.Vector3(intel.pos.x, intel.pos.y + 1.35, intel.pos.z);
+        if (!hasLineOfSight(eye, targetEye)) return null;
+        return {
+          threatPos: intel.pos.clone(), targetEye,
+          threatId: intel.targetId, allyId: intel.reporterId
+        };
+      }
+
+      function foNewExperienceSample(mode,team,rematchWaitMs=null){
+        return {mode,team,simSec:0,aliveSec:0,respawnSec:0,spectatorSec:0,droneSec:0,objectiveSec:0,firstEventSec:null,rematchWaitMs};
+      }
+      function foSampleExperience(sample,dt,alive,drone,objective,event){
+        sample.simSec+=dt;
+        if(alive)sample.aliveSec+=dt;
+        else if(sample.mode==='deathmatch')sample.respawnSec+=dt;
+        else sample.spectatorSec+=dt;
+        if(alive&&drone)sample.droneSec+=dt;
+        if(objective)sample.objectiveSec+=dt;
+        if(event&&sample.firstEventSec===null)sample.firstEventSec=sample.simSec;
+      }
+      function foMapCacheSnapshot(maps,active,memory){
+        return {active,cache:Object.entries(maps).map(([mode,m])=>({mode,roots:m.objects.length,meshes:m.meshes.length,colliders:m.colliders.length,ramps:m.ramps.length})),renderer:{geometries:memory?.geometries??null,textures:memory?.textures??null}};
+      }
+      const foExperienceQaEnabled=typeof location!=='undefined'&&location.hostname==='127.0.0.1';
+      let foExperienceSample=null,foExperienceEndedAt=null;
+      // Test-only, read-only diagnostics: available solely on the local
+      // Chromium QA server, never on a normal hosted game or file:// load.
+      if (typeof location !== 'undefined' && location.hostname === '127.0.0.1') {
+        window.__frontOperationAiQaSnapshot = () => ({
+          members: bots.map(b => ({
+            id: b.id, team: b.team, classId: b.classId,
+            role: b.teamRole, difficulty: b.difficulty,personality:b.personalityTuning?.id||'balanced',
+            behavior:b.behavior?.kind||null,lookOwner:b.behaviorPlan?.lookOwner||null,
+            behaviorTransitions:b.behavior?.transitions||0,localMovement:b.behaviorPlan?.local||null,
+            activeLookOwner:b.lookControl?.owner||null,lookTransitions:b.lookControl?.transitions||0,
+            lookYawVelocity:b.lookYawVelocity||0,locomotionMode:b.locomotionMode||'HOLD',
+            locomotionSpeed:b.locomotionSpeed||0,dodgeMode:b.dodgeMode||'HOLD',
+            routeOwner:b.behaviorPlan?.route?b.behaviorPlan.kind:null,routeProgress:b.routeProgress?.best??null,
+            mapLook:b.lookControl?.owner?.startsWith('MAP_')?b.lookControl.owner:null,
+            combatCoverPhase:b.combatCoverCycle?.phase||null,goalNode:b.goalNode,
+            squadId:b.squadId,supportAllyId:b.supportAllyId||null,
+            objectiveRole:foBotPlan.orders.get(b.id)?.role||null,objectiveSite:foBotPlan.orders.get(b.id)?.site?.id||null
+          })),
+          started: matchState.started,
+          playerAlive: player.alive,
+          tacticTeams: Object.keys(TEAM_TACTICS),
+          botMetrics: getBotMetricsSnapshot(),
+          experience:foExperienceSample?{...foExperienceSample}:null,
+          mapCache:foMapCacheSnapshot(FO_MAPS,foActiveMap,renderer.info.memory),
+          navValidation: {
+            checked: NAV_VALIDATION.checked,
+            activeEdges: NAV_VALIDATION.activeEdges,
+            reachableNodes: NAV_VALIDATION.reachableNodes,
+            blockedEdges: NAV_VALIDATION.blockedEdges.slice()
+          },
+          soundEvents: BOT_NOISE_EVENTS.map(e => ({
+            kind: e.kind, team: e.team, sourceId: e.sourceId,
+            age: botAiClockSec - e.timestamp
+          }))
+        });
+        // V40 acceptance only: drive the ACTUAL bot engine for up to 600s
+        // of SIMULATED time. Does not measure rendered FPS or real-time match.
+        window.__frontOperationAiQaAdvance = (seconds = 600) => {
+          if (!matchState.started) throw Error('Start a match before AI stress');
+          const step = 0.05;
+          const ticks = Math.max(0, Math.min(12000, Math.floor(seconds / step)));
+          const wasPaused = foMenuState.paused;
+          const oldGunshot = sound.playGunshot;
+          const oldExplosion = sound.playExplosion;
+          const oldStep = sound.playStep;
+          let scoreRestarts = 0;
+          foMenuState.paused = true;
+          // Synthetic-time shots do not need thousands of simultaneous
+          // WebAudio voices. The V39 noise emitters remain fully active.
+          sound.playGunshot = () => {};
+          sound.playExplosion = () => {};
+          sound.playStep = () => {};
+          try {
+            for (let i = 0; i < ticks; i++) {
+              if (matchState.ended) {
+                scoreRestarts++;
+                matchState.ended = false;
+                matchState.scoreBlue = 0;
+                matchState.scoreRed = 0;
+              }
+              droneSystem.update(step);
+              updateBots(step);
+              updateEntitiesAndFX(step);
+            }
+          } finally {
+            sound.playGunshot = oldGunshot;
+            sound.playExplosion = oldExplosion;
+            sound.playStep = oldStep;
+            foMenuState.paused = wasPaused;
+          }
+          return {
+            simulatedSec: Math.round(ticks * step * 100) / 100,
+            scoreRestarts,
+            report: getBotMetricsSnapshot()
+          };
+        };
+      }
+
+      function getLaneFromX(x) {
+        if (x < -17.5) return 0;
+        if (x > 17.5) return 2;
+        return 1;
+      }
+
+      function getTeamLaneCounts(team, excludeBotId) {
+        const counts = [0, 0, 0];
+        if (team === 'blue' && player.alive) {
+          counts[getLaneFromX(player.pos.x)]++;
+        }
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (!b.alive || b.team !== team || b.id === excludeBotId) continue;
+          const lane = b.assignedLane !== undefined ? b.assignedLane : getLaneFromX(b.pos.x);
+          counts[lane]++;
+        }
+        return counts;
+      }
+

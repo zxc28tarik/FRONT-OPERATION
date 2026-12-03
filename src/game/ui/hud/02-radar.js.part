@@ -1,0 +1,131 @@
+      function foRadarActorMark(ctx,x,z,team,ownTeam,drone=false){
+        const friendly=team===ownTeam,r=drone?2.5:3.2;
+        ctx.fillStyle=friendly?(drone?'#22d3ee':'#38bdf8'):(drone?'#fb7185':'#f43f5e');
+        if(friendly){
+          ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fill();
+        }else ctx.fillRect(x-r,z-r,2*r,2*r);
+      }
+      function foRadarEnemyCue(firing,near){return near?'near':firing?'event':'none';}
+      function foRadarElevation(mode,refY,targetY){
+        if(mode!=='rescue'||!Number.isFinite(refY)||!Number.isFinite(targetY))return '';
+        const delta=targetY-refY;return delta>2.4?'+':delta< -2.4?'−':'';
+      }
+      function foRadarHeightMark(ctx,x,z,mode,refY,targetY,yaw){
+        const label=foRadarElevation(mode,refY,targetY);if(!label)return;
+        ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);ctx.fillStyle='#e5e7eb';ctx.font='bold 9px monospace';ctx.fillText(label,4,-4);ctx.restore();
+      }
+      function renderRadar() {
+        const w = radarCanvas.width;
+        const h = radarCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const scale = foActiveMap==='bomb'?1.17:1.65;
+
+        const isDroneView = droneSystem.isPlayerControlling();
+        const refPos = isDroneView ? droneSystem.playerDrone.pos : (isFoSpectating()?camera.position:player.pos);
+        const refYaw = isDroneView ? droneSystem.playerDrone.yaw : (isFoSpectating()?camera.rotation.y:player.yaw);
+
+        rctx.clearRect(0, 0, w, h);
+        rctx.fillStyle = '#070b12';
+        rctx.fillRect(0, 0, w, h);
+
+        rctx.save();
+        rctx.translate(cx, cy);
+        rctx.rotate(refYaw);
+
+        rctx.fillStyle = 'rgba(100, 116, 139, 0.28)';
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          if (c.maxY < 1.0) continue;
+          const rx = (c.minX - refPos.x) * scale;
+          const rz = (c.minZ - refPos.z) * scale;
+          const rw = (c.maxX - c.minX) * scale;
+          const rd = (c.maxZ - c.minZ) * scale;
+          rctx.fillRect(rx, rz, rw, rd);
+        }
+
+        if (matchState.mode==='bomb') for(const site of FO_BOMB_SITES){
+          const x=(site.x-refPos.x)*scale,z=(site.z-refPos.z)*scale;
+          if(Math.hypot(x,z)<cx-8){
+            rctx.fillStyle=foBomb.site===site?'#e4b873':'#b4c5c5';
+            rctx.font='bold 11px monospace';rctx.fillText(site.id,x-3,z+4);
+          }
+        }
+        if(isFoRescueMode())for(const p of [...foRescue.captives.filter(p=>!p.saved&&p.discovered),{...FO_RESCUE_EXIT,id:'T'}]){
+          const x=(p.x-refPos.x)*scale,z=(p.z-refPos.z)*scale;
+          if(Math.hypot(x,z)<cx-8){rctx.fillStyle='#a9d5bb';rctx.font='bold 11px monospace';rctx.fillText(p.id,x-3,z+4);}
+        }
+        if (isDroneView && player.alive) {
+          const px = (player.pos.x - refPos.x) * scale;
+          const pz = (player.pos.z - refPos.z) * scale;
+          if (Math.hypot(px, pz) <= cx - 6) {
+            rctx.fillStyle = '#facc15';
+            rctx.beginPath();
+            rctx.arc(px, pz, 3.2, 0, Math.PI * 2);
+            rctx.fill();
+          }
+        }
+
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (!b.alive) continue;
+          const bx = (b.pos.x - refPos.x) * scale;
+          const bz = (b.pos.z - refPos.z) * scale;
+          if (Math.hypot(bx, bz) > cx - 6) continue;
+
+          if (b.team === player.team) {
+            foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
+          } else if (b.muzzleTimer > 0 || b.pos.distanceTo(refPos) < 16) {
+            const cue=foRadarEnemyCue(b.muzzleTimer>0,b.pos.distanceTo(refPos)<16);
+            if(cue==='event'){rctx.strokeStyle='#f43f5e';rctx.lineWidth=1;rctx.strokeRect(bx-3.2,bz-3.2,6.4,6.4);}
+            else foRadarActorMark(rctx,bx,bz,b.team,player.team);
+            foRadarHeightMark(rctx,bx,bz,matchState.mode,refPos.y,b.pos.y,refYaw);
+          }
+        }
+
+        for (let i = 0; i < droneSystem.activeDrones.length; i++) {
+          const dr = droneSystem.activeDrones[i];
+          if (dr.resolved || dr.isPlayerOwned) continue;
+          const dx = (dr.pos.x - refPos.x) * scale;
+          const dz = (dr.pos.z - refPos.z) * scale;
+          if (Math.hypot(dx, dz) > cx - 6) continue;
+          foRadarActorMark(rctx,dx,dz,dr.team,player.team,true);
+          foRadarHeightMark(rctx,dx,dz,matchState.mode,refPos.y,dr.pos.y,refYaw);
+        }
+
+        const teamSpots = droneSystem.getTeamSpottedTargets(player.team);
+        for (let i = 0; i < teamSpots.length; i++) {
+          const sp = teamSpots[i];
+          const sx = (sp.pos.x - refPos.x) * scale;
+          const sz = (sp.pos.z - refPos.z) * scale;
+          if (Math.hypot(sx, sz) > cx - 6) continue;
+
+          rctx.strokeStyle = '#fbbf24';
+          rctx.globalAlpha=.45+.55*Math.max(0,Math.min(1,(sp.expiresAt-droneSystem.spotClockSec)/DRONE_CONFIG.spotDuration));
+          rctx.lineWidth = 1.6;
+          rctx.beginPath();
+          rctx.moveTo(sx, sz - 4.5);
+          rctx.lineTo(sx + 4.5, sz);
+          rctx.lineTo(sx, sz + 4.5);
+          rctx.lineTo(sx - 4.5, sz);
+          rctx.closePath();
+          rctx.stroke();rctx.globalAlpha=1;
+          foRadarHeightMark(rctx,sx,sz,matchState.mode,refPos.y,sp.pos.y,refYaw);
+        }
+
+        rctx.restore();
+
+        rctx.fillStyle = isDroneView ? '#22d3ee' : '#facc15';
+        rctx.beginPath();
+        rctx.moveTo(cx, cy - 5);
+        rctx.lineTo(cx - 3.5, cy + 4);
+        rctx.lineTo(cx + 3.5, cy + 4);
+        rctx.closePath();
+        rctx.fill();
+      }
+
+      function updateScoreboardUI() {
+        return renderScoreboard(document,matchState,player,bots);
+      }
+

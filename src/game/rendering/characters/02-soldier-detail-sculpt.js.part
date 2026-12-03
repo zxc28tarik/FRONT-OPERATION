@@ -1,0 +1,134 @@
+        // V99: sculpted cloth, head protection and layered equipment, using the approved rig.
+        // Shared geometries/materials, no new hit volumes or weapon/animation pivots.
+        if(!G.v99){
+          const material=(color,roughness=.9,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+          G.v99={
+            sphere:new THREE.SphereGeometry(1,12,8),
+            box:new THREE.BoxGeometry(1,1,1),
+            cylinder:new THREE.CylinderGeometry(1,1,1,12),
+            taper:new THREE.CylinderGeometry(.88,1,1,12),
+            clothBlue:material(0x425366),clothRed:material(0x634547),
+            seamBlue:material(0x253442),seamRed:material(0x3d292d),
+            mask:material(0x303438),maskEdge:material(0x43474a),
+            rubber:material(0x191e23,.97),strap:material(0x464740,.98),
+            hard:material(0x414a50,.68,.16),stitch:material(0x817868,.93),
+            lens:material(0x314957,.29,.34),lensEdge:material(0x64747b,.42,.35),
+            olive:material(0x4b5141),med:material(0xa04742)
+          };
+        }
+        const D=G.v99,cloth=team==='blue'?D.clothBlue:D.clothRed,seam=team==='blue'?D.seamBlue:D.seamRed;
+        const detail=(parent,name)=>{
+          const g=new THREE.Group();g.name='v99_'+name;parent.add(g);return g;
+        };
+        const part=(parent,geo,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
+          const m=createLimbMesh(geo,mat,false);m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz);parent.add(m);return m;
+        };
+        const ell=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(g,D.sphere,m,x,y,z,w,h,d,rx,ry,rz);
+        const block=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(g,D.box,m,x,y,z,w,h,d,rx,ry,rz);
+        const tube=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>part(g,D.cylinder,m,x,y,z,w,h,d,rx,ry,rz);
+        const face=detail(model.head,'head');
+        // V106: fitted facial contours and eyewear, shared geometries.
+        if(!G.v106){
+          const fitted=(kind,detail=true)=>{
+            const geo=new THREE.SphereGeometry(1,detail?32:16,detail?24:12);
+            if(typeof geo.getAttribute!=='function')return geo;
+            const p=geo.getAttribute('position');
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i),front=Math.max(0,z);
+              const nose=Math.exp(-(x*x*18+(y-.32)**2*9))*front;
+              const cheek=Math.exp(-((Math.abs(x)-.52)**2*16+(y-.02)**2*8))*front;
+              if(kind==='skull'){
+                // V138: continuous brow, eye socket and jaw taper.
+                const brow=Math.exp(-((Math.abs(x)-.36)**2*15+(y-.36)**2*32))*front;
+                const orbit=Math.exp(-((Math.abs(x)-.39)**2*21+(y-.18)**2*42))*front;
+                // V165: cheekbones, jaw angle and temple shape remain under the helmet.
+                const jaw=Math.exp(-((Math.abs(x)-.66)**2*16+(y+.49)**2*12));
+                const temple=Math.exp(-((Math.abs(x)-.85)**2*22+(y-.36)**2*16));
+                const chin=Math.exp(-(x*x*14+(y+.74)**2*24))*front;
+                const muzzle=Math.exp(-(x*x*10+(y+.35)**2*18))*front;
+                const cranium=Math.max(0,y),lower=Math.max(0,-y);
+                p.setXYZ(i,...foVisual04Head(x,y,z,x*(.094+.010*cranium-.010*lower+.006*jaw-.006*temple),y*.110,z*.095+nose*.021+cheek*.011+brow*.006-orbit*.012+chin*.011+muzzle*.005));
+              }
+              else{
+                const chin=Math.exp(-(x*x*12+(y+.62)**2*12))*front;
+                // V166: softer cheek-to-chin transition, shallow fabric relief.
+                const pleat=Math.sin(x*14+y*7)*Math.exp(-((y+.42)**2*10))*front*.0015;
+                const jaw=Math.exp(-((Math.abs(x)-.55)**2*13+(y+.36)**2*9))*front;
+                p.setXYZ(i,x*(.084-.009*Math.max(0,-y)),y*.073,z*.040+nose*.016+cheek*.006+chin*.010+jaw*.005+pleat);
+              }
+            }
+            p.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
+          };
+          const skin=[0xc89a78,0xa98164,0x92745f].map(color=>new THREE.MeshStandardMaterial({color,roughness:.78,metalness:0}));
+          G.v106={skull:fitted('skull'),lowSkull:fitted('skull',false),mask:fitted('mask'),skin};
+        }
+        const F=G.v106,variantId=((Math.floor(variant)||0)%3+3)%3;
+        const approved=getSoldierSharedAssets().geos;
+        const geomOf=n=>n.geometry||n.args?.[0];
+        const oldSkull=model.head.children.find(n=>geomOf(n)===approved.headSkull);
+        const oldJaw=model.head.children.find(n=>geomOf(n)===approved.jaw);
+        if(oldSkull){oldSkull.geometry=F.skull;oldSkull.material=F.skin[variantId];oldSkull.name='v106_face';if(oldSkull.userData)oldSkull.userData.v245Face=true;}
+        if(oldJaw)oldJaw.visible=false;
+        for(const n of model.head.children){
+          if([approved.goggles,G.goggleLensLeft,G.goggleBridge,G.visorSideGuard,G.visorUpperSeal].includes(geomOf(n)))n.visible=false;
+        }
+        // Rounded fitted balaclava with integrated cheek and nose volume.
+        const mask=classId==='sniper'?D.olive:D.mask;
+        // V148: the visible mask follows the same individual facial proportions as the skull.
+        const maskProfile=[[1,1,1],[.975,1.018,1.01],[1.032,.987,.99]][variantId];
+        part(face,F.mask,mask,0,-.047,.076,...maskProfile);
+        ell(face,D.maskEdge,0,-.084,.104,.042,.006,.008);
+        for(const s of [-1,1]){
+          const eyewear=classId==='heavy'?[.048,.027]:classId==='sniper'?[.037,.017]:classId==='medic'?[.041,.020]:classId==='engineer'?[.045,.024]:[.043,.022];
+          ell(face,D.rubber,s*.046,.012,.114,eyewear[0],eyewear[1],.019,0,-s*.18);
+          ell(face,D.lens,s*.046,.013,.128,eyewear[0]*.88,eyewear[1]*.79,.011,0,-s*.18);
+          ell(face,D.lensEdge,s*.046,.024,.137,eyewear[0]*.55,.0025,.003,0,-s*.18);
+          ell(face,mask,s*.058,-.027,.082,.023,.028,.015,0,s*.23);
+          // V169: existing retention straps follow the cheek toward the jaw.
+          block(face,D.strap,s*.098,-.043,.068,.012,.078,.016,-.15,0,-s*.31);
+          ell(face,D.hard,s*.132,.002,-.011,.013,.033,.035);
+          block(face,D.hard,s*.120,.053,-.024,.018,.013,.078);
+        }
+        ell(face,D.rubber,0,.011,.126,.019,.011,.018);
+        block(face,D.strap,0,-.079,.113,.041,.004,.004);
+        // Helmet cover seams, front bracket, rear retention panel.
+        ell(face,D.hard,0,.100,-.011,.101,.037,.102);
+        block(face,D.strap,0,.122,-.018,.021,.009,.131);
+        block(face,D.hard,0,.069,.122,.052,.035,.017);
+        block(face,D.strap,0,.034,-.129,.069,.045,.015);
+        const rig=detail(model.upperBody,'carrier');
+        // Rounded edges and tapered textile volumes soften the existing rectangular chest.
+        for(const s of [-1,1]){
+          ell(rig,cloth,s*.156,.312,-.012,.053,.131,.107,0,0,-s*.12);
+          ell(rig,D.hard,s*.122,.429,.023,.043,.026,.106,0,0,s*.15);
+          block(rig,D.strap,s*.122,.386,.147,.038,.115,.017);
+          block(rig,D.hard,s*.122,.391,.160,.041,.028,.011);
+          ell(rig,D.strap,s*.169,.242,.002,.015,.074,.088);
+          // Sleeve elbow folds follow the existing weapon-holding torso.
+          const sx=s<0?-.18:.21,sz=s<0?.13:.09;
+          ell(rig,cloth,sx,.306,sz,.058,.035,.062,-.5,0,s*.13);
+        }
+        for(const px of [-.095,0,.095]){
+          ell(rig,D.strap,px,.252,.181,.037,.027,.021);
+          block(rig,D.hard,px,.214,.184,.015,.049,.009);
+          block(rig,D.stitch,px,.187,.181,.046,.004,.006);
+        }
+        block(rig,D.strap,0,.320,.178,.128,.009,.012);
+        block(rig,D.hard,0,.321,.187,.024,.017,.009);
+        // Class-specific pack outlines; preserve medical sign, launcher and original weapons.
+        if(classId==='medic'){
+          for(const s of [-1,1])block(rig,D.med,s*.111,.29,-.252,.023,.27,.019);
+          block(rig,D.strap,0,.152,-.254,.20,.020,.018);
+        }else if(classId==='engineer'){
+          for(const s of [-1,1])block(rig,D.strap,s*.090,.28,-.258,.030,.26,.015);
+          block(rig,D.hard,0,.398,-.254,.11,.025,.023);
+        }else if(classId==='heavy'){
+          for(const s of [-1,1])ell(rig,D.hard,s*.232,.398,.086,.069,.071,.022);
+          block(rig,D.strap,0,.19,-.280,.23,.038,.017);
+        }else if(classId==='sniper'){
+          for(const s of [-1,1])for(let j=0;j<3;j++)
+            block(rig,j%2?D.strap:D.olive,s*(.105+j*.032),.40-j*.038,-.078,.053,.018,.106,0,s*.36,s*.16);
+        }else{
+          block(rig,D.strap,0,.265,-.161,.24,.10,.030);
+          block(rig,D.hard,0,.265,-.181,.044,.038,.014);
+        }

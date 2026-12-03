@@ -1,0 +1,15 @@
+# Search exclusions only; tracked files and build inputs remain intact.
+/index.html
+/references/
+/modules/
+/prompts/
+/docs/archive/
+/docs/SOURCE_MANIFEST.json
+/docs/recovery-branch-decisions.json
+/docs/repository-cleanup-2026-12-02.json
+/docs/bot-kiss/
+/node_modules/
+/dist/
+/coverage/
+/test-artifacts/
+/.fo-build-*/

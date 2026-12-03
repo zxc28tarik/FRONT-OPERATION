@@ -1,0 +1,107 @@
+        _updatePlayerFPVCameraAndHUD(dt) {
+          const d = this.playerDrone;
+          if (!d || d.resolved) return;
+
+          const targetFov = DRONE_CONFIG.fov;
+          if (Math.abs(camera.fov - targetFov) > 0.05) {
+            camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 16);
+            camera.updateProjectionMatrix();
+          }
+
+          const noseDir = new THREE.Vector3(
+            -Math.sin(d.yaw) * Math.cos(d.pitch),
+            Math.sin(d.pitch),
+            -Math.cos(d.yaw) * Math.cos(d.pitch)
+          ).normalize();
+
+          const camOffset = noseDir.clone().multiplyScalar(0.24);
+          camOffset.y -= 0.04;
+          const desiredCamPos = d.pos.clone().add(camOffset);
+
+          if (this._collidesWithMap(desiredCamPos, 0.14)) {
+            camera.position.copy(d.pos);
+          } else {
+            camera.position.copy(desiredCamPos);
+          }
+
+          camera.rotation.y = d.yaw;
+          camera.rotation.x = d.pitch;
+          camera.rotation.z = d.meshObj.visualPivot.rotation.z * 0.35;
+
+          sound.setAcousticEnvironment(foListenerIndoor(foActiveMap,d.pos));
+
+          const batPct = Math.max(0, Math.min(100, (d.flightTimeRemaining / DRONE_CONFIG.maxFlightTime) * 100));
+          document.getElementById('drone-bat-text').textContent = `${Math.max(0, d.flightTimeRemaining).toFixed(1)}s`;
+          document.getElementById('drone-bat-bar').style.width = `${batPct}%`;
+
+          const distOp = d.pos.distanceTo(d.anchorPos);
+          const distPct = Math.max(0, Math.min(100, (distOp / DRONE_CONFIG.controlRadius) * 100));
+          document.getElementById('drone-dist-text').textContent = `${Math.round(distOp)}m / ${DRONE_CONFIG.controlRadius}m`;
+          document.getElementById('drone-dist-bar').style.width = `${distPct}%`;
+
+          const hpPct = Math.max(0, Math.min(100, (d.hp / d.maxHp) * 100));
+          document.getElementById('drone-hp-text').textContent = `${Math.ceil(d.hp)} / ${d.maxHp}`;
+          document.getElementById('drone-hp-bar').style.width = `${hpPct}%`;
+
+          document.getElementById('drone-signal-warn').classList.toggle('hidden', distOp < DRONE_CONFIG.controlRadius * 0.80);
+          document.getElementById('drone-operator-alert').classList.toggle('hidden', this.operatorAlertTimer <= 0);
+
+          this.scanTimer -= dt;
+          if (this.scanTimer <= 0) {
+            this.scanTimer = 0.08;
+            this._cachedVisibleTarget = this._findBestVisibleEnemyForDrone(d, false, true);
+          }
+
+          const boxEl = document.getElementById('drone-target-box');
+          const cand = this._cachedVisibleTarget;
+          if (cand && isEntityStillAlive(cand.id)) {
+            const liveSnap = getLiveEntitySnapshot(cand.id);
+            if (liveSnap && hasLineOfSight(camera.position, liveSnap.eye)) {
+              const projVec = liveSnap.pos.clone().add(new THREE.Vector3(0, 1.05, 0)).project(camera);
+              if (projVec.z > 0 && projVec.z < 1 && Math.abs(projVec.x) <= 0.92 && Math.abs(projVec.y) <= 0.92) {
+                const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+                const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+                boxEl.style.left = `${sx}px`;
+                boxEl.style.top = `${sy}px`;
+                const delta=liveSnap.eye.clone().sub(d.pos),distance=delta.length();
+                const fwd=new THREE.Vector3(-Math.sin(d.yaw)*Math.cos(d.pitch),Math.sin(d.pitch),-Math.cos(d.yaw)*Math.cos(d.pitch)).normalize();
+                const canSpot=cand.canSpot&&distance>=.5&&distance<=45&&fwd.dot(delta.normalize())>=.84;
+                document.getElementById('drone-target-label').textContent=foDroneTargetText(cand,canSpot,d.foSpotFeedback,this.spotClockSec*1000,foUsesTouchControls());
+                boxEl.classList.remove('hidden');
+              } else {
+                boxEl.classList.add('hidden');
+              }
+            } else {
+              boxEl.classList.add('hidden');
+            }
+          } else {
+            boxEl.classList.add('hidden');
+          }
+        },
+
+        _syncDroneHUDVisibility(active) {
+          const hudEl = document.getElementById('drone-hud');
+          const badge = document.getElementById('drone-mode-badge');
+          const touchAlt = document.getElementById('touch-drone-alt-row');
+          const btnFire = document.getElementById('btn-touch-fire');
+          const btnAds = document.getElementById('btn-touch-ads');
+          this._cachedVisibleTarget=null;this.scanTimer=0;
+
+          if (active) {
+            hudEl.style.display = 'block';
+            badge.textContent = 'DRONE FEED // KEŞİF MODU (0/1)';
+            badge.className = 'mono text-xs font-extrabold tracking-widest uppercase px-4 py-1 rounded-full bg-slate-950/88 border border-cyan-400/60 text-cyan-300 shadow-lg';
+            document.getElementById('drone-controls-hint').textContent = foDroneControlText(false,foUsesTouchControls());
+            if (touchAlt) touchAlt.classList.remove('hidden');
+            if (btnFire) btnFire.textContent = 'HIZLI MOD';
+            if (btnAds) btnAds.textContent = 'PATLAT';
+          } else {
+            hudEl.style.display = 'none';
+            document.getElementById('drone-target-box').classList.add('hidden');
+            if (touchAlt) touchAlt.classList.add('hidden');
+            if (btnFire) btnFire.textContent = 'ATEŞ';
+            if (btnAds) btnAds.textContent = 'NİŞAN';
+          }
+        }
+      };
+

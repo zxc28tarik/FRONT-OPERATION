@@ -1,20 +1,35 @@
 # FRONT OPERATION
 
-Tek HTML tabanlı, modern askerî temalı 6v6 CQC FPS oyun projesi. Depo Public; lisans henüz ilan edilmedi.
+WebGL tabanlı modern 6v6 CQC FPS. Depo herkese açık; henüz açık kaynak lisansı ilan edilmedi.
 
-## Güncel üretim
-- Tek üretim kaynağı `main:index.html`; [güncel main commit'i](https://github.com/zxc28tarik/FRONT-OPERATION/commits/main/). V24 başlangıç referansıdır, güncel sürüm değildir.
-- 2 Aralık 2026 denetim tabanı: `e42eef2e8e8746083d622475fe57f76d23a70d93`. RECOVERY/REDESIGN/VISUAL bütünleştirmesi geçmişte mevcut. Bu SHA'nın beş güncel Actions kontrolü PASS; insan görsel kabulü ve fiziksel FPS garantisi değildir.
-- WebGL destekli tarayıcıda `index.html` aç veya yerel HTTP sunucu kullan. CDN bağımlılıkları için internet gerekir.
-- İndirilebilir sürüm: [main HTML export](https://github.com/zxc28tarik/FRONT-OPERATION/actions/workflows/export-playable-html.yml) artifact'i; COMMIT.txt ve SHA256.txt ile doğrula.
+## Yerel Codex geliştirmesi
 
-## Dosya yapısı
-`index.html` oyun; `docs/` kararlar ve yol haritaları; `tests/`, `scripts/` doğrulama araçları; `references/`, `modules/`, `prompts/` tarihsel kaynaklar; `.github/` CI ve şablonlar.
+Modüler aday `refactor/fo-modular-architecture` dalında; üretim `main` ayrı korunuyor. [Taslak PR #73](https://github.com/zxc28tarik/FRONT-OPERATION/pull/73).
 
-## Zorunlu geliştirme yaşam döngüsü
-[AGENTS.md](AGENTS.md): güncel main → kısa ömürlü dal → main hedefli PR → gerekli test + kullanıcı onayı → merge ve dal silme; ret → PR kapatma ve dal silme. Boş ve terk edilmiş dal/PR bırakılmaz. Teknik PASS kullanıcı onayı değildir. Koruma ayarları ayrıca doğrulanır.
+```sh
+git clone --branch refactor/fo-modular-architecture https://github.com/zxc28tarik/FRONT-OPERATION.git
+cd FRONT-OPERATION
+```
 
-[2 Aralık 2026 yapı denetimi](docs/FO_GITHUB_STRUCTURE_AUDIT_2026-12-02_TR.md) • [RECOVERY tarihsel kayıt](docs/FO_RECOVERY01_INTEGRATION_TR.md)
+Oynamak için `index.html` dosyasını WebGL destekli tarayıcıda aç. Pointer lock gerekirse `python -m http.server 8000` kullan. Three.js ve Tailwind CDN kaynakları için internet gerekir. Kaynak araçları Node.js 20+ ile çalışır; temel üretim ve arama için npm kurulumu gerekmez.
 
-## Lisans
-Kamuya açık görünürlük yeniden kullanım izni değildir; üçüncü taraf içerik lisansları yayın öncesi denetlenmelidir.
+## Kaynak ve belge yolları
+
+| Yol | Amaç |
+|---|---|
+| `src/manifest.json` | Tek kaynak ve sıra otoritesi |
+| `src/game/`, `src/ui/`, `src/shell/` | Oyun, arayüz ve HTML kaynakları |
+| `scripts/`, `tests/`, `.github/` | Üretim, arama ve mevcut doğrulama altyapısı |
+| `index.html` | Üretilmiş oynanabilir çıktı |
+| [AGENTS.md](AGENTS.md) | Çalışma kuralları ve görev yönlendirmesi |
+| [Kararlar](docs/DECISIONS.md) | Güncel kapsam ve açık kararlar |
+| [Tasarım](docs/design/GAME_DESIGN.md) | Oyun kimliği |
+| [Sistemler](docs/systems/SOURCE_ARCHITECTURE.md) | Kaynak sahipliği ve arama |
+| [Bot planı](docs/plans/BOT_KISS.md), [milis planı](docs/plans/MILIS_VISUAL.md) | İlgili görevlerin onaylı sırası |
+| [Arşiv](docs/archive/README.md) | Eski raporlar ve kaynak geçmişi |
+
+Kaynak arama: `node scripts/locate-source.mjs --summary`. Kaynak değişikliği sonrası üretim: `node scripts/build-game.mjs --write`. Belge değişiklikleri için HTML yeniden üretilmez. `index.html` elle düzenlenmez.
+
+[Modüler adayın oynanabilir HTML'i](https://github.com/zxc28tarik/FRONT-OPERATION/blob/refactor/fo-modular-architecture/index.html) • [Üretim main HTML'i](https://github.com/zxc28tarik/FRONT-OPERATION/blob/main/index.html). Mevcut export altyapısı korunur. Adayın çalışma zamanı ve kullanıcı kabulü açık; otomatik main merge yok.
+
+Herkese açık görünürlük yeniden kullanım izni değildir; üçüncü taraf lisansları yayın öncesinde incelenmelidir.

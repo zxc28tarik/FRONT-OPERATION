@@ -1,0 +1,149 @@
+            const pos=new Float32Array(vertexCount*3),norm=new Float32Array(vertexCount*3),uv=new Float32Array(vertexCount*2),indices=new Uint32Array(indexCount);
+            let offset=0,io=0;
+            const v=new THREE.Vector3(),normal=new THREE.Vector3(),normalMatrix=new THREE.Matrix3();
+            for(const m of meshes){
+              m.updateMatrix();normalMatrix.getNormalMatrix(m.matrix);
+              const g=m.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal'),u=g.getAttribute('uv');
+              for(let i=0;i<p.count;i++){
+                v.fromBufferAttribute(p,i).applyMatrix4(m.matrix);
+                normal.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();
+                const at=offset+i;pos.set([v.x,v.y,v.z],at*3);norm.set([normal.x,normal.y,normal.z],at*3);uv.set([u.getX(i),u.getY(i)],at*2);
+              }
+              if(g.index)for(let i=0;i<g.index.count;i++)indices[io++]=offset+g.index.getX(i);
+              else for(let i=0;i<p.count;i++)indices[io++]=offset+i;
+              offset+=p.count;
+            }
+            const geometry=new THREE.BufferGeometry();
+            geometry.setAttribute('position',new THREE.BufferAttribute(pos,3));
+            geometry.setAttribute('normal',new THREE.BufferAttribute(norm,3));
+            geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+            geometry.setIndex(new THREE.BufferAttribute(vertexCount<65536?new Uint16Array(indices):indices,1));
+            geometry.computeBoundingSphere();geometry.computeBoundingBox();
+            batches.push({material,geometry});
+          }
+          return batches;
+        };
+        for(let i=0;i<groups.length;i++){
+          const group=groups[i];if(!group)continue;
+          const key=team+':'+classId+':'+i+(i===0?':face'+variantId:'');
+          let batches=G.v104.get(key);
+          if(!batches){
+            batches=buildBatches(group);
+            if(!batches)continue;
+            G.v104.set(key,batches);
+          }
+          group.userData.v104OriginalMeshes=group.children.length;
+          for(const child of group.children.slice())group.remove(child);
+          for(const b of batches){
+            const m=createLimbMesh(b.geometry,b.material,false);m.name='v104_batch';group.add(m);
+          }
+        }
+        // V109: bounded individual color variants; team identifiers remain unchanged.
+        if(variantId!==0){
+          const fabricColors=new Set([...V101.materials.values(),...G.v112.materials.values()]);
+          const vary=n=>{
+            if(n===model.weaponPivot)return;
+            if(fabricColors.has(n.material)&&typeof n.material.clone==='function'){
+              const key=n.material.uuid+':'+variantId;
+              let m=G.v109.get(key);
+              if(!m){m=n.material.clone();m.color.multiplyScalar(variantId===1?.92:1.08);G.v109.set(key,m);}
+              n.material=m;
+            }
+            for(const child of n.children||[])vary(child);
+          };
+          vary(model.root);
+        }
+        // V114/V115: a visual-only firearm recoil and reload controller.
+        // Actual game ammo, firing cadence, aim and damage are not written here.
+        const weaponRest={x:model.weaponPivot.position.x,y:model.weaponPivot.position.y,z:model.weaponPivot.position.z};
+        // V119: role-specific magazine and ammunition-box visual movement.
+        let magazine=model.weaponPivot.children.find(n=>Math.abs(n.position.x)<.01&&Math.abs(n.position.y+.085)<.012&&Math.abs(n.position.z-.16)<.02);
+        if(classId==='heavy')magazine=model.weaponPivot.children.find(n=>Math.abs(n.position.x+.07)<.012&&Math.abs(n.position.y+.06)<.012&&Math.abs(n.position.z-.12)<.02);
+        if(classId==='sniper'){
+          if(!G.v119)G.v119={sniperMagazine:new THREE.BoxGeometry(.036,.074,.083)};
+          magazine=createLimbMesh(G.v119.sniperMagazine,mats.gunMetal,false);
+          magazine.position.set(0,-.055,.115);model.weaponPivot.add(magazine);
+        }
+        if(magazine)magazine.name='v119_visual_magazine';
+        const magRest=magazine?{x:magazine.position.x,y:magazine.position.y,z:magazine.position.z,
+          rx:magazine.rotation.x,ry:magazine.rotation.y,rz:magazine.rotation.z}:null;
+        // V254: small class-specific weapon posture differences, while preserving
+        // the approved weapon model, aim rotation, all muzzle anchors and hit logic.
+        const combatHeft={
+          assault:{kick:1,reload:1,shift:.002,magYaw:.028},
+          medic:{kick:.88,reload:.91,shift:.002,magYaw:.020},
+          engineer:{kick:.92,reload:1.02,shift:.003,magYaw:.034},
+          sniper:{kick:.78,reload:1.11,shift:.001,magYaw:.022},
+          heavy:{kick:.68,reload:.79,shift:-.004,magYaw:.018}
+        }[classId]||{kick:1,reload:1,shift:0,magYaw:.02};
+        model.setVisualCombatPose=(pose)=>{
+          const p=pose||{};
+          const clamp=x=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
+          const kick=clamp(p.kick),reload=clamp(p.reload),swap=clamp(p.swap),carry=clamp(p.carry);
+          // Model-space offsets only; class weapon stats and aim pitch remain
+          // immutable. Muzzle kick is still driven by actual muzzleTimer.
+          const rear=kick*.034*combatHeft.kick;
+          const down=reload*.028*combatHeft.reload;
+          model.weaponPivot.position.set(
+            weaponRest.x+combatHeft.shift*reload+combatHeft.shift*.65*swap,
+            weaponRest.y-down-.027*carry+.0028*kick,
+            weaponRest.z-rear-.014*reload-.024*carry);
+          if(magazine&&magRest){
+            const heavy=classId==='heavy',sniper=classId==='sniper';
+            const out=swap*(heavy?.064:sniper?.024:.028);
+            const drop=swap*(heavy?.078:sniper?.080:.106);
+            const back=swap*(heavy?.014:sniper?.018:.026);
+            magazine.position.set(magRest.x-out,magRest.y-drop,magRest.z-back);
+            magazine.rotation.x=magRest.rx+swap*(heavy?.245:sniper?.30:.39);
+            magazine.rotation.y=magRest.ry+swap*combatHeft.magYaw;
+            magazine.rotation.z=magRest.rz-swap*(heavy?.055:.038);
+          }
+          // Existing two-arm IK re-solves after the visually shifted magazine.
+          const target=magazine?{x:magazine.position.x-(classId==='heavy'?.027:.024),
+            y:magazine.position.y,z:magazine.position.z}:null;
+          if(model.updateVisualGrip)model.updateVisualGrip(model.weaponPivot.rotation.x,reload,target);
+        };
+        model.resetVisualCombatPose=()=>{
+          model.setVisualCombatPose({kick:0,reload:0,swap:0});
+          model.head.rotation.z=0;
+          if(model.setVisualFootPose)model.setVisualFootPose(0,0);
+          model.upperBody.position.y=.93;
+        };
+        // V117: restrained helmet/metal response; no emissive uniform or team color changes.
+        if(!G.v117){
+          const replacement=new Map();
+          for(const [source,color,roughness,metalness] of [[mats.helmetOlive,0x414a50,.78,.09],[D.hard,0x414a50,.76,.10],[D.lens,0x314957,.26,.22],[mats.bootLeather,0x22262a,.91,.01]]){
+            replacement.set(source,new THREE.MeshStandardMaterial({color,roughness,metalness}));
+          }
+          G.v117=replacement;
+        }
+        const surfaceFinish=node=>{
+          if(node===model.weaponPivot)return;
+          const m=G.v117.get(node.material);if(m)node.material=m;
+          for(const child of node.children||[])surfaceFinish(child);
+        };
+        surfaceFinish(model.root);
+        // V126: keep cloth matte while adding material-scale roughness variation.
+        // Existing scene illumination and team IFF materials are not altered.
+        if(!G.v126){
+          G.v126=new Map();
+        }
+        const surfaceQuality=n=>{
+          if(n===model.weaponPivot)return;
+          const source=n.material;
+          if(source&&typeof source.clone==='function'&&source.bumpMap&&source.name!=='V126 surface'){
+            let material=G.v126.get(source);
+            if(!material){
+              material=source.clone();
+              material.roughnessMap=source.bumpMap;
+              material.roughness=Math.min(1,Math.max(.87,source.roughness));
+              material.bumpScale=Math.min(.0032,(source.bumpScale||.0018)*1.18);
+              material.name=source.name;material.needsUpdate=true;
+              G.v126.set(source,material);
+            }
+            n.material=material;
+          }
+          for(const child of n.children||[])surfaceQuality(child);
+        };
+        surfaceQuality(model.root);
+        // V128/V129: sculpt cloth folds into the existing anatomical meshes, not separate floating parts.

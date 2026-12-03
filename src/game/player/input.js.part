@@ -1,0 +1,139 @@
+      const foPauseView=createPauseView({document,state:matchState,mapName:foMapName,singleLife:foSingleLife});
+
+      // =========================================================================
+      // 17. INPUT HANDLERS (MOUSE, KEYBOARD & MOBILE TOUCH)
+      // =========================================================================
+      // V29: local single-player simulation pause; rendering continues at idle.
+      function foGameplayInputAllowed(state,paused,menuHidden,scoreHidden){
+       return state.started&&!state.ended&&!paused&&menuHidden&&scoreHidden;
+      }
+      function gameplayInputAllowed(){
+        return foGameplayInputAllowed(matchState,foMenuState.paused,
+          foPauseView.hidden('menu-overlay'),
+          foPauseView.hidden('scoreboard-overlay'));
+      }
+      function requestCanvasPointerLock(){
+        if(canvas.requestPointerLock){
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
+      }
+      function clearGameplayInputs(){
+        foKeyboardState.clear();
+        foInputButtons.clear();foPointerDrag.active=false;
+        resetTouchControls();
+      }
+      function resetPausedInputs() {
+        foFrameClock.resetTiming();
+        clearGameplayInputs();
+      }
+      function updatePauseSummary() {
+        return foPauseView.renderPauseSummary();
+      }
+      function showPauseMenu() {
+        if (!matchState.started || matchState.ended) return;
+        if (!foPauseView.hidden('menu-overlay')) return;
+        foMenuState.paused = true;
+        resetPausedInputs();
+        updatePauseSummary();
+        foPauseView.hide('scoreboard-overlay');
+        foMenuState.scoreboardReturnToPause = false;
+        foPauseView.show('pause-overlay');
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+      }
+      function resumeFromPause() {
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
+        foPauseView.hide('menu-overlay');
+        foMenuState.scoreboardReturnToPause = false;
+        foMenuState.paused = false;
+        resetPausedInputs();
+        if (matchState.started && !matchState.ended) requestCanvasPointerLock();
+      }
+      // V87: select a map while paused; no world or score changes before confirmation.
+      function openPauseMapMenu(){
+        if(!foMenuState.paused||!matchState.started||matchState.ended)return;
+        foMenuState.mapSwitchPending=true;
+        foMenuState.scoreboardReturnToPause=false;
+        resetPausedInputs();
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
+        foModeSelect.value=matchState.mode;
+        refreshMapMenuCaption();
+        selectMenuClass(document.querySelector('.class-card[data-class="'+player.classId+'"]'));
+        document.getElementById('fo-mode-picker').style.display='flex';
+        document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
+        foFactionPickerVisible(true);updateClassMenuPreview();
+        document.getElementById('menu-title').textContent='HARİTA DEĞİŞTİR';
+        const subtitle=document.getElementById('menu-subtitle');
+        subtitle.textContent='Yeni maç başlatılırsa mevcut maçın skoru ve ilerlemesi sıfırlanır.';
+        subtitle.classList.remove('hidden');
+        document.getElementById('btn-deploy').textContent='YENİ MAÇ BAŞLAT';
+        document.getElementById('btn-map-cancel').classList.remove('hidden');
+        foPauseView.show('menu-overlay');
+        foModeSelect.focus();
+      }
+      function cancelPauseMapMenu(){
+        if(!foMenuState.mapSwitchPending)return;
+        foMenuState.mapSwitchPending=false;
+        foModeSelect.value=matchState.mode;
+        refreshMapMenuCaption();
+        document.getElementById('fo-mode-picker').style.display='none';
+        document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
+        foFactionPickerVisible(false);
+        document.getElementById('btn-map-cancel').classList.add('hidden');
+        foPauseView.hide('menu-overlay');
+        showPauseMenu();
+      }
+      function openClassMenu() {
+        if (foMenuState.mapSwitchPending || !matchState.started || matchState.ended || foSingleLife()) return;
+        foMenuState.paused = true;
+        foMenuState.scoreboardReturnToPause = false;
+        resetPausedInputs();
+        // The original drone-to-infantry handoff is retained for class switching.
+        droneSystem.onOperatorInterrupted('player');
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
+        document.getElementById('menu-title').textContent = 'SINIF SEÇ';
+        document.getElementById('menu-subtitle').textContent = 'Seçimin bir sonraki doğuşta geçerli olur. Mevcut can ve mühimmat değişmez.';
+        document.getElementById('menu-subtitle').classList.remove('hidden');
+        document.getElementById('btn-deploy').textContent = 'SONRAKİ CAN İÇİN SEÇ';
+        selectMenuClass(document.querySelector('.class-card[data-class="'+(player.nextClassId||player.classId)+'"]'));
+        document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
+        foFactionPickerVisible(false);updateClassMenuPreview();
+        foPauseView.show('menu-overlay');
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+      }
+      // RD-047: only a real class menu can confirm a class selection.
+      function foClassConfirmAllowed(state,mapPending,paused,menuHidden){
+        return state.started&&!state.ended&&state.mode==='deathmatch'&&!mapPending&&paused&&!menuHidden;
+      }
+      function foConfirmClassMenu(){
+        if(!foClassConfirmAllowed(matchState,foMenuState.mapSwitchPending,foMenuState.paused,foPauseView.hidden('menu-overlay')))return false;
+        if(!foQueueNextClass(player,foMenuState.selectedClass,CLASSES))return false;
+        resumeFromPause();
+        return true;
+      }
+      function openPauseScoreboard() {
+        if (!foMenuState.paused) return;
+        updateScoreboardUI();
+        foMenuState.scoreboardReturnToPause = true;
+        foPauseView.hide('pause-overlay');
+        foPauseView.show('scoreboard-overlay');
+      }
+      function closeScoreboard() {
+        foPauseView.hide('scoreboard-overlay');
+        if (foMenuState.scoreboardReturnToPause && foMenuState.paused && matchState.started && !matchState.ended) {
+          updatePauseSummary();
+          foPauseView.show('pause-overlay');
+        }
+        foMenuState.scoreboardReturnToPause = false;
+      }
+      document.getElementById('btn-pause-resume').addEventListener('click', resumeFromPause);
+      document.getElementById('btn-pause-class').addEventListener('click', openClassMenu);
+      document.getElementById('btn-pause-score').addEventListener('click', openPauseScoreboard);
+      document.getElementById('btn-pause-map').addEventListener('click', openPauseMapMenu);
+      document.getElementById('btn-map-cancel').addEventListener('click', cancelPauseMapMenu);
+      document.getElementById('btn-touch-pause').addEventListener('click', showPauseMenu);
+      document.getElementById('btn-score-close').addEventListener('click', closeScoreboard);
+
+

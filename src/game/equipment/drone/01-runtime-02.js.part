@@ -1,0 +1,290 @@
+      function foAdvanceSpotClock(clock,dt){return clock+(Number.isFinite(dt)&&dt>0?dt:0);}
+      const droneSystem = {
+        activeDrones: [],
+        charges: {},
+        cooldowns: {},
+        spottedTargets: [],
+        spotClockSec:0,
+        playerDrone: null,
+        playerStandInMesh: null,
+        operatorAlertTimer: 0,
+        lastOperatorHp: 100,
+        scanTimer: 0,
+        _sphere: new THREE.Sphere(),
+        _box: new THREE.Box3(),
+        _closestPt: new THREE.Vector3(),
+
+        resetAll() {
+          for (let i = this.activeDrones.length - 1; i >= 0; i--) {
+            this._cleanupDroneObject(this.activeDrones[i]);
+          }
+          this.activeDrones.length = 0;
+          this.charges = {};
+          this.cooldowns = {};
+          this.spottedTargets.length = 0;
+          this.spotClockSec=0;
+          this.playerDrone = null;
+          this.operatorAlertTimer = 0;
+          if (this.playerStandInMesh) {
+            this.playerStandInMesh.root.visible = false;
+          }
+          sound.stopDroneHum();
+          this._syncDroneHUDVisibility(false);
+        },
+
+        isPlayerControlling() {
+          return !!(
+            this.playerDrone &&
+            !this.playerDrone.resolved &&
+            (this.playerDrone.state === 'DEPLOYING' ||
+             this.playerDrone.state === 'SCOUTING' ||
+             this.playerDrone.state === 'ARMED_KAMIKAZE')
+          );
+        },
+
+        getRemainingCharges(ownerId) {
+          return this.charges[ownerId] !== undefined ? Math.max(0, this.charges[ownerId]) : 0;
+        },
+
+        grantLifeCharge(ownerId) {
+          if (!ownerId) return;
+          this.charges[ownerId] = DRONE_CONFIG.chargesPerLife;
+          this.cooldowns[ownerId] = 0;
+        },
+
+        getCooldownRemaining(ownerId) {
+          return 0;
+        },
+
+        getOperatorDrone(ownerId) {
+          for (let i = 0; i < this.activeDrones.length; i++) {
+            const d = this.activeDrones[i];
+            if (d.ownerId === ownerId && !d.resolved) return d;
+          }
+          return null;
+        },
+
+        getTeamSpottedTargets(team) {
+          const nowSec = this.spotClockSec;
+          const out = [];
+          for (let i = 0; i < this.spottedTargets.length; i++) {
+            const s = this.spottedTargets[i];
+            if (s.team === team && s.expiresAt > nowSec && isEntityStillAlive(s.targetId)) {
+              out.push({
+                targetId: s.targetId,
+                team: s.team,
+                ownerId: s.ownerId,
+                pos: s.pos.clone(),
+                createdAt: s.createdAt,
+                expiresAt: s.expiresAt
+              });
+            }
+          }
+          return out;
+        },
+
+        clearDeadTargetSpots(deadEntityId) {
+          if (!deadEntityId) return;
+          for (let i = this.spottedTargets.length - 1; i >= 0; i--) {
+            if (this.spottedTargets[i].targetId === deadEntityId) {
+              this.spottedTargets.splice(i, 1);
+            }
+          }
+        },
+
+        _purgeExpiredSpots(nowSec) {
+          for (let i = this.spottedTargets.length - 1; i >= 0; i--) {
+            const s = this.spottedTargets[i];
+            if (s.expiresAt <= nowSec || !isEntityStillAlive(s.targetId)) {
+              this.spottedTargets.splice(i, 1);
+            }
+          }
+        },
+
+        recordSpot(team, ownerId, targetId, frozenPos) {
+          if (!team || !targetId || !frozenPos) return false;
+          const nowSec = this.spotClockSec;
+          this._purgeExpiredSpots(nowSec);
+
+          for (let i = 0; i < this.spottedTargets.length; i++) {
+            const s = this.spottedTargets[i];
+            if (s.team === team && s.targetId === targetId) {
+              s.pos.copy(frozenPos);
+              s.createdAt = nowSec;
+              s.expiresAt = nowSec + DRONE_CONFIG.spotDuration;
+              s.ownerId = ownerId;
+              reportTeamVisualSighting(team, 1, ownerId, targetId, frozenPos);
+              return true;
+            }
+          }
+
+          const teamSpots = this.spottedTargets.filter((s) => s.team === team);
+          if (teamSpots.length >= DRONE_CONFIG.maxSpotsPerTeam) {
+            teamSpots.sort((a, b) => a.createdAt - b.createdAt);
+            const oldest = teamSpots[0];
+            const idx = this.spottedTargets.indexOf(oldest);
+            if (idx !== -1) this.spottedTargets.splice(idx, 1);
+          }
+
+          this.spottedTargets.push({
+            targetId,
+            team,
+            ownerId,
+            pos: frozenPos.clone(),
+            createdAt: nowSec,
+            expiresAt: nowSec + DRONE_CONFIG.spotDuration
+          });
+
+          reportTeamVisualSighting(team, 1, ownerId, targetId, frozenPos);
+          return true;
+        },
+
+        _findSafeLaunchPosition(originPos, yawAngle, eyeHeight = 1.48) {
+          const fwdX = -Math.sin(yawAngle);
+          const fwdZ = -Math.cos(yawAngle);
+          const eyePos = new THREE.Vector3(originPos.x, originPos.y + eyeHeight, originPos.z);
+
+          const distances = [0.95, 0.65, 0.35];
+          for (let i = 0; i < distances.length; i++) {
+            const dist = distances[i];
+            const cand = new THREE.Vector3(
+              originPos.x + fwdX * dist,
+              originPos.y + eyeHeight + 0.08,
+              originPos.z + fwdZ * dist
+            );
+            cand.x = Math.max(-foWorldX(38.5), Math.min(foWorldX(38.5), cand.x));
+            cand.z = Math.max(-foWorldZ(59.5), Math.min(foWorldZ(59.5), cand.z));
+            const floorY = getFloorHeightAt(cand.x, cand.z, cand.y + 0.4);
+            cand.y = Math.max(floorY + 0.45, Math.min(DRONE_CONFIG.maxAltitude - 0.5, cand.y));
+
+            if (!this._collidesWithMap(cand, DRONE_CONFIG.hitboxRadius + 0.06) && hasLineOfSight(eyePos, cand)) {
+              return cand;
+            }
+          }
+          return null;
+        },
+
+        tryDeployPlayerDrone() {
+          if (!matchState.started || matchState.ended || !player.alive) return false;
+          if (player.classId !== 'engineer') return false;
+          if (this.isPlayerControlling()) return false;
+          if (this.getRemainingCharges('player') <= 0) return false;
+          if (this.activeDrones.length >= DRONE_CONFIG.maxActiveDronesTotal) return false;
+
+          // Failed launch check happens BEFORE charge consumption so blocked walls never waste the 1/1 charge
+          const launchPos = this._findSafeLaunchPosition(player.pos, player.yaw, 1.52);
+          if (!launchPos) {
+            showKillBanner('DRONE İÇİN YETERLİ AÇIK ALAN YOK!', false);
+            return false;
+          }
+
+          // Consume the single life charge immediately upon successful deployment
+          this.charges['player'] = 0;
+
+          player.ads = false;
+          player.scopeStage = 0;
+          player.reloading = false;
+          player.sprinting = false;
+          player.crouching = false;
+          foInputButtons.left = false;
+
+          const drone = this._spawnDrone({
+            ownerId: 'player',
+            ownerName: player.name,
+            team: player.team,
+            isPlayerOwned: true,
+            anchorPos: player.pos.clone(),
+            startPos: launchPos,
+            yaw: player.yaw,
+            pitch: Math.max(-0.45, Math.min(0.45, player.pitch)),
+            assignedLane: getLaneFromX(player.pos.x)
+          });
+
+          this.playerDrone = drone;
+          this.lastOperatorHp = player.hp;
+          this.operatorAlertTimer = 0;
+
+          if (!this.playerStandInMesh) {
+            this.playerStandInMesh = createEnhancedBotSoldierMesh('blue', 'engineer');
+            scene.add(this.playerStandInMesh.root);
+          }
+          this.playerStandInMesh.root.visible = true;
+          this.playerStandInMesh.root.position.copy(player.pos);
+          this.playerStandInMesh.root.rotation.set(0, player.yaw + Math.PI, 0);
+
+          sound.playDroneBeep('deploy', 0);
+          sound.startDroneHum();
+          updateSniperScopeUI();
+          this._syncDroneHUDVisibility(true);
+          updateHUD();
+          return true;
+        },
+
+        tryDeployBotDrone(bot) {
+          if (!bot || !bot.alive || bot.classId !== 'engineer') return false;
+          if (this.getOperatorDrone(bot.id)) return false;
+          if (this.getRemainingCharges(bot.id) <= 0) return false;
+          if (this.activeDrones.length >= DRONE_CONFIG.maxActiveDronesTotal) return false;
+
+          const camYaw = bot.upperYaw + Math.PI;
+          const launchPos = this._findSafeLaunchPosition(bot.pos, camYaw, 1.48);
+          if (!launchPos) return false;
+
+          // Consume bot's single life charge upon successful launch
+          this.charges[bot.id] = 0;
+
+          const drone = this._spawnDrone({
+            ownerId: bot.id,
+            ownerName: bot.name,
+            team: bot.team,
+            isPlayerOwned: false,
+            anchorPos: bot.pos.clone(),
+            startPos: launchPos,
+            yaw: camYaw,
+            pitch: -0.08,
+            assignedLane: bot.assignedLane !== undefined ? bot.assignedLane : bot.squadId
+          });
+
+          bot.activeDroneId = drone.id;
+          sound.playDroneBeep('deploy', launchPos.distanceTo(camera.position));
+          return true;
+        },
+
+        _spawnDrone({ ownerId, ownerName, team, isPlayerOwned, anchorPos, startPos, yaw, pitch, assignedLane }) {
+          const meshObj = createDrone3DMesh(team, isPlayerOwned);
+          meshObj.root.position.copy(startPos);
+          meshObj.root.rotation.y = yaw;
+          scene.add(meshObj.root);
+
+          const drone = {
+            id: 'drone_' + ownerId + '_' + Math.floor(performance.now()),
+            ownerId,
+            ownerName,
+            team,
+            isPlayerOwned,
+            state: 'DEPLOYING',
+            resolved: false,
+            pos: startPos.clone(),
+            vel: new THREE.Vector3(0, 0.35, 0),
+            anchorPos: anchorPos.clone(),
+            yaw,
+            pitch,
+            hp: DRONE_CONFIG.maxHp,
+            maxHp: DRONE_CONFIG.maxHp,
+            flightTimeRemaining: DRONE_CONFIG.maxFlightTime,
+            deployTimer: DRONE_CONFIG.deployArmGrace,
+            outOfRangeTimer: 0,
+            beepTimer: 0,
+            hoverPhase: Math.random() * Math.PI * 2,
+            assignedLane: assignedLane !== undefined ? assignedLane : 1,
+            aiTargetId: null,
+            aiScanTimer: 0.12 + Math.random() * 0.10,
+            aiFlightTimer: 0,
+            aiWanderYaw: yaw,
+            meshObj
+          };
+
+          this.activeDrones.push(drone);
+          return drone;
+        },
+

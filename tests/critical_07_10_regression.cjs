@@ -29,10 +29,10 @@ let fires=0,classes=0,spots=0,rolls=0,paused=false;
 const player={alive:true,grounded:true,vel:{y:0},yaw:0,pitch:0,scopeStage:0,ads:false};
 const matchState={started:true,ended:false};
 const droneSystem={isPlayerControlling:()=>true,playerDrone:{yaw:0,pitch:0},handlePlayerSpotKey:()=>spots++,handlePlayerRightClick(){},handlePlayerRecall(){}};
-const source=cut('const touchMoveVec =','      window.addEventListener(\'resize\'');
-const api=new Function('document','canvas','window','player','droneSystem','gameplayInputAllowed','sound','playerPrimaryAction','applyManualRecoilCompensation','getCurrentWeapon','updateSniperScopeUI','startReload','triggerCombatRoll','openClassMenu',
- 'let mouseDownLeft=false;\n'+source+'\nreturn {reset:resetTouchControls,state:()=>({moveTouchId,lookTouchId,fireTouchId,upTouchId,downTouchId,touchDroneAlt,mouseDownLeft,x:touchMoveVec.x,y:touchMoveVec.y})};')(
- document,canvas,window,player,droneSystem,()=>!paused,{init(){}},()=>fires++,()=>{},()=>({id:'hk416'}),()=>{},()=>{},()=>rolls++,()=>classes++);
+const source=cut('const touchZone =','      window.addEventListener(\'resize\'');
+const api=new Function('document','canvas','window','player','droneSystem','gameplayInputAllowed','sound','playerPrimaryAction','applyManualRecoilCompensation','getCurrentWeapon','updateSniperScopeUI','startReload','triggerCombatRoll','openClassMenu','createTouchState',
+ 'let mouseDownLeft=false;const foTouchState=createTouchState();\n'+source+'\nreturn {reset:resetTouchControls,state:()=>({moveTouchId:foTouchState.moveTouchId,lookTouchId:foTouchState.lookTouchId,fireTouchId:foTouchState.fireTouchId,upTouchId:foTouchState.upTouchId,downTouchId:foTouchState.downTouchId,touchDroneAlt:foTouchState.touchDroneAlt,mouseDownLeft,x:foTouchState.touchMoveVec.x,y:foTouchState.touchMoveVec.y})};')(
+ document,canvas,window,player,droneSystem,()=>!paused,{init(){}},()=>fires++,()=>{},()=>({id:'hk416'}),()=>{},()=>{},()=>rolls++,()=>classes++,require('../src/game/player/touch-state.mjs').createTouchState);
 const e=(...ids)=>({changedTouches:ids.map(identifier=>({identifier,clientX:90,clientY:50})),preventDefault(){}});
 const fire=element('btn-touch-fire').handlers,up=element('btn-touch-drone-up').handlers,down=element('btn-touch-drone-down').handlers,move=element('touch-move-zone').handlers,look=canvas.handlers;
 fire.touchstart(e(0));ok(fires===1&&api.state().mouseDownLeft,'fire starts');
@@ -56,9 +56,9 @@ paused=true;fire.touchstart(e(3));look.touchstart(e(3));move.touchstart(e(3));up
 ok(fires===2&&api.state().fireTouchId===null&&api.state().lookTouchId===null&&api.state().moveTouchId===null&&api.state().touchDroneAlt===0&&rolls===0&&spots===0,'blocked menu controls');
 const mouseCode=cut("window.addEventListener('mousedown'","      window.addEventListener('mouseup'");
 let mouseFire=0,mouseAllowed=true;
-new Function('window','canvas','document','gameplayInputAllowed','sound','isFoSpectating','playerPrimaryAction','player','droneSystem','getCurrentWeapon',
- 'let mouseDownLeft=false,mouseDownRight=false,isDraggingLook=false,prevDragX=0,prevDragY=0;\n'+mouseCode)(
- window,canvas,document,()=>mouseAllowed,{init(){}},()=>false,()=>mouseFire++,player,droneSystem,()=>({}));
+new Function('window','canvas','document','gameplayInputAllowed','sound','isFoSpectating','playerPrimaryAction','player','droneSystem','getCurrentWeapon','createPointerDragState',
+ 'let mouseDownLeft=false,mouseDownRight=false;const foPointerDrag=createPointerDragState();\n'+mouseCode)(
+ window,canvas,document,()=>mouseAllowed,{init(){}},()=>false,()=>mouseFire++,player,droneSystem,()=>({}),require('../src/game/player/pointer-state.mjs').createPointerDragState);
 window.handlers.mousedown({button:0,target:element('btn-score-close')});ok(mouseFire===0,'UI click not fire');
 mouseAllowed=false;document.pointerLockElement=canvas;window.handlers.mousedown({button:0,target:canvas});ok(mouseFire===0,'scoreboard blocks locked mouse');
 mouseAllowed=true;window.handlers.mousedown({button:0,target:canvas});ok(mouseFire===1,'normal fire retained');

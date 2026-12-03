@@ -1,0 +1,64 @@
+      function updateClassMenuPreview() {
+        return foClassMenuController.renderPreview();
+      }
+      function selectMenuClass(card) {
+        return foClassMenuController.select(card);
+      }
+      function foFactionPickerVisible(show){
+        return foClassMenuController.showFactionPicker(show);
+      }
+      function refreshMapMenuCaption(){
+        return foClassMenuController.refreshCaption();
+      }
+      const foClassMenuController=createClassMenuController({document,player,matchState,foMenuState,foFactionSlots,WEAPONS,CLASS_ORDER,foMapName,foRefreshRematchLabel});
+      const foModeSelect=foClassMenuController.modeSelect;
+      document.getElementById('btn-deploy').addEventListener('click', (e) => {
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended&&foSingleLife()){
+          resumeFromPause();return;
+        }
+        if(!foMenuState.mapSwitchPending&&matchState.started&&!matchState.ended){
+          foConfirmClassMenu();return;
+        }
+        if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
+          e.currentTarget.blur();
+        }
+        sound.init();
+        foMenuState.paused = false;
+        foMenuState.scoreboardReturnToPause = false;
+        foPauseView.hide('pause-overlay');
+        foPauseView.hide('scoreboard-overlay');
+        document.getElementById('menu-subtitle').classList.add('hidden');
+        const selectedMode=['bomb','rescue'].includes(foModeSelect.value)?foModeSelect.value:'deathmatch';
+        const isNewMatch = isNewMatchRequested(matchState,foMenuState);
+        foMenuState.mapSwitchPending=false;
+        document.getElementById('btn-map-cancel').classList.add('hidden');
+        if (isNewMatch) {
+          const requestedTeam=document.querySelector('input[name="fo-faction"]:checked')?.value;
+          player.team=requestedTeam==='red'?'red':'blue';
+          if(foExperienceQaEnabled){foExperienceSample=foNewExperienceSample(selectedMode,player.team,foExperienceEndedAt===null?null:performance.now()-foExperienceEndedAt);foExperienceEndedAt=null;}
+          prepareNewMatchState(matchState,selectedMode,
+            selectedMode==='rescue'?FO_RESCUE_RULES.roundSeconds:selectedMode==='bomb'?FO_BOMB_RULES.roundSeconds:MATCH_DURATION_SEC);
+          resetFoBomb();resetFoRescue();
+          stopFoSpectator();
+          resetPausedInputs();
+          resetMatchPersonalCounters(matchState,player);
+          resetNewMatchHud(document);
+          clearAllMatchEntities();
+          droneSystem.resetAll();
+          selectFoMap(selectedMode);
+          if(isFoRescueMode())syncFoRescueMarkers();
+          initBots();
+        }
+        matchState.started = true;
+        refreshFoModeUi();
+        document.getElementById('fo-mode-picker').style.display='none';
+        foFactionPickerVisible(false);
+        if (isNewMatch) {
+          player.nextClassId = null;
+          player.classId = foMenuState.selectedClass;
+          respawnPlayer();
+        }
+        foPauseView.hide('menu-overlay');
+        requestCanvasPointerLock();
+      });
+

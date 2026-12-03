@@ -1,0 +1,216 @@
+      // =========================================================================
+      // 10. BOT AI 2.0 — 50-NODE A* NAVIGATION, TACTICAL STATES & SQUADS
+      // =========================================================================
+      const bots = [];
+      const BOT_NAMES_BLUE = ['Kaya_TR', 'Bora_06', 'AlpArslan', 'Mertcan', 'Tuna_CQC', 'Yildiz_CQC'];
+      const BOT_NAMES_RED = ['Valkyrie', 'Kobra_X', 'Shadow99', 'Ghost_TR', 'Scorpion', 'Reaper'];
+      const CLASS_ORDER = ['assault', 'medic', 'engineer', 'sniper', 'heavy'];
+
+      // V35: Each five bot lives contain three Normal and two Hard bots.
+      // Every third group of five substitutes one Normal with an Expert.
+      // The Expert is a DIFFICULTY, not a sixth soldier/weapon class.
+      const BOT_DIFFICULTY_SEQUENCE = ['normal', 'hard', 'normal', 'hard', 'normal'];
+      const BOT_SKILL_PROFILES = Object.freeze({
+        normal: Object.freeze({ reactionScale: 1.18, accuracyScale: 1.00, aimSettleSec: 0.34 }),
+        hard: Object.freeze({ reactionScale: 0.90, accuracyScale: 1.12, aimSettleSec: 0.34 }),
+        expert: Object.freeze({ reactionScale: 0.78, accuracyScale: 1.23, aimSettleSec: 0.34 })
+      });
+
+      // V62: personality describes behavioral preference, never weapon skill.
+      const BOT_PERSONALITY_PROFILES=Object.freeze({
+        balanced:Object.freeze({id:'balanced',dodgeScale:1,coverDistance:11.5,holdSec:.85,peekSec:1.65,decisionScale:1,investigateSpeed:3.1}),
+        aggressive:Object.freeze({id:'aggressive',dodgeScale:1.3,coverDistance:17,holdSec:.65,peekSec:1.85,decisionScale:.85,investigateSpeed:3.1}),
+        cautious:Object.freeze({id:'cautious',dodgeScale:.65,coverDistance:9,holdSec:1.25,peekSec:1.25,decisionScale:1.3,investigateSpeed:2.5}),
+        support:Object.freeze({id:'support',dodgeScale:.85,coverDistance:12.5,holdSec:1.05,peekSec:1.5,decisionScale:1.15,investigateSpeed:2.8})
+      });
+      function chooseBotPersonality(id){
+        const index=Math.max(0,Number(String(id).split('_')[1])||0);
+        const offset=String(id).startsWith('red_')?1:0;
+        const cycle=['balanced','aggressive','cautious','support'];
+        return BOT_PERSONALITY_PROFILES[cycle[(index+offset)%cycle.length]];
+      }
+
+      // V40: In-memory telemetry only. No new HUD and no network transfer.
+      const BOT_METRIC_FIELDS = [
+        'spawns','shots','hits','droneShots','droneHits','kills','deaths',
+        'stuckRecoveries','heard','heardArrived','heardInterrupted',
+        'flankStarts','sightings','aliveSeconds','engagedSeconds',
+        'targetAcquisitions','targetSwitches','targetLosses',
+        'coverApproachSeconds','coverHoldSeconds','movingSeconds',
+        'coverAssignments','coverArrivals','coverAbandons','coverReassignments',
+        'coverStalledApproaches','coverOrphanSeconds','coverRetentions',
+        'coverRouteRejected','coverAlternativeSelected','coverStallReroutes','coverStallFallbacks',
+        'coverRouteRetentions','coverTargetReevaluations',
+        'ammoRounds','ammoSidearmRounds','ammoWeaponSwitches','ammoReloadStarts',
+        'ammoReloadCompletes','ammoReloadCancels','ammoEmptyAttempts','ammoReloadSeconds',
+        'rolePlantSeconds','roleDefuseSeconds','roleEscortSeconds','roleGuardSeconds',
+        'roleHoldSeconds','roleRetakeSeconds','coverSidearmPreferences','coverDutyPreferences',
+        'objectiveRetryStarts','objectiveRetryMoves'
+      ];
+      const newBotMetricBucket = () =>
+        Object.fromEntries(BOT_METRIC_FIELDS.map(field => [field, 0]));
+      const BOT_METRICS = {
+        version: 49, seconds: 0, carry: 0, samples: 0,
+        difficulty: {}, classes: {}, teams: {}, actors: {},
+        stuckNodes: {},
+        stuckContexts: [], stuckEventCounts: {}, stuckBreakdown:{state:{},classId:{},route:{},trigger:{}},
+        coverEvents: [], coverAbandonReasons: {},
+        spread: {blue:{sum:0,observations:0,closePairs:0,focusSum:0,focusSamples:0},
+                 red:{sum:0,observations:0,closePairs:0,focusSum:0,focusSamples:0}},
+        recent: [],
+        frame: { count: 0, sumMs: 0, maxMs: 0, slowFrames: 0 }
+      };
+      function recordBotFrameTiming(realDt) {
+        // Real browser frame intervals; not simulated game-time dt.
+        if (!Number.isFinite(realDt) || realDt <= 0 || realDt > 0.25) return;
+        const ms = realDt * 1000;
+        BOT_METRICS.frame.count++;
+        BOT_METRICS.frame.sumMs += ms;
+        BOT_METRICS.frame.maxMs = Math.max(BOT_METRICS.frame.maxMs, ms);
+        if (ms > 33.3) BOT_METRICS.frame.slowFrames++;
+      }
+      function resetBotMetrics() {
+        BOT_METRICS.seconds = BOT_METRICS.carry = BOT_METRICS.samples = 0;
+        for (const key of ['difficulty','classes','teams','actors'])
+          BOT_METRICS[key] = {};
+        for (const team of ['blue','red'])
+          BOT_METRICS.spread[team] = {
+            sum:0,observations:0,closePairs:0,focusSum:0,focusSamples:0
+          };
+        BOT_METRICS.recent.length = 0;
+        BOT_METRICS.stuckNodes = {};
+        BOT_METRICS.stuckContexts = [];
+        BOT_METRICS.stuckEventCounts = {};
+        BOT_METRICS.stuckBreakdown={state:{},classId:{},route:{},trigger:{}};
+        BOT_METRICS.coverEvents = [];
+        BOT_METRICS.coverAbandonReasons = {};
+        BOT_METRICS.frame = { count: 0, sumMs: 0, maxMs: 0, slowFrames: 0 };
+      }
+      function recordBotMetric(bot, field) {
+        if (!bot || !BOT_METRIC_FIELDS.includes(field)) return;
+        for (const [key,id] of [
+          ['difficulty',bot.difficulty || 'normal'],
+          ['classes',bot.classId || 'unknown'],
+          ['teams',bot.team || 'unknown'],
+          ['actors',bot.id || 'unknown']
+        ]) {
+          const bucket=BOT_METRICS[key];
+          if (!bucket[id]) bucket[id]=newBotMetricBucket();
+          bucket[id][field]++;
+        }
+      }
+      // V46 QA: Distinguish first contact, visible target replacement and
+      // genuine loss of visibility. This does not alter perception priorities.
+      function recordBotTargetTransition(bot, previousId, nextId) {
+        if (!bot || previousId === nextId) return;
+        if (nextId) {
+          recordBotMetric(bot, previousId ? 'targetSwitches' : 'targetAcquisitions');
+        } else if (previousId) {
+          recordBotMetric(bot, 'targetLosses');
+        }
+      }
+      // V47: Observe actual cover-node selection, arrival, and abandonment.
+      // Events are bounded, available only through localhost QA, and never
+      // mutate cover choices or player-visible behavior.
+      // V48: Euclidean proximity can INCREASE while the bot makes actual
+      // progress around a wall. Measure the remaining A* waypoint distance.
+      function getBotCoverRemainingDistance(bot, node) {
+        const dest=NAV_NODES[node];
+        if (!dest) return Infinity;
+        const direct=Math.hypot(dest.x-bot.pos.x,dest.z-bot.pos.z);
+        const route=bot.path, idx=bot.pathIndex;
+        if (!Array.isArray(route) || !route.length ||
+            route[route.length-1]!==node || !Number.isInteger(idx) ||
+            idx<0 || idx>=route.length) return direct;
+        const next=NAV_NODES[route[idx]];
+        if (!next) return direct;
+        let remaining=Math.hypot(next.x-bot.pos.x,next.z-bot.pos.z,
+          (next.y-bot.pos.y)*1.4);
+        for (let i=idx+1;i<route.length;i++) {
+          const a=NAV_NODES[route[i-1]], b=NAV_NODES[route[i]];
+          if (!a || !b) return direct;
+          remaining+=Math.hypot(b.x-a.x,b.z-a.z,(b.y-a.y)*1.4);
+        }
+        return remaining;
+      }
+      function observeBotCoverLifecycle(bot, nowSec) {
+        if (!bot) return;
+        const previous = bot._coverAudit || {node:-1, arrived:false};
+        const current = bot.alive && Number.isInteger(bot.coverNode) &&
+          bot.coverNode >= 0 && bot.coverNode < NAV_NODES.length
+          ? bot.coverNode : -1;
+        const round = v => Math.round(v * 100) / 100;
+        const event = (type, node, reason, duration, distance) => {
+          BOT_METRICS.coverEvents.push({
+            at:round(nowSec), bot:bot.id, classId:bot.classId, team:bot.team,
+            type, node, reason, state:bot.state, phase:bot.coverPhase,
+            duration:round(duration || 0), distance:round(distance || 0)
+          });
+          if(BOT_METRICS.coverEvents.length>90) BOT_METRICS.coverEvents.shift();
+        };
+        const distanceTo = node => {
+          const p = NAV_NODES[node];
+          return p ? Math.hypot(p.x-bot.pos.x,p.z-bot.pos.z) : Infinity;
+        };
+        if (previous.node !== current) {
+          if (previous.node >= 0 && !previous.arrived) {
+            const reason = !bot.alive ? 'death'
+              : current >= 0 ? 'reassignment'
+              : bot.teamFlankGoalNode >= 0 ? 'flank'
+              : bot.visibleEnemy && bot.pos &&
+                Math.hypot(bot.visibleEnemy.pos.x-bot.pos.x,
+                          bot.visibleEnemy.pos.z-bot.pos.z) < 7 ? 'close_combat'
+              : bot.state === 'ADVANCE' || bot.state === 'INVESTIGATE' ||
+                bot.state === 'SUPPORT_ALLY' ? 'role_change'
+              : bot.visibleEnemy ? 'combat_cancel'
+              : 'other';
+            recordBotMetric(bot,'coverAbandons');
+            BOT_METRICS.coverAbandonReasons[reason] =
+              (BOT_METRICS.coverAbandonReasons[reason]||0)+1;
+            event('abandoned', previous.node,reason,nowSec-previous.since,
+              distanceTo(previous.node));
+          }
+          if (current >= 0) {
+            recordBotMetric(bot,'coverAssignments');
+            // Reassignment is an interrupted approach, not a new choice after arrival.
+            if(previous.node >= 0 && !previous.arrived) recordBotMetric(bot,'coverReassignments');
+            const d = distanceTo(current);
+            bot._coverAudit = {node:current,arrived:false,since:nowSec,
+              // Preserve the V47 decision clock and preferred distance:
+              // cover commitment uses direct distance by design.
+              initialDistance:d,bestDistance:d,lastProgressAt:nowSec,
+              // Route progress is an independent PHYSICAL diagnostic.
+              routeBestDistance:getBotCoverRemainingDistance(bot,current),
+              routeLastProgressAt:nowSec,stallRecorded:false};
+            event('selected', current,null,0,d);
+          } else {
+            bot._coverAudit = {node:-1,arrived:false};
+          }
+        }
+        const audit = bot._coverAudit;
+        if (!audit || audit.node < 0 || !bot.alive || audit.arrived) return;
+        const p = NAV_NODES[audit.node];
+        const d = distanceTo(audit.node);
+        if (d < 1.45 && Math.abs(p.y-bot.pos.y) < 1.2) {
+          audit.arrived = true;
+          recordBotMetric(bot,'coverArrivals');
+          event('arrived',audit.node,null,nowSec-audit.since,d);
+          return;
+        }
+        if (d < audit.bestDistance-0.6) {
+          audit.bestDistance = d;
+          audit.lastProgressAt = nowSec;
+        }
+        const progressDistance=getBotCoverRemainingDistance(bot,audit.node);
+        if (progressDistance < audit.routeBestDistance-0.6) {
+          audit.routeBestDistance = progressDistance;
+          audit.routeLastProgressAt = nowSec;
+          audit.stallRecorded = false;
+        }
+        if (!audit.stallRecorded && nowSec-audit.routeLastProgressAt >= 6) {
+          audit.stallRecorded = true;
+          recordBotMetric(bot,'coverStalledApproaches');
+          event('no_progress',audit.node,null,nowSec-audit.since,d);
+        }
+      }
+      // Locate the worst A* recovery hotspots without changing route choice.

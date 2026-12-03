@@ -1,0 +1,93 @@
+      // =========================================================================
+      // 5. MARIEN-CQC MAP 3.0 (3-LANE ARCHITECTURAL & INDUSTRIAL ENVIRONMENT)
+      // =========================================================================
+      const mapColliders = [];
+      const mapRamps = [];
+      const mapEnvironmentMeshes = [];
+      let dustParticles = null;
+
+      function addSolidBox(x, y, z, w, h, d, material, castShadow = true, receiveShadow = true, isMetalSurface = false) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        mesh.userData.isMetal = isMetalSurface;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+
+        mapColliders.push({
+          minX: x - w / 2,
+          maxX: x + w / 2,
+          minY: y - h / 2,
+          maxY: y + h / 2,
+          minZ: z - d / 2,
+          maxZ: z + d / 2
+        });
+        return mesh;
+      }
+
+      function addDecoMesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, castShadow = false, receiveShadow = true, isMetal = false) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        mesh.userData.isMetal = isMetal;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+        return mesh;
+      }
+
+      function addWalkableRamp(x, zStart, zEnd, yStart, yEnd, width, material) {
+        const dz = zEnd - zStart;
+        const dy = yEnd - yStart;
+        const length = Math.hypot(dz, dy);
+        const angle = Math.atan2(dy, dz);
+
+        const geo = new THREE.BoxGeometry(width, 0.35, length);
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.position.set(x, (yStart + yEnd) / 2 - 0.15, (zStart + zEnd) / 2);
+        mesh.rotation.x = -angle;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.isMetal = true;
+        scene.add(mesh);
+        mapEnvironmentMeshes.push(mesh);
+
+        mapRamps.push({
+          minX: x - width / 2,
+          maxX: x + width / 2,
+          zStart,
+          zEnd,
+          yStart,
+          yEnd
+        });
+      }
+
+      const { createCorridorSign, makeFenceAlphaTexture }=createMapDecorations({document,THREE,scene});
+
+      const { foE306FinishSet, foE306InteriorMaterial, foE306UseInterior }=createMapSurfaceFinish({document});
+
+      // FO_E311_BEGIN helper
+      // V307–V310: static surface detailing, shared identical bump maps.
+      const { foE311ShareBumps }=createBumpMapCache();
+      const { foE311PrisonFinish, foE311PrisonVariant }=createSecondarySurfaceFinish({document});
+      function foE311PrisonInterior(wall,metal,dark){
+        const wallFinish=foE311PrisonVariant(wall,'prison-interior-wall');
+        const crateFinish=foE311PrisonVariant(metal,'prison-interior-crate');
+        const slabFinish=foE311PrisonVariant(dark,'prison-interior-slab');
+        const near=(m,x,z)=>Math.abs(m.position.x-x)<.015&&Math.abs(m.position.z-z)<.015;
+        const crateCenters=[];
+        for(const x of [-18,18]){
+          const d=Math.sign(x);
+          crateCenters.push([x-d*5.5,-43],[x+d*5.5,-30.2],[x+d*12.8,-41.7],[x+d*12.8,-32]);
+        }
+        crateCenters.push([4,-38]);
+        // Existing opaque meshes only; no new volume, lighting, shader or alpha.
+        foE306UseInterior(mapEnvironmentMeshes,wall,wallFinish,m=>m.geometry.type==='BoxGeometry'&&m.position.z<=-27&&m.position.z>=-45&&m.geometry.parameters.height>=2.5);
+        foE306UseInterior(mapEnvironmentMeshes,metal,crateFinish,m=>crateCenters.some(([x,z])=>near(m,x,z))&&m.geometry.type==='BoxGeometry'&&m.geometry.parameters.height>=.9&&m.geometry.parameters.height<=1.8);
+        foE306UseInterior(mapEnvironmentMeshes,dark,slabFinish,m=>Math.abs(m.position.y-4.98)<.015&&m.geometry.type==='BoxGeometry'&&Math.abs(m.geometry.parameters.height-.36)<.015);
+      }
+
+      // FO_E311_END helper

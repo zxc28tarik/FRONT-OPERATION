@@ -1,0 +1,262 @@
+      // =========================================================================
+      // 10A. TEAM COORDINATION 3C — SQUAD RALLIES, INTEL SHARING & COVERING FIRE
+      // =========================================================================
+      // V60: stable squad leadership, distinct formation slots, and soft goal reservations.
+      const botSquadLeaders=new Map();
+      function chooseBotSquadLeader(roster,previous){
+        const priority={assault:5,heavy:4,medic:3,engineer:2,sniper:1};
+        const eligible=roster.filter(b=>b.alive);
+        const score=b=>(priority[b.classId]||1)+(b.hp>45?10:0);
+        const ranked=eligible.slice().sort((a,b)=>score(b)-score(a)||String(a.id).localeCompare(String(b.id)));
+        const old=eligible.find(b=>b.id===previous);
+        return old&&old.hp>45&&ranked.length&&score(ranked[0])-score(old)<=1?old:ranked[0]||null;
+      }
+      function chooseBotFormationPoint(bot,leader,members,walk){
+        const followers=members.filter(b=>b.alive&&b.id!==leader.id).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+        const rank=followers.findIndex(b=>b.id===bot.id);
+        if(rank<0)return null;
+        let yaw=leader.behaviorPlan?.route&&leader.behaviorPlan.target?
+          Math.atan2(leader.behaviorPlan.target.x-leader.pos.x,leader.behaviorPlan.target.z-leader.pos.z):
+          Number.isFinite(leader.legYaw)?leader.legYaw:(leader.team==='blue'?Math.PI:0);
+        const row=Math.floor(rank/2),side=rank%2===0?-1:1;
+        const back=3.2+row*2.1+(bot.classId==='medic'?.8:0);
+        const width=2.2+Math.min(row,2)*.5;
+        const fx=Math.sin(yaw),fz=Math.cos(yaw);
+        const point=(lateral,d)=>({x:leader.pos.x-fx*d+fz*lateral,y:leader.pos.y,z:leader.pos.z-fz*d-fx*lateral});
+        for(const p of [point(side*width,back),point(side*width*.55,back+1),point(0,back+2+rank*.8)]){
+          if(!walk(p.x,p.y,p.z))continue;
+          if(members.some(b=>b.alive&&b.id!==bot.id&&Math.abs(b.pos.y-p.y)<1.35&&Math.hypot(b.pos.x-p.x,b.pos.z-p.z)<1.4))continue;
+          return p;
+        }
+        return null;
+      }
+      function chooseBotReservedGoal(bot,candidates,roster,nodes,random=Math.random){
+        const valid=candidates.filter(i=>nodes[i]);
+        if(!valid.length)return -1;
+        let chosen=valid[0],best=Infinity;
+        for(const i of new Set(valid)){
+          const p=nodes[i];
+          let cost=0;
+          for(const b of roster){
+            if(!b.alive||b.id===bot.id||b.team!==bot.team)continue;
+            const goal=nodes[b.goalNode];
+            if(goal&&Math.abs(goal.y-p.y)<1.4){
+              const d=Math.hypot(goal.x-p.x,goal.z-p.z);
+              cost+=d<.1?8:d<5?3:0;
+            }
+            if(Math.abs(b.pos.y-p.y)<1.4&&Math.hypot(b.pos.x-p.x,b.pos.z-p.z)<2)cost+=4;
+          }
+          cost-=valid.filter(v=>v===i).length*.2;
+          cost+=random()*.6;
+          if(cost<best){best=cost;chosen=i;}
+        }
+        return chosen;
+      }
+
+      function buildSquadLeadership() {
+        const squadRallyPos={},squadLeaderId={},squadMembers={};
+        for(const member of bots){
+          if(!member.alive)continue;
+          const key=member.team+'_'+member.squadId;
+          (squadMembers[key]||(squadMembers[key]=[])).push(member);
+        }
+        for(const [key,roster] of Object.entries(squadMembers)){
+          const leader=chooseBotSquadLeader(roster,botSquadLeaders.get(key));
+          if(!leader)continue;
+          botSquadLeaders.set(key,leader.id);
+          squadLeaderId[key]=leader.id;squadRallyPos[key]=leader.pos.clone();
+        }
+        return {squadRallyPos,squadLeaderId,squadMembers};
+      }
+
+      const TEAM_INTEL = {
+        blue: { sightings: {}, retreatAlerts: [] },
+        red:  { sightings: {}, retreatAlerts: [] }
+      };
+      // V38: Team tactics use verified and time-limited radio sightings,
+      // never the live position of an enemy behind walls.
+      const TEAM_TACTICS = {
+        blue: { focusId: null, focusPos: null, nextReview: 0, lockedUntil: 0 },
+        red: { focusId: null, focusPos: null, nextReview: 0, lockedUntil: 0 }
+      };
+      // Simulated match time: pause and browser tab suspensions do not silently
+      // age team sightings or tactical decisions while gameplay is stopped.
+      let botAiClockSec = 0;
+
+      function resetTeamIntel() {
+        botAiClockSec = 0;
+        if(typeof botSquadLeaders!=='undefined')botSquadLeaders.clear();
+        TEAM_INTEL.blue.sightings = {};
+        TEAM_INTEL.blue.retreatAlerts = [];
+        TEAM_INTEL.red.sightings = {};
+        TEAM_INTEL.red.retreatAlerts = [];
+        for (const team of ['blue', 'red']) {
+          TEAM_TACTICS[team].focusId = null;
+          TEAM_TACTICS[team].focusPos = null;
+          TEAM_TACTICS[team].nextReview = 0;
+          TEAM_TACTICS[team].lockedUntil = 0;
+          TEAM_TACTICS[team].flankId = null;
+        }
+      }
+
+      function pruneTeamIntel(nowSec) {
+        ['blue', 'red'].forEach((team) => {
+          const intel = TEAM_INTEL[team];
+          const ids = Object.keys(intel.sightings);
+          for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            const s = intel.sightings[id];
+            if (!s || (nowSec - s.timestamp) > s.ttl || !isEntityStillAlive(id)) {
+              delete intel.sightings[id];
+            }
+          }
+          for (let i = intel.retreatAlerts.length - 1; i >= 0; i--) {
+            const a = intel.retreatAlerts[i];
+            if (a.expiresAt <= nowSec || !isEntityStillAlive(a.allyId) || (a.threatId && !isEntityStillAlive(a.threatId))) {
+              intel.retreatAlerts.splice(i, 1);
+            }
+          }
+        });
+      }
+
+      function reportTeamVisualSighting(team, squadId, reporterId, targetId, frozenPos) {
+        if (!TEAM_INTEL[team] || !targetId || !frozenPos || !isEntityStillAlive(targetId)) return;
+        if (![frozenPos.x, frozenPos.y, frozenPos.z].every(Number.isFinite)) return;
+        const targetTeam = targetId === 'player' ? player.team : (bots.find((b) => b.id === targetId) || {}).team;
+        if (targetTeam === team) return;
+        const nowSec = botAiClockSec;
+        TEAM_INTEL[team].sightings[targetId] = {
+          targetId,
+          pos: frozenPos.clone(),
+          timestamp: nowSec,
+          ttl: 3.6,
+          squadId,
+          reporterId
+        };
+      }
+
+      function getSharedTeamSighting(bot, nowSec) {
+        const intel = TEAM_INTEL[bot.team];
+        if (!intel) return null;
+        let best = null;
+        let bestScore = Infinity;
+
+        const ids = Object.keys(intel.sightings);
+        for (let i = 0; i < ids.length; i++) {
+          const s = intel.sightings[ids[i]];
+          if (!s || s.reporterId === bot.id) continue;
+          const age = nowSec - s.timestamp;
+          if (age < 0 || age > s.ttl) continue;
+          if (!isEntityStillAlive(s.targetId)) continue;
+
+          const dist = Math.hypot(s.pos.x - bot.pos.x, s.pos.z - bot.pos.z);
+          if (dist > 34) continue;
+
+          const squadBonus = s.squadId === bot.squadId ? -11.0 : 0;
+          const score = dist + age * 3.5 + squadBonus;
+          if (score < bestScore) {
+            bestScore = score;
+            best = {
+              targetId: s.targetId,
+              pos: s.pos.clone(),
+              remainingTtl: Math.max(0.8, s.ttl - age),
+              sameSquad: s.squadId === bot.squadId
+            };
+          }
+        }
+        return best;
+      }
+
+      function broadcastRetreatCoverRequest(bot, threatPos, threatId, nowSec) {
+        if (!threatPos) return;
+        const alerts = TEAM_INTEL[bot.team].retreatAlerts;
+        const existing = alerts.find((a) => a.allyId === bot.id);
+        if (existing) {
+          existing.allyPos.copy(bot.pos);
+          existing.threatPos.copy(threatPos);
+          existing.threatId = threatId || existing.threatId;
+          existing.expiresAt = nowSec + 1.85;
+        } else {
+          alerts.push({
+            allyId: bot.id,
+            squadId: bot.squadId,
+            allyPos: bot.pos.clone(),
+            threatPos: threatPos.clone(),
+            threatId: threatId || null,
+            expiresAt: nowSec + 1.85
+          });
+        }
+      }
+
+      function findCoveringFireOpportunity(bot, botEye, nowSec) {
+        if (bot.hp < 45 || bot.classId === 'sniper') return null;
+        const alerts = TEAM_INTEL[bot.team].retreatAlerts;
+        if (!alerts || alerts.length === 0) return null;
+
+        let bestOpp = null;
+        let bestDist = 28.0;
+
+        for (let i = 0; i < alerts.length; i++) {
+          const a = alerts[i];
+          if (a.expiresAt <= nowSec || a.allyId === bot.id) continue;
+          const dAlly = Math.hypot(a.allyPos.x - bot.pos.x, a.allyPos.z - bot.pos.z);
+          const dThreat = Math.hypot(a.threatPos.x - bot.pos.x, a.threatPos.z - bot.pos.z);
+          if (dAlly > 26.0 && dThreat > 30.0) continue;
+
+          const effectiveDist = dThreat - (a.squadId === bot.squadId ? 6.0 : 0) - (bot.classId === 'heavy' ? 5.0 : 0);
+          if (effectiveDist >= bestDist) continue;
+
+          const targetEye = new THREE.Vector3(a.threatPos.x, a.threatPos.y + 1.32, a.threatPos.z);
+          if (hasLineOfSight(botEye, targetEye)) {
+            bestDist = effectiveDist;
+            bestOpp = {
+              threatPos: a.threatPos.clone(),
+              targetEye,
+              threatId: a.threatId,
+              allyId: a.allyId
+            };
+          }
+        }
+        return bestOpp;
+      }
+
+      // V38: Stable, class-aware team jobs. A single assault soldier
+      // can flank, so the remainder does not blindly follow the same lane.
+      function refreshTeamBattlePlans(nowSec) {
+        for (const team of ['blue', 'red']) {
+          const order = TEAM_TACTICS[team];
+          if (nowSec < order.nextReview) continue;
+          order.nextReview = nowSec + 0.75;
+          const roster = bots.filter(b => b.alive && b.team === team);
+          roster.forEach(b => {
+            b.teamRole = b.classId === 'medic' ? 'SUPPORT'
+              : b.classId === 'engineer' ? 'RECON'
+              : b.classId === 'sniper' ? 'OVERWATCH'
+              : b.classId === 'heavy' ? 'PIN' : 'POINT';
+          });
+          const eligibleFlanks=roster.filter(b=>b.classId==='assault'&&b.hp>=48);
+          const flank=eligibleFlanks.find(b=>b.id===order.flankId)||eligibleFlanks[0];
+          order.flankId=flank?.id||null;
+          if (flank) flank.teamRole = 'FLANK';
+          const sightings = TEAM_INTEL[team].sightings;
+          const fresh = Object.values(sightings)
+            .filter(s => s && isEntityStillAlive(s.targetId) &&
+              nowSec >= s.timestamp && nowSec - s.timestamp < Math.min(s.ttl, 2.6))
+            .sort((a, b) => b.timestamp - a.timestamp ||
+              String(a.targetId).localeCompare(String(b.targetId)));
+          if (!fresh.length) {
+            order.focusId = null;
+            order.focusPos = null;
+            continue;
+          }
+          const keep = sightings[order.focusId];
+          const stillRelevant = keep && isEntityStillAlive(keep.targetId) &&
+            nowSec - keep.timestamp < 2.6;
+          const chosen = stillRelevant && nowSec < order.lockedUntil
+            ? keep : fresh[0];
+          if (chosen.targetId !== order.focusId) order.lockedUntil = nowSec + 1.5;
+          order.focusId = chosen.targetId;
+          order.focusPos = chosen.pos.clone();
+        }
+      }
+

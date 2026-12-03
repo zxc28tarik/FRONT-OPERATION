@@ -1,0 +1,6 @@
+      function foShowBootFailure(message){
+        return foRenderBootFailure(document,message);
+      }
+      const foBootReason=foBootFailureReason(typeof THREE!=='undefined',!!window.foBootStyleFailed);
+      if(foBootReason){foShowBootFailure(foBootReason);return;}
+

@@ -1,0 +1,129 @@
+        const footOverlays=[];
+        for(const [hip,knee,s] of [[model.leftHip,model.leftKnee,-1],[model.rightHip,model.rightKnee,1]]){
+          const leg=detail(hip,'trouser');leg.position.x=s*.004;
+          ell(leg,cloth,s*.005,-.14,.015,.076,.092,.061);
+          ell(leg,seam,0,-.27,.030,.058,.018,.043,-.14);
+          block(leg,D.strap,s*.083,-.16,.012,.013,.026,.095);
+          const boot=detail(knee,'boot');
+          ell(boot,D.hard,0,-.013,.073,.048,.059,.025);
+          block(boot,D.strap,0,-.052,.067,.093,.012,.021);
+          ell(boot,cloth,0,-.17,.012,.059,.074,.048);
+          // V136: sole, toe and lace overlays follow the foot rather than the shin.
+          const footOverlay=new THREE.Group();footOverlay.name='v136_foot_overlay';
+          footOverlays.push({group:footOverlay,knee,boot});
+          block(footOverlay,D.rubber,0,-.414,.143,.106,.022,.077);
+          for(const z of [-.037,.02,.078,.136])block(footOverlay,D.rubber,0,-.448,z,.112,.009,.026);
+          for(const z of [.045,.078,.111])block(footOverlay,D.strap,0,-.365,z,.065,.008,.012,-.16);
+        }
+        // V102: distinguish class silhouettes with class-specific fitted equipment.
+        const palette=team==='blue'?mats.blueIFF:mats.redIFF;
+        const roleProfile={
+          assault:{head:[1,1,1],rig:[1,1,1]},
+          medic:{head:[.98,.96,1],rig:[.98,1,.98]},
+          engineer:{head:[1.02,.98,1],rig:[1.03,1,1]},
+          sniper:{head:[.96,.91,1],rig:[.94,1,.97]},
+          heavy:{head:[1.04,1.03,1],rig:[1.07,1,1.03]}
+        }[classId]||{head:[1,1,1],rig:[1,1,1]};
+        face.scale.set(...roleProfile.head);rig.scale.set(...roleProfile.rig);
+        // Visible role elements mounted on the animated head / carrier, not the weapon.
+        if(classId==='assault'){
+          block(face,D.hard,0,.105,.042,.055,.025,.069);
+          for(const s of [-1,1])block(rig,D.strap,s*.138,.31,-.144,.04,.16,.019);
+          ell(rig,D.hard,0,.27,-.17,.109,.087,.033);
+        }else if(classId==='medic'){
+          for(const s of [-1,1]){
+            block(face,D.med,s*.112,.067,-.045,.019,.035,.057);
+            block(face,mats.medCross,s*.123,.067,-.045,.005,.023,.006);
+            block(face,mats.medCross,s*.123,.067,-.045,.005,.006,.023);
+            ell(rig,D.med,s*.11,.22,-.22,.036,.09,.043);
+          }
+        }else if(classId==='engineer'){
+          for(const s of [-1,1]){
+            ell(face,D.hard,s*.137,.004,-.018,.022,.042,.044);
+            block(rig,D.hard,s*.113,.26,-.21,.048,.20,.058);
+          }
+          block(face,D.hard,0,.065,.130,.096,.019,.017);
+          block(rig,mats.brassBelt,0,.355,-.271,.057,.023,.009);
+        }else if(classId==='sniper'){
+          for(const s of [-1,1])for(let j=0;j<4;j++){
+            ell(face,j%2?D.strap:D.olive,s*(.089+.007*j),.098-.023*j,-.04-.009*j,.029,.022,.055,0,s*.2);
+            ell(rig,j%2?D.olive:D.strap,s*(.12+.017*j),.413-.026*j,-.058,.055,.018,.085,0,s*.3);
+          }
+          block(face,D.olive,0,.071,.126,.144,.021,.039);
+        }else if(classId==='heavy'){
+          for(const s of [-1,1]){
+            ell(face,D.hard,s*.111,-.039,.047,.027,.048,.040);
+            ell(rig,D.hard,s*.233,.39,.035,.075,.081,.096);
+            block(rig,D.strap,s*.182,.25,.105,.033,.15,.054);
+          }
+          ell(rig,D.hard,0,.445,.065,.154,.032,.097);
+          block(face,D.hard,0,.079,.125,.103,.023,.018);
+        }
+        // Compact team identifiers remain readable without painting the entire soldier brightly.
+        for(const s of [-1,1])block(rig,palette,s*.145,.40,.102,.025,.028,.016);
+        // V100/V101: shaped body surfaces and shared textile maps on enhanced rig only.
+        if(!G.v101){
+          const {geos}=getSoldierSharedAssets();
+          const profile=(rows,sx=1,sz=1)=>{
+            const geometry=new THREE.LatheGeometry(rows.map(([radius,y])=>new THREE.Vector2(radius,y)),16);
+            if(typeof geometry.scale==='function')geometry.scale(sx,1,sz);
+            return geometry;
+          };
+          const anatomy=new Map([
+            [geos.thigh,profile([[0,-.18],[.052,-.18],[.061,-.155],[.071,-.105],[.080,-.035],[.086,.045],[.088,.100],[.082,.145],[.063,.172],[.047,.18],[0,.18]],1,.93)],
+            [geos.shin,profile([[0,-.175],[.043,-.175],[.046,-.151],[.050,-.103],[.059,-.038],[.068,.032],[.069,.080],[.061,.125],[.049,.157],[.045,.175],[0,.175]],.94,1.03)],
+            [geos.upperArm,profile([[0,-.12],[.043,-.12],[.049,-.097],[.055,-.066],[.062,-.021],[.068,.034],[.073,.077],[.066,.104],[.048,.12],[0,.12]],1,.96)],
+            [geos.forearm,profile([[0,-.115],[.033,-.115],[.038,-.095],[.044,-.065],[.050,-.025],[.056,.025],[.058,.064],[.052,.095],[.041,.115],[0,.115]],1,.94)],
+            [geos.abdomen,profile(foVisual04TransitionRows('abdomen',[[0,-.09],[.130,-.09],[.143,-.077],[.145,-.042],[.142,.003],[.151,.044],[.157,.075],[.145,.09],[0,.09]]),1,.73)],
+            [geos.chest,profile(foVisual04TransitionRows('chest',[[0,-.18],[.145,-.18],[.158,-.159],[.170,-.110],[.181,-.045],[.191,.023],[.198,.078],[.188,.116],[.161,.149],[.113,.174],[.080,.18],[0,.18]]),1,.63)],
+            [geos.neck,profile(foVisual04TransitionRows('neck',[[0,-.05],[.064,-.05],[.066,-.034],[.060,-.010],[.054,.026],[.050,.05],[0,.05]]))]
+          ]);
+          const textileTexture=(coarse)=>{
+            const size=128,bytes=new Uint8Array(size*size*4);
+            let seed=0x519acc4;
+            for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+              seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+              const grain=((seed>>>24)/255-.5)*12;
+              const weave=coarse?((x%4<2)===((y>>1)%2===0)?8:-6):((x+y)%2===0?3:-3);
+              const value=Math.max(0,Math.min(255,241+weave+grain));
+              const i=(y*size+x)*4;
+              bytes[i]=bytes[i+1]=bytes[i+2]=value;bytes[i+3]=255;
+            }
+            const texture=new THREE.DataTexture(bytes,size,size,THREE.RGBAFormat);
+            texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+            texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
+            texture.generateMipmaps=true;texture.needsUpdate=true;
+            return texture;
+          };
+          const clothMap=textileTexture(false),rigMap=textileTexture(true);
+          const materials=new Map();
+          const fabric=(old,color,roughness,texture,bumpScale)=>{
+            const m=new THREE.MeshStandardMaterial({color,roughness,metalness:0,map:texture,bumpMap:texture,bumpScale});
+            m.name='V101 textile';materials.set(old,m);
+          };
+          for(const [old,color] of [[mats.blueUniform,0x35465a],[mats.bluePants,0x2d3c4e],[mats.redUniform,0x5b3c3e],[mats.redPants,0x453235],[D.clothBlue,0x425366],[D.clothRed,0x634547],[D.seamBlue,0x293746],[D.seamRed,0x432f33],[D.mask,0x303438],[D.maskEdge,0x43474a]])fabric(old,color,.96,clothMap,.0018);
+          for(const [old,color] of [[mats.vestRig,0x3d444a],[mats.pouchCoyote,0x60584b],[D.strap,0x494b43],[mats.ghillieOlive,0x3d4935],[D.olive,0x4b5141],[mats.medPack,0xb4413c],[mats.engPack,0x80613e]])fabric(old,color,.94,rigMap,.0023);
+          G.v101={anatomy,materials,clothMap,rigMap};
+        }
+        const V101=G.v101;
+        const upgradeSurface=node=>{
+          if(node===model.weaponPivot)return;
+          const geometry=node.geometry||node.args?.[0],material=node.material||node.args?.[1];
+          const refined=V101.anatomy.get(geometry),textile=V101.materials.get(material);
+          if(refined){node.geometry=refined;node.name='v100_anatomy';}
+          if(textile){node.material=textile;if(!node.name)node.name='v101_textile';}
+          for(const child of node.children||[])upgradeSurface(child);
+        };
+        upgradeSurface(model.root);
+        // Neck is an exposed skin surface, not a uniform thickness variant.
+        const fittedNeck=model.upperBody.children.find(n=>n.geometry===V101.anatomy.get(approved.neck));
+        if(fittedNeck&&oldSkull){
+          fittedNeck.material=F.skin[variantId];
+          if(fittedNeck.userData)fittedNeck.userData.foVisual04Neck=true;
+        }
+        // V112: tileable low-contrast camouflage, mapped onto fabric only.
+        if(!G.v112){
+          const size=128,data=new Uint8Array(size*size*4);
+          const hash=(x,y)=>{let h=Math.imul(x+19,374761393)^Math.imul(y+43,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295;};
+          const noise=(x,y,period)=>{
+            x=x*period/size;y=y*period/size;

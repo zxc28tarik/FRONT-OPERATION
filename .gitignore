@@ -6,3 +6,5 @@ Thumbs.db
 *.zip
 dist/
 coverage/
+test-artifacts/
+.fo-build-*/

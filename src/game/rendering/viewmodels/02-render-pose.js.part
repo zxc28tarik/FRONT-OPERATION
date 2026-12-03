@@ -1,0 +1,50 @@
+      const { initV287RenderPose, restoreV287RenderPose, beginV287RenderPose }=createViewmodelRenderPose({V287_POSES,FO_FACTION_WEAPON_BASE});
+
+      const disposeViewmodel=createViewmodelDisposer(()=>({WEAPON_MATS,V259_DETAIL_MATERIALS,foMilis11MetalCache}));
+
+      // V256: cosmetic bevels on selected first-person body surfaces only.
+      // Keep the original local envelope and transforms; no extra scene objects.
+      function createV256ChamferedBox(width,height,depth,edge=.002,profile='box'){
+        const b=Math.min(edge,width*.2,height*.2,depth*.2);
+        const x=width*.5-b,y=height*.5-b;
+        const shape=new THREE.Shape();
+        // V257: different low-poly cross sections, all inside the approved local envelope.
+        const profiles={
+          angular:[.28,.18,.42,.22],compact:[.16,.28,.24,.16],
+          precision:[.13,.12,.34,.38],heavy:[.23,.30,.18,.12],
+          grip:[.28,.20,.36,.22],pad:[.30,.30,.30,.30],
+          pistol:[.15,.10,.25,.32],service:[.12,.22,.18,.20]
+        };
+        const cut=profiles[profile];
+        if(cut){
+          const [topX,topY,bottomX,bottomY]=cut;
+          shape.moveTo(-x+2*x*bottomX,-y);shape.lineTo(x-2*x*bottomX,-y);
+          shape.lineTo(x,-y+2*y*bottomY);shape.lineTo(x,y-2*y*topY);
+          shape.lineTo(x-2*x*topX,y);shape.lineTo(-x+2*x*topX,y);
+          shape.lineTo(-x,y-2*y*topY);shape.lineTo(-x,-y+2*y*bottomY);
+        }else{
+          shape.moveTo(-x,-y);shape.lineTo(x,-y);shape.lineTo(x,y);shape.lineTo(-x,y);
+        }
+        shape.closePath();
+        const geo=new THREE.ExtrudeGeometry(shape,{
+          depth:depth-2*b,bevelEnabled:true,bevelSegments:1,
+          bevelSize:b,bevelThickness:b,steps:1,curveSegments:1
+        });
+        geo.translate(0,0,b-depth*.5);
+        // Extrude bevel joins may vary slightly across Three versions.
+        // Normalize each local axis to the old box envelope before rendering.
+        geo.computeBoundingBox();
+        const size=geo.boundingBox.getSize(new THREE.Vector3());
+        const center=geo.boundingBox.getCenter(new THREE.Vector3());
+        geo.translate(-center.x,-center.y,-center.z);
+        geo.scale(width/size.x,height/size.y,depth/size.z);
+        geo.computeBoundingBox();
+        // All faces use the same existing material: one mesh, one draw call.
+        geo.clearGroups();
+        geo.userData.v256Chamfer=true;
+        if(cut)geo.userData.v257Profile=profile;
+        return geo;
+      }
+
+      // FO_V336_BEGIN viewmodel-helper
+      // Extra artwork uses an isolated synchronous UUID stream, never the match RNG.

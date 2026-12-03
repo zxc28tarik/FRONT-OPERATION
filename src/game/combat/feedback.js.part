@@ -1,0 +1,307 @@
+      // =========================================================================
+      // 11. HIT FEEDBACK 3.0, DAMAGE, KILLFEED & MATCH SCORE SYSTEM
+      // =========================================================================
+      let hitmarkerTimeout = null;
+      let hitmarkerKillLockUntil = 0;
+      let killBannerTimeout = null;
+
+      function triggerHitmarker(isHeadshot = false, isKill = false) {
+        const now = performance.now();
+        if (!isKill && now < hitmarkerKillLockUntil) return;
+
+        const hm = document.getElementById('hitmarker');
+        const ring = document.getElementById('hitmarker-ring');
+
+        hm.classList.remove('active');
+        hm.style.setProperty('--fo-hit-scale',isKill?'1.13':isHeadshot?'1.08':'1.0');
+        void hm.offsetWidth;
+
+        if (isKill) {
+          hitmarkerKillLockUntil = now + 130;
+          hm.style.color = '#ef4444';
+          ring.style.borderColor = 'rgba(239, 68, 68, 0.85)';
+          ring.style.opacity = '1';
+          ring.style.transform = 'scale(1.16)';
+        } else if (isHeadshot) {
+          hm.style.color = '#facc15';
+          ring.style.borderColor = 'rgba(250, 204, 21, 0.82)';
+          ring.style.opacity = '1';
+          ring.style.transform = 'scale(1.05)';
+        } else {
+          hm.style.color = '#f8fafc';
+          ring.style.borderColor = 'transparent';
+          ring.style.opacity = '0';
+          ring.style.transform = 'scale(0.85)';
+        }
+
+        hm.classList.add('active');
+        sound.playHitmarker(isHeadshot, isKill);
+
+        clearTimeout(hitmarkerTimeout);
+        const holdMs = isKill ? 195 : (isHeadshot ? 145 : 95);
+        hitmarkerTimeout = setTimeout(() => {
+          hm.classList.remove('active');
+          ring.style.opacity = '0';
+        }, holdMs);
+      }
+
+      function foKillBannerHold(mode,personal){return personal&&mode!=='deathmatch'?1100:1650;}
+      function showKillBanner(text, isHeadshot = false, personalElimination=false) {
+        const el = document.getElementById('kill-banner');
+        const txt = document.getElementById('kill-banner-text');
+        txt.textContent = text;
+        txt.style.color = isHeadshot ? '#facc15' : '#fde68a';
+        txt.style.borderColor = isHeadshot ? 'rgba(250,204,21,0.75)' : 'rgba(245,158,11,0.5)';
+        el.style.opacity = '1';
+        clearTimeout(killBannerTimeout);
+        killBannerTimeout = setTimeout(() => {
+          el.style.opacity = '0';
+        }, foKillBannerHold(matchState.mode,personalElimination));
+      }
+
+      function addKillfeedEntry(killerName, killerTeam, victimName, victimTeam, weaponLabel, isHeadshot) {
+        const kf = document.getElementById('killfeed');
+        const row = document.createElement('div');
+        row.className = 'hud-glass px-2.5 py-1 rounded text-[11px] mono flex items-center gap-1.5 shadow';
+        const kColor = killerTeam === 'blue' ? 'text-sky-300' : 'text-rose-400';
+        const vColor = victimTeam === 'blue' ? 'text-sky-300' : 'text-rose-400';
+        const hsTag = isHeadshot ? '<span class="text-amber-400 font-black">[HS]</span>' : '';
+        row.innerHTML = `<span class="${kColor} font-bold">${killerName}</span><span class="text-slate-400">[${weaponLabel}]${hsTag}</span><span class="${vColor} font-bold">${victimName}</span>`;
+        kf.prepend(row);
+        while (kf.children.length > 5) {
+          kf.removeChild(kf.lastChild);
+        }
+        setTimeout(() => {
+          if (row.parentNode === kf) kf.removeChild(row);
+        }, 5500);
+      }
+
+      function registerTeamKill(team) {
+        if (matchState.ended) return;
+        if (team === 'blue') matchState.scoreBlue++;
+        else matchState.scoreRed++;
+
+        document.getElementById('score-blue').textContent = matchState.scoreBlue;
+        document.getElementById('score-red').textContent = matchState.scoreRed;
+
+        // Bomb match victories are evaluated by the independent objective.
+        if (matchState.mode === 'bomb') return;
+        if (isFoRescueMode()) return;
+        if (matchState.scoreBlue >= MATCH_TARGET_SCORE) {
+          endMatch('blue');
+        } else if (matchState.scoreRed >= MATCH_TARGET_SCORE) {
+          endMatch('red');
+        }
+      }
+
+      function foRematchButtonText(state,actor,mode,team){
+        return state.ended&&state.mode===mode&&actor.team===team?'TEKRAR OYNA':'YENİ MAÇ BAŞLAT';
+      }
+      function foRefreshRematchLabel(){
+        if(!matchState.ended)return;
+        const mode=document.getElementById('fo-game-mode').value;
+        const team=document.querySelector('input[name="fo-faction"]:checked')?.value;
+        document.getElementById('btn-deploy').textContent=foRematchButtonText(matchState,player,mode,team);
+      }
+      function endMatch(winnerTeam) {
+        if(foExperienceQaEnabled&&!matchState.ended)foExperienceEndedAt=performance.now();
+        matchState.ended = true;
+        foMenuState.paused = false;
+        foMenuState.scoreboardReturnToPause = false;
+        document.getElementById('pause-overlay').classList.add('hidden');
+        document.getElementById('scoreboard-overlay').classList.add('hidden');
+        droneSystem.onOperatorInterrupted('player');
+        if (document.pointerLockElement === canvas) {
+          document.exitPointerLock();
+        }
+        const badge = document.getElementById('match-result-badge');
+        const resTxt = document.getElementById('match-result-text');
+        const titleEl = document.getElementById('menu-title');
+        const subEl = document.getElementById('menu-subtitle');
+        const btn = document.getElementById('btn-deploy');
+
+        badge.classList.remove('hidden');
+        if (winnerTeam === 'blue') {
+          resTxt.className = 'text-lg font-black text-sky-400';
+        } else if (winnerTeam === 'red') {
+          resTxt.className = 'text-lg font-black text-rose-400';
+        } else {
+          resTxt.className = 'text-lg font-black text-amber-400';
+        }
+
+        if (matchState.mode==='bomb') {
+          document.getElementById('respawn-overlay').classList.add('hidden');
+          stopFoSpectator();
+        }
+        if(isFoRescueMode()){document.getElementById('respawn-overlay').classList.add('hidden');stopFoSpectator();}
+        document.getElementById('fo-mode-picker').style.display='flex';
+        foFactionPickerVisible(true);
+        subEl.classList.remove('hidden');
+      // FO_G324_BEGIN result
+        // The result presenter is the single owner of title, result and summary text.
+        const presentation=foG324ResultPresentation(matchState,winnerTeam,foBomb,foRescue,player,MATCH_TARGET_SCORE);
+        titleEl.textContent=presentation.title;resTxt.textContent=presentation.result;subEl.textContent=presentation.summary;
+        foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
+        foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
+      // FO_G324_END result
+        btn.textContent = 'YENİ MAÇ BAŞLAT';
+        foModeSelect.value=matchState.mode;
+        document.querySelector('input[name="fo-faction"][value="'+player.team+'"]').checked=true;
+        foFactionPickerVisible(true);
+        selectMenuClass(document.querySelector('.class-card[data-class="'+player.classId+'"]'));
+        refreshMapMenuCaption();
+        document.getElementById('menu-overlay').classList.remove('hidden');
+      }
+
+      function applyDamageToTarget(bot, rawDamage, isHeadshot, attackerName, attackerTeam, weaponLabel, shotFromPos = null) {
+        if (!bot || !bot.alive || matchState.ended) return;
+
+        bot.hp -= rawDamage;
+        bot.hitFlinchPitch = isHeadshot ? -0.34 : -0.18;
+        bot.hitFlinchRoll = (Math.random() - 0.5) * 0.24;
+
+        if (bot.activeDroneId) {
+          droneSystem.onOperatorInterrupted(bot.id);
+        }
+
+        if (bot.hp <= 0) {
+          bot.hp = 0;
+          bot.alive = false;
+          bot.dying = true;
+          bot.deathAnimTimer = 0.65;
+          // V196: begin the visual fall from the last actual pose, not an upright template.
+          bot.visualDeathStart={pitch:bot.mesh.root?.rotation?.x,roll:bot.mesh.root?.rotation?.z,y:bot.mesh.root?.position?.y,
+            leftHip:bot.mesh.leftHip?.rotation?.x,rightHip:bot.mesh.rightHip?.rotation?.x,
+            leftKnee:bot.mesh.leftKnee?.rotation?.x,rightKnee:bot.mesh.rightKnee?.rotation?.x,head:bot.mesh.head?.rotation?.z,
+            leftFoot:bot.mesh.leftKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x,
+            rightFoot:bot.mesh.rightKnee?.children?.find(n=>n.name==='v132_ankle')?.rotation?.x};
+          bot.respawnTimer = 3.5;
+          bot.deaths++;
+          recordBotMetric(bot, 'deaths');
+          bot.mesh.muzzleFlash.visible = false;
+
+          droneSystem.onOperatorDied(bot.id);
+
+          if (attackerName === player.name) {
+            player.kills++;
+            matchState.killStreak++;
+            const bannerText = isHeadshot
+              ? `HEADSHOT! ${bot.name} (${matchState.killStreak} SERİ)`
+              : `ELİMİNASYON: ${bot.name} (${matchState.killStreak} SERİ)`;
+            showKillBanner(bannerText, isHeadshot,true);
+          } else {
+            const killerBot = bots.find((b) => b.name === attackerName);
+            if (killerBot) {
+            killerBot.kills++;
+            recordBotMetric(killerBot, 'kills');
+          }
+          }
+
+          clearDeadTargetMemory(bot.id);
+          addKillfeedEntry(attackerName, attackerTeam, bot.name, bot.team, weaponLabel, isHeadshot);
+          registerTeamKill(attackerTeam);
+        } else {
+          if (shotFromPos) {
+            bot.alertPos = shotFromPos.clone();
+            bot.alertTimer = 2.6;
+            bot.perceptionTimer = 0;
+            if (!bot.visibleEnemy) {
+              bot.lastKnownEnemyPos = shotFromPos.clone();
+              bot.investigateTimer = 5.0;
+            }
+          }
+          if (bot.state !== 'ENGAGE' && bot.state !== 'TAKE_COVER') {
+            bot.state = bot.hp < 35 ? 'TAKE_COVER' : 'ENGAGE';
+          }
+        }
+      }
+
+      // V278: independent visual pulses, so a second hit cannot strand the other overlay.
+      const damageFlashTimeouts = new Map();
+      let damageDirTimeout = null;
+
+      function pulseV278DamageFlash(dmg,isBlast){
+        const flashEl = document.getElementById(isBlast ? 'blast-flash' : 'damage-flash');
+        clearTimeout(damageFlashTimeouts.get(flashEl));
+        flashEl.style.transitionDuration='35ms';
+        const strength=Math.max(.32,Math.min(isBlast?.88:.75,.30+dmg*.012));
+        flashEl.style.opacity=String(strength);
+        damageFlashTimeouts.set(flashEl,setTimeout(()=>{
+          flashEl.style.transitionDuration=isBlast?'220ms':'170ms';
+          flashEl.style.opacity='0';
+          damageFlashTimeouts.delete(flashEl);
+        },isBlast?150:90));
+      }
+
+      function applyDamageToPlayer(rawDamage, attackerName, weaponLabel, shotFromPos = null, isBlast = false, attackerTeam = null) {
+        if (!player.alive || matchState.ended) return;
+
+        const dmgMult = player.rollTimer > 0 ? 0.55 : 1.0;
+        const dmg = Math.round(rawDamage * dmgMult);
+        player.hp = Math.max(0, player.hp - dmg);
+
+        pulseV278DamageFlash(dmg,isBlast);
+
+        if (shotFromPos && !droneSystem.isPlayerControlling()) {
+          const dx = shotFromPos.x - player.pos.x;
+          const dz = shotFromPos.z - player.pos.z;
+          const worldAngle = Math.atan2(dx, dz);
+          const relAngle = worldAngle - player.yaw + Math.PI;
+          const dirEl = document.getElementById('damage-dir');
+          dirEl.style.transform = `rotate(${-relAngle}rad)`;
+          dirEl.style.opacity = '0.95';
+          clearTimeout(damageDirTimeout);
+          damageDirTimeout = setTimeout(() => {
+            dirEl.style.opacity = '0';
+          }, 520);
+        }
+
+        if (!droneSystem.isPlayerControlling()) {
+          const flinchScale = Math.min(1.5, dmg / 35);
+          player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch + (Math.random() - 0.35) * 0.032 * flinchScale));
+          player.yaw += (Math.random() - 0.5) * 0.042 * flinchScale;
+        }
+
+        updateHUD();
+
+        if (player.hp <= 0) {
+          player.alive = false;
+          clearGameplayInputs();
+          player.deaths++;
+          player.ads = false;
+          player.scopeStage = 0;
+          player.reloading = false;
+          matchState.killStreak = 0;
+          player.respawnTimer = 3.0;
+
+          droneSystem.onOperatorDied('player');
+          updateSniperScopeUI();
+          document.getElementById('reload-indicator').classList.add('hidden');
+          document.getElementById('killer-info').textContent = `Vuran: ${attackerName} [${weaponLabel}]`;
+          document.getElementById('respawn-overlay').classList.remove('hidden');
+          if(foSingleLife())startFoSpectator();
+
+          // FO_V344_BEGIN self-death
+          // Self-inflicted explosive damage counts as a death, never an enemy kill.
+          if(isBlast&&attackerName===player.name){
+            clearDeadTargetMemory('player');
+            addKillfeedEntry(player.name,player.team,player.name,player.team,weaponLabel,false);
+            return;
+          }
+          // FO_V344_END self-death
+          const killerBot = bots.find((b) => b.name === attackerName);
+          if (killerBot) {
+            killerBot.kills++;
+            recordBotMetric(killerBot, 'kills');
+          }
+
+          clearDeadTargetMemory('player');
+          // RD-033: use the damage owner's team, not the original fixed player faction.
+          const victimTeam = player.team;
+          const scoringTeam = attackerTeam === 'blue' || attackerTeam === 'red' ? attackerTeam :
+            (killerBot?.team === 'blue' || killerBot?.team === 'red' ? killerBot.team : (victimTeam === 'blue' ? 'red' : 'blue'));
+          addKillfeedEntry(attackerName, scoringTeam, player.name, victimTeam, weaponLabel, false);
+          registerTeamKill(scoringTeam);
+        }
+      }
+

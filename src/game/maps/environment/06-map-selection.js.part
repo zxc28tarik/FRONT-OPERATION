@@ -1,0 +1,28 @@
+      function selectFoMap(mode) {
+        if(mode===foActiveMap)return;
+        const previous=FO_MAPS[foActiveMap];
+        if(!previous)throw Error('Current map snapshot missing');
+        previous.objects.forEach(o=>scene.remove(o));
+        mapEnvironmentMeshes.length=mapColliders.length=mapRamps.length=0;
+        dustParticles=null;
+        foActiveMap=mode; // Set bounds before validating the selected graph.
+        if(!FO_MAPS[mode]){
+          const before=new Set(scene.children);
+          if(mode==='rescue')buildFoPrisonMap();else buildDepot17Map();
+          FO_MAPS[mode]=captureFoMap(before);
+        } else {
+          const next=FO_MAPS[mode];
+          next.objects.forEach(o=>scene.add(o));
+          mapEnvironmentMeshes.push(...next.meshes);mapColliders.push(...next.colliders);
+          mapRamps.push(...next.ramps);dustParticles=next.dust;
+          installFoGraph(next.nodes,next.edges);
+        }
+        foActiveMap=mode;
+        // Only Tersane needs the larger light frustum and longer draw distance.
+        const extent=mode==='bomb'?119:66;
+        const shadow=dirLight.shadow.camera;
+        shadow.left=shadow.bottom=-extent;shadow.right=shadow.top=extent;
+        shadow.far=mode==='bomb'?240:180;shadow.updateProjectionMatrix();
+        scene.fog.density=mode==='bomb'?.0058:.0077;
+      }
+

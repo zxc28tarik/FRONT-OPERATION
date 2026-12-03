@@ -1,0 +1,140 @@
+  <!-- HUD Overlay -->
+  <div id="hud" class="fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-4">
+    <!-- Top Row: Radar (Left), Score & Timer (Center), Killfeed (Right) -->
+    <div class="flex items-start justify-between gap-2">
+      <!-- Top-Left: Live 2D Tactical Radar -->
+      <div class="flex flex-col items-start gap-1.5">
+        <div class="hud-glass rounded-xl p-1.5 relative">
+          <canvas id="radar-canvas" width="136" height="136" class="rounded-lg block bg-slate-950/90"></canvas>
+          <div class="mono text-[10px] text-slate-400 text-center mt-1 tracking-wider font-semibold">
+            <span id="fo-radar-map">MARIEN • CQC</span>
+          </div>
+          <div class="fo-radar-legend" aria-label="Radar: daire dost, kare yakın rakip, boş kare ateş olayı, sarı elmas drone son gözlemi"><span>● DOST</span><span>■ RAKİP / □ ATEŞ</span></div>
+          <div id="fo-radar-extra" style="font-size:8px;text-align:center;color:#d3be91;line-height:1.2;">◇ DRONE İZİ</div>
+        </div>
+        <div id="zone-indicator" class="hud-glass rounded-lg px-2.5 py-1 mono text-[10px] font-bold tracking-wider text-slate-300">
+          ASKER ÜSSÜ (GÜNEY)
+        </div>
+      </div>
+
+      <!-- Top-Center: 6v6 Team Deathmatch Scoreboard Bar -->
+      <div id="fo-live-scoreboard" class="hud-glass fo-scoreboard rounded-xl px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-5" data-objective="0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+          <div class="text-right">
+            <div id="fo-live-team-blue" class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">ASKER</div>
+            <div id="score-blue" class="mono text-xl sm:text-2xl font-extrabold text-white leading-none">0</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center border-x border-slate-700/70 px-3 sm:px-4">
+          <div id="fo-score-rule" class="mono text-[10px] text-amber-400 font-bold tracking-widest">HEDEF: 50</div>
+          <div id="fo-bomb-status" class="hidden mono text-[10px] text-slate-300 text-center" aria-live="polite"></div>
+          <div id="match-timer" class="mono text-base sm:text-lg font-extrabold text-slate-100 leading-tight">10:00</div>
+
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="text-left">
+            <div id="fo-live-team-red" class="text-[10px] uppercase tracking-wider text-rose-400 font-bold">MİLİS</div>
+            <div id="score-red" class="mono text-xl sm:text-2xl font-extrabold text-white leading-none">0</div>
+          </div>
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Killfeed & Quick Controls -->
+      <div class="flex flex-col items-end gap-1.5 max-w-[210px] sm:max-w-[270px]">
+        <div id="killfeed" class="flex flex-col items-end gap-1 w-full"></div>
+        <div class="hidden sm:flex fo-top-shortcuts items-center gap-1.5 text-[10px] mono text-slate-400 bg-slate-950/60 px-2 py-1 rounded border border-slate-800">
+          <span id="fo-class-shortcut">[B] SINIF ·</span>
+          <span>[TAB] SKOR</span>
+          <span>•</span>
+          <span>[Q/E] TAKLA</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Reload / Roll / Low HP Prompt -->
+    <div class="flex flex-col items-center justify-center my-auto gap-2">
+      <div id="reload-indicator" class="hidden hud-glass px-4 py-1.5 rounded-full mono text-xs font-bold text-amber-300 tracking-widest">
+        ŞARJÖR DEĞİŞTİRİLİYOR...
+      </div>
+      <div id="low-hp-warning" class="hidden px-3 py-1 rounded bg-rose-950/85 border border-rose-500/60 mono text-xs font-extrabold text-rose-300 tracking-widest animate-pulse">
+        KRİTİK CAN!
+      </div>
+    </div>
+
+    <!-- Bottom Row: HP & Stamina (Left), 4-Slot Bar (Center), Weapon & Ammo (Right) -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2.5">
+      <!-- Bottom-Left: Health & Stamina (SP) -->
+      <div class="hud-glass fo-status-panel rounded-xl p-3 w-full sm:w-64">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] font-bold tracking-wider uppercase text-slate-300">CAN</span>
+          <span id="hp-value" class="mono text-lg font-extrabold text-emerald-400">100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70 mb-2.5">
+          <div id="hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100" style="width: 100%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between mb-1">
+          <span id="fo-stamina-label" class="text-[11px] font-bold tracking-wider uppercase text-slate-300">DAYANIKLILIK</span>
+          <span id="sp-value" class="mono text-xs font-bold text-sky-300">100%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700/70">
+          <div id="sp-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-75" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: Front Operation 4-Slot Inventory Bar -->
+      <div id="slot-bar" class="flex fo-inventory items-center justify-center gap-1.5 sm:gap-2">
+        <div id="slot-box-1" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px] border-amber-400/80">
+          <div class="flex items-center justify-between text-[10px] mono text-amber-400 font-bold">
+            <span>[1]</span>
+            <span>ANA</span>
+          </div>
+          <div id="slot-name-1" class="text-[11px] font-bold text-white truncate">HK416A5</div>
+        </div>
+
+        <div id="slot-box-2" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold">
+            <span>[2]</span>
+            <span>2. SİLAH</span>
+          </div>
+          <div id="slot-name-2" class="text-[11px] font-bold text-slate-200 truncate">P320</div>
+        </div>
+
+        <div id="slot-box-3" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[72px] sm:min-w-[86px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold">
+            <span>[3]</span>
+            <span>+%15 HIZ</span>
+          </div>
+          <div id="slot-name-3" class="text-[11px] font-bold text-slate-200 truncate">BIÇAK</div>
+        </div>
+
+        <div id="slot-box-4" class="hud-glass rounded-lg px-2.5 py-1.5 min-w-[84px] sm:min-w-[116px]">
+          <div class="flex items-center justify-between text-[10px] mono text-slate-400 font-bold gap-1">
+            <span>[4]</span>
+            <span id="slot-sub-4">ÖZEL</span>
+          </div>
+          <div id="slot-name-4" class="text-[11px] font-bold text-slate-200 truncate">M67 BOMBA</div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Active Class, Weapon & Ammo -->
+      <div class="hud-glass fo-ammo-panel rounded-xl p-3 w-full sm:w-64 text-right">
+        <div class="flex items-center justify-between mb-0.5">
+          <span id="hud-class-badge" class="mono text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
+            ASSAULT
+          </span>
+          <span id="hud-weapon-name" class="text-xs font-extrabold tracking-wide text-slate-200">HK416A5</span>
+        </div>
+        <div class="flex items-baseline justify-end gap-1.5 mt-1">
+          <span id="ammo-mag" class="mono text-2xl sm:text-3xl font-black text-white leading-none">30</span>
+          <span class="mono text-sm text-slate-400 font-bold">/</span>
+          <span id="ammo-reserve" class="mono text-sm sm:text-base font-bold text-slate-300 leading-none">120</span>
+        </div>
+      </div>
+    </div>
+  </div>
+

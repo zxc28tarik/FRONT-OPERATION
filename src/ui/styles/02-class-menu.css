@@ -1,0 +1,125 @@
+    /* V31: approved layout — five frame-free horizontal class tabs.
+       The KISS rule applies ONLY to UI; 3D character, weapon and map art is untouched. */
+    #menu-overlay {
+      background: rgba(11,17,23,.88);
+      backdrop-filter: blur(7px);
+      font-family: 'Inter', sans-serif;
+    }
+    #menu-overlay .fo-menu-panel {
+      width: min(100%,682px);
+      padding: 23px 24px 20px;
+      background: #182127;
+      border: 1px solid rgba(163,179,187,.18);
+      border-radius: 13px;
+      box-shadow: 0 16px 54px rgba(0,0,0,.32);
+      color: #e5eaed;
+    }
+    #menu-overlay .fo-menu-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 11px;
+    }
+    #menu-overlay #menu-title {
+      font: 700 11px/1.4 'JetBrains Mono',monospace;
+      letter-spacing: .11em; color: #aab8bf; margin: 0;
+    }
+    #menu-overlay .fo-map-caption {
+      font: 600 10px/1.4 'JetBrains Mono',monospace;
+      color: #84969f; white-space: nowrap;
+    }
+    #menu-overlay .fo-menu-status { font-size: 12px; color: #adbdc5; margin: 0 0 12px; }
+    #menu-overlay .fo-menu-status.hidden, #menu-overlay .fo-match-result.hidden { display: none; }
+    #menu-overlay .fo-match-result {
+      margin-bottom: 14px; padding: 9px 11px;
+      display: flex; justify-content: space-between; align-items: center;
+      border: 1px solid #46565c; background: #202d34; border-radius: 7px; gap: 8px;
+    }
+    #menu-overlay .fo-match-result span { font-size: 10px; color: #a9b8be; }
+    #menu-overlay .fo-match-result strong { font-size: 12px; color: #dce6e7; font-weight: 750; }
+    /* Two-ID selector deliberately overrides V27 responsive #class-grid rules. */
+    #menu-overlay #class-grid.fo-class-grid {
+      display: grid;
+      grid-template-columns: repeat(5,minmax(0,1fr));
+      gap: 0;
+      margin: 0 0 16px;
+      border-bottom: 1px solid #39464e;
+    }
+    #menu-overlay .class-card {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; min-width: 0; min-height: 78px;
+      padding: 11px 3px 13px;
+      border: 0; border-radius: 0;
+      background: transparent; color: #9fb0b8;
+      box-shadow: none; cursor: pointer; transform: none;
+      transition: color .13s ease, background-color .13s ease;
+    }
+    #menu-overlay .class-card:hover {
+      color: #d0dcdf; background: rgba(174,195,196,.045);
+      border: 0; box-shadow: none; transform: none;
+    }
+    #menu-overlay .class-card.selected {
+      color: #e5ece8; border: 0; background: transparent;
+      box-shadow: none; padding: 11px 3px 13px;
+    }
+    #menu-overlay .class-card.selected::after {
+      content: ''; display: block; position: absolute;
+      bottom: -1px; left: 0; right: 0; width: auto; height: 2px;
+      border-radius: 2px; background: #bfccc1;
+    }
+    #menu-overlay .fo-card-icon { width: 26px; height: 26px; flex: 0 0 26px; }
+    #menu-overlay .fo-card-name {
+      font-size: 10px; line-height: 1.3;
+      font-weight: 750; letter-spacing: .018em;
+      text-align: center; white-space: nowrap; color: inherit;
+    }
+    #menu-overlay .class-card:focus-visible, #menu-overlay .fo-deploy:focus-visible {
+      outline: 2px solid #c2cfca; outline-offset: -2px;
+    }
+    #menu-overlay .fo-class-detail {
+      padding: 2px 2px 16px; margin: 0;
+      background: none; border: 0; border-radius: 0;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    #menu-overlay .fo-class-summary {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    }
+    #menu-overlay #selected-class-title {
+      font-size: 16px; line-height: 1.3; font-weight: 800;
+      margin: 0; color: #e9edf0; letter-spacing: -.01em;
+    }
+    #menu-overlay #selected-class-description {
+      font: 700 10px/1.3 'JetBrains Mono',monospace;
+      letter-spacing: .045em; color: #9faeb5; text-align: right;
+    }
+    #menu-overlay .fo-slot-list {
+      display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+      gap: 7px; align-items: stretch;
+    }
+    #menu-overlay .fo-slot-list span {
+      display: flex; align-items: center; gap: 5px; min-width: 0;
+      padding: 9px 10px; border: 1px solid rgba(173,188,193,.12);
+      border-radius: 5px; background: #27333b;
+      color: #c9d4da; font-size: 11px; line-height: 1.3;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    #menu-overlay .fo-slot-list b {
+      font: 700 11px/1 'JetBrains Mono',monospace;
+      color: #c7b697; flex: 0 0 auto;
+    }
+    #menu-overlay .fo-deploy {
+      display: block; width: 100%; height: 47px;
+      margin-top: 4px; border: 1px solid #bdccc8; border-radius: 7px;
+      background: #a9bdb9; color: #18252a;
+      font-size: 13px; font-weight: 800; letter-spacing: .04em;
+      cursor: pointer; transition: background .15s ease; box-shadow: none;
+    }
+    #menu-overlay .fo-deploy:hover { background: #c0d0cb; }
+    @media (max-width:580px) {
+      #menu-overlay .fo-menu-panel { padding: 15px 12px; }
+      #menu-overlay .class-card { min-height: 72px; gap: 6px; padding: 8px 1px 10px; }
+      #menu-overlay .class-card.selected { padding: 8px 1px 10px; }
+      #menu-overlay .fo-card-icon { width: 23px; height: 23px; flex-basis: 23px; }
+      #menu-overlay .fo-card-name { font-size: 9px; letter-spacing: 0; }
+      #menu-overlay .fo-slot-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      #menu-overlay #selected-class-title { font-size: 15px; }
+    }

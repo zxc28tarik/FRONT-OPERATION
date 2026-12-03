@@ -1,0 +1,11 @@
+      // =========================================================================
+      // 16. HUD, 2D RADAR, SCOREBOARD, INPUTS & MAIN ANIMATION LOOP
+      // =========================================================================
+      const radarCanvas = document.getElementById('radar-canvas');
+      const rctx = radarCanvas.getContext('2d');
+
+      // FO_F316_BEGIN helper
+      // V313–V314: presentation-only class identity and equipment state.
+      // FO_F316_END helper
+      // FO_G320_BEGIN helper
+      // V317–V320: mode-specific presentation, never an objective state transition.

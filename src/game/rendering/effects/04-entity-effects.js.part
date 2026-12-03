@@ -1,0 +1,232 @@
+      function foRocketSurface(pos,dx,dy,dz,colliders,boundX,boundZ){
+       let best=foGrenadeSweep(pos,dx,dy,dz,colliders,0);
+       const offer=(t,nx,ny,nz)=>{
+        if(t>=0&&t<=1&&(!best||t<best.t))best={t,nx,ny,nz,push:.0001};
+       };
+       if(dy<0&&pos.y+dy<=.05)offer(Math.max(0,(.05-pos.y)/dy),0,1,0);
+       if(dx>0&&pos.x+dx>=boundX)offer(Math.max(0,(boundX-pos.x)/dx),-1,0,0);
+       if(dx<0&&pos.x+dx<=-boundX)offer(Math.max(0,(-boundX-pos.x)/dx),1,0,0);
+       if(dz>0&&pos.z+dz>=boundZ)offer(Math.max(0,(boundZ-pos.z)/dz),0,0,-1);
+       if(dz<0&&pos.z+dz<=-boundZ)offer(Math.max(0,(-boundZ-pos.z)/dz),0,0,1);
+       return best;
+      }
+      function foPlaceRocketContact(out,pos,dx,dy,dz,hit){
+       const push=Math.max(.005,hit.push||0);
+       out.set(pos.x+dx*hit.t+hit.nx*push,pos.y+dy*hit.t+hit.ny*push,pos.z+dz*hit.t+hit.nz*push);
+       return out;
+      }
+      function foAdvanceCasing(sc,dt,colliders,floorAt){
+       const p=sc.mesh.position,v=sc.vel;
+       v.y-=14.5*dt;
+       const dx=v.x*dt,dy=v.y*dt,dz=v.z*dt,oldY=p.y;
+       let t=1,land=null;
+       if(dy<0){
+        // Sweep the descending casing against the tops of actual solid decks.
+        for(const c of colliders){
+         const y=c.maxY+.02,k=(y-oldY)/dy;
+         if(k<0||k>t)continue;
+         const x=p.x+dx*k,z=p.z+dz*k;
+         if(x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ){t=k;land=y;}
+        }
+        const y=floorAt(p.x+dx,p.z+dz,oldY)+.02;
+        const k=(y-oldY)/dy;
+        if(k>=0&&k<=t){t=k;land=y;}
+        if(land===null&&oldY+dy<=.02){t=Math.max(0,Math.min(1,(.02-oldY)/dy));land=.02;}
+       }
+       p.x+=dx*t;p.y+=dy*t;p.z+=dz*t;
+       if(land!==null){p.y=land;v.y=Math.abs(v.y)*.35;v.x*=.6;v.z*=.6;}
+      }
+      function foMedkitReachable(mk,actor,colliders){
+       if(Math.hypot(actor.x-mk.x,actor.y-mk.y,actor.z-mk.z)>2.5)return false;
+       const start={x:mk.x,y:mk.y+.25,z:mk.z};
+       return !foGrenadeSweep(start,actor.x-start.x,actor.y+.9-start.y,actor.z-start.z,colliders,0);
+      }
+
+      // FO_FACTION02_BEGIN fire field. Fictional game effect, not a real-world device.
+      let FO_MOLOTOV_VISUALS=null;
+      function foMolotovVisuals(){
+        if(FO_MOLOTOV_VISUALS)return FO_MOLOTOV_VISUALS;
+        FO_MOLOTOV_VISUALS={
+          ground:new THREE.CircleGeometry(2.7,20),
+          flame:new THREE.ConeGeometry(.24,.78,6),
+          scorch:new THREE.MeshBasicMaterial({color:0x873a1a,transparent:true,opacity:.25,depthWrite:false,side:THREE.DoubleSide}),
+          orange:new THREE.MeshBasicMaterial({color:0xff8b30,transparent:true,opacity:.76,depthWrite:false}),
+          yellow:new THREE.MeshBasicMaterial({color:0xffd16e,transparent:true,opacity:.78,depthWrite:false})
+        };
+        for(const v of [FO_MOLOTOV_VISUALS.ground,FO_MOLOTOV_VISUALS.flame])v.foH332Shared=true;
+        return FO_MOLOTOV_VISUALS;
+      }
+      function foIgniteMolotov(pos,ownerName,team){
+        const A=foMolotovVisuals(),root=new THREE.Group();
+        const floor=getFloorHeightAt(pos.x,pos.z,pos.y+.3);
+        const center=pos.clone();center.y=Number.isFinite(floor)?floor+.025:Math.max(.025,pos.y);
+        const disk=new THREE.Mesh(A.ground,A.scorch);disk.rotation.x=-Math.PI/2;
+        disk.position.y=.015;root.add(disk);
+        for(let i=0;i<5;i++){
+          const t=i*2.39996;
+          const flame=new THREE.Mesh(A.flame,i%2?A.orange:A.yellow);
+          flame.position.set(Math.cos(t)*(.35+i*.16),.38,Math.sin(t)*(.35+i*.16));
+          root.add(flame);
+        }
+        root.position.copy(center);scene.add(root);
+        const fire={mesh:root,pos:center,team,ownerName,life:6,age:0,tick:0};
+        activeFires.push(fire);
+        while(activeFires.length>8)foReleaseEquipment(activeFires.shift(),scene);
+        return fire;
+      }
+      function foUpdateMolotovFires(dt){
+        for(let i=activeFires.length-1;i>=0;i--){
+          const f=activeFires[i];
+          f.age+=dt;f.life-=dt;f.tick+=dt;
+          if(f.life<=0){foReleaseEquipment(f,scene);activeFires.splice(i,1);continue;}
+          const fade=Math.min(1,f.life/.75);
+          for(let k=1;k<f.mesh.children.length;k++){
+            const flame=f.mesh.children[k];
+            const rise=1+.13*Math.sin(f.age*9+k*2.2);
+            flame.scale.set(fade,rise*fade,fade);
+            flame.position.y=.38*rise;
+          }
+          if(f.tick<.5)continue;
+          f.tick-=.5;
+          const origin=f.pos.clone().add(new THREE.Vector3(0,.3,0));
+          const radius=2.7;
+          const damage=d=>Math.max(1,Math.round(13*(1-.4*d/radius)));
+          if(player.alive&&player.team!==f.team){
+            const target=player.pos.clone().add(new THREE.Vector3(0,1,0));
+            const dist=Math.hypot(target.x-origin.x,target.z-origin.z);
+            if(dist<radius&&Math.abs(target.y-origin.y)<1.75&&hasLineOfSight(origin,target))
+              applyDamageToPlayer(damage(dist),f.ownerName,'MOLOTOF',f.pos,true,f.team);
+          }
+          for(const b of bots){
+            if(!b.alive||b.team===f.team)continue;
+            const target=b.pos.clone().add(new THREE.Vector3(0,1,0));
+            const dist=Math.hypot(target.x-origin.x,target.z-origin.z);
+            if(dist<radius&&Math.abs(target.y-origin.y)<1.75&&hasLineOfSight(origin,target)){
+              const dmg=damage(dist);
+              if(f.ownerName===player.name)triggerHitmarker(false,b.hp-dmg<=0);
+              applyDamageToTarget(b,dmg,false,f.ownerName,f.team,'MOLOTOF',f.pos);
+            }
+          }
+        }
+      }
+      // FO_FACTION02_END fire field
+
+      // FO_H332_BEGIN rocket
+      function fireRocket(origin, dir, ownerName, team) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.34, 8), WEAPON_MATS.olivePaint);
+        body.rotation.x = Math.PI / 2;
+        g.add(body);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.10, 8), WEAPON_MATS.brass);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.z = 0.22;
+        g.add(nose);
+
+        const nDir = dir.clone().normalize();
+        const offset=ownerName===player.name?.75:.7;
+        const launchBase=origin.clone().addScaledVector(nDir,-offset);
+        const launchHit=foRocketSurface(launchBase,nDir.x*offset,nDir.y*offset,nDir.z*offset,mapColliders,foWorldX(39.5),foWorldZ(60.5));
+        if(launchHit)origin=foPlaceRocketContact(origin.clone(),launchBase,nDir.x*offset,nDir.y*offset,nDir.z*offset,launchHit);
+        g.position.copy(origin);
+        g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nDir);
+        foH332ShareEquipmentGeometry(g);
+        scene.add(g);
+
+        activeRockets.push({
+          mesh: g,
+          pos: origin.clone(),
+          vel: nDir.multiplyScalar(44.0),
+          ownerName,
+          team,
+          life: 3.5,
+          launchBlocked:!!launchHit
+        });
+      }
+      // FO_H332_END rocket
+      // FO_H332_BEGIN explosion
+      function triggerExplosion(pos, radius, maxDamage, ownerName, team, weaponLabel, allowSelfDamage = true) {
+        const distToPlayer = pos.distanceTo(player.pos);
+        // FO_V343_BEGIN explosion-dispatch
+        if(weaponLabel==='KAMIKAZE DRONE'&&typeof sound.playV343DroneExplosion==='function')sound.playV343DroneExplosion(distToPlayer);
+        else
+        // FO_V343_END explosion-dispatch
+        sound.playExplosion(distToPlayer);
+        // FO_V343_BEGIN blast-spawn
+        foV343SpawnBlast(pos,weaponLabel);
+        // FO_V343_END blast-spawn
+        emitBotNoise(team, pos, 'explosion', ownerName);
+
+        for (let i = 0; i < 16 && activeParticles.length < VFX_CAPS.maxParticles; i++) {
+          const isSmoke = i % 2 === 0;
+          const m = new THREE.Mesh(
+            isSmoke ? VFX_SHARED.dustGeo : VFX_SHARED.metalFlashGeo,
+            isSmoke ? VFX_SHARED.dustMat : VFX_SHARED.sparkWarmMat
+          );
+          m.position.copy(pos);
+          m.scale.setScalar(isSmoke ? 2.4 : 1.8);
+          scene.add(m);
+          activeParticles.push({
+            mesh: m,
+            vel: foH332TakeVector(
+              (Math.random() - 0.5) * 9,
+              2.5 + Math.random() * 6.5,
+              (Math.random() - 0.5) * 9
+            ),
+            gravity: isSmoke ? -1.2 : 10,
+            growRate: isSmoke ? 5.5 : -1.5,
+            alignVel: false,
+            life: isSmoke ? 0.65 : 0.32,
+            maxLife: isSmoke ? 0.65 : 0.32
+          });
+        }
+      // FO_H332_END explosion
+        const blastEye = pos.clone().add(new THREE.Vector3(0, 0.35, 0));
+        const isLinearZeroEdge = !allowSelfDamage && radius <= 3.1;
+
+        if (player.alive && (team !== player.team || (allowSelfDamage && ownerName === player.name))) {
+          const pEye = player.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
+          const d = blastEye.distanceTo(pEye);
+          if (d <= radius && hasLineOfSight(blastEye, pEye)) {
+            const falloff = isLinearZeroEdge ? Math.max(0, 1 - d / radius) : (1 - (d / radius) * 0.65);
+            const dmg = Math.round(maxDamage * falloff);
+            if (dmg > 0) {
+              applyDamageToPlayer(dmg, ownerName, weaponLabel, pos, true, team);
+            }
+          }
+        }
+
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (!b.alive || b.team === team) continue;
+          const bEye = b.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
+          const d = blastEye.distanceTo(bEye);
+          if (d <= radius && hasLineOfSight(blastEye, bEye)) {
+            const falloff = isLinearZeroEdge ? Math.max(0, 1 - d / radius) : (1 - (d / radius) * 0.65);
+            const dmg = Math.round(maxDamage * falloff);
+            if (dmg > 0) {
+              if (ownerName === player.name) {
+                triggerHitmarker(false, b.hp - dmg <= 0);
+              }
+              applyDamageToTarget(b, dmg, false, ownerName, team, weaponLabel, pos);
+            }
+          }
+        }
+
+        for (let i = droneSystem.activeDrones.length - 1; i >= 0; i--) {
+          const dr = droneSystem.activeDrones[i];
+          if (!dr || dr.resolved) continue;
+          if (!DRONE_CONFIG.friendlyFire && dr.team === team) continue;
+          const d = blastEye.distanceTo(dr.pos);
+          if (d <= radius && hasLineOfSight(blastEye, dr.pos)) {
+            const falloff = isLinearZeroEdge ? Math.max(0, 1 - d / radius) : (1 - (d / radius) * 0.65);
+            const dmg = Math.round(maxDamage * falloff);
+            if (dmg > 0) {
+              if (ownerName === player.name) {
+                triggerHitmarker(false, dr.hp - dmg <= 0);
+              }
+              droneSystem.damageDrone(dr, dmg, ownerName, dr.pos.clone().sub(blastEye).normalize());
+            }
+          }
+        }
+      }
+

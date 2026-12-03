@@ -1,0 +1,137 @@
+      // =========================================================================
+      // 12. VFX 2.0/2B POOLED PARTICLES, TRACERS, CASINGS & EQUIPMENT ENTITIES
+      // =========================================================================
+      const VFX_CAPS = {
+        maxTracers: 28,
+        maxParticles: 145,
+        maxMarks: 38,
+        maxCasings: 32
+      };
+
+      const VFX_SHARED = {
+        tracerGeo: new THREE.CylinderGeometry(0.014, 0.008, 1.0, 5),
+        tracerSniperGeo: new THREE.CylinderGeometry(0.022, 0.012, 1.0, 6),
+        tracerMatDefault: new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 }),
+        tracerMatSniper: new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.92 }),
+        dustGeo: new THREE.SphereGeometry(0.08, 6, 6),
+        dustMat: new THREE.MeshBasicMaterial({ color: 0x9ca3af, transparent: true, opacity: 0.52, depthWrite: false }),
+        chipGeo: new THREE.DodecahedronGeometry(0.035, 0),
+        // V14 2B: head/body particles from the preserved original VFX candidate.
+        bloodDropGeo: new THREE.SphereGeometry(0.026, 6, 6),
+        matBloodBody: new THREE.MeshBasicMaterial({ color: 0x991b1b }),
+        matBloodHead: new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
+        chipMat: new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 }),
+        sparkGeo: new THREE.BoxGeometry(0.012, 0.012, 0.14),
+        sparkHotMat: new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.95 }),
+        sparkWarmMat: new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.90 }),
+        metalFlashGeo: new THREE.SphereGeometry(0.075, 6, 6),
+        metalFlashMat: new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85, depthWrite: false }),
+        markGeo: new THREE.CircleGeometry(0.065, 8),
+        markConcreteMat: new THREE.MeshBasicMaterial({ color: 0x18181b, transparent: true, opacity: 0.72, depthWrite: false }),
+        markMetalMat: new THREE.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.78, depthWrite: false }),
+        casingGeo: new THREE.CylinderGeometry(0.0045, 0.0045, 0.022, 6),
+        casingMat: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.9 })
+      };
+
+      // V272–V273: seven fictional game VFX silhouettes, packed into one shared atlas.
+      // Values are visual design choices, not physical firearm specifications.
+      const V273_FLASH_PROFILES=Object.freeze({
+        hk416:     {tile:0,form:'taper',  length:.145,width:.077,planes:2,cap:.048,hot:.94,green:118,blue:27,opacity:.91,life:.048,light:1.25,roll:.19,fade:1.00},
+        mp7:       {tile:1,form:'compact',length:.090,width:.061,planes:2,cap:.041,hot:.86,green:139,blue:47,opacity:.88,life:.039,light:.88,roll:.14,fade:1.15},
+        mrad:      {tile:2,form:'needle', length:.183,width:.050,planes:2,cap:.035,hot:1.0,green:151,blue:62,opacity:.94,life:.055,light:1.60,roll:.10,fade:1.20},
+        minimi:    {tile:3,form:'petals', length:.137,width:.124,planes:3,cap:.078,hot:.87,green:96,blue:18,opacity:.91,life:.052,light:1.40,roll:.25,fade:.86},
+        p320:      {tile:4,form:'round',  length:.066,width:.048,planes:2,cap:.033,hot:.83,green:134,blue:36,opacity:.86,life:.034,light:.70,roll:.11,fade:1.35},
+        glock18c:  {tile:5,form:'split',  length:.078,width:.056,planes:2,cap:.034,hot:.90,green:113,blue:28,opacity:.87,life:.037,light:.78,roll:.20,fade:1.22},
+        // FO_MILIS03_BEGIN separate silhouettes, shared seven-tile V273 atlas.
+        akm:       {tile:0,form:'taper',length:.159,width:.085,planes:2,cap:.054,hot:.91,green:111,blue:25,opacity:.92,life:.051,light:1.24,roll:.21,fade:1.02},
+        uzi:       {tile:1,form:'compact',length:.077,width:.055,planes:2,cap:.035,hot:.86,green:148,blue:51,opacity:.86,life:.035,light:.79,roll:.15,fade:1.20},
+        svd:       {tile:2,form:'needle',length:.190,width:.059,planes:2,cap:.041,hot:.97,green:155,blue:60,opacity:.92,life:.051,light:1.56,roll:.11,fade:1.14},
+        pkm:       {tile:3,form:'petals',length:.167,width:.125,planes:3,cap:.076,hot:.95,green:99,blue:24,opacity:.90,life:.050,light:1.38,roll:.21,fade:.92},
+        tt33:      {tile:4,form:'round',length:.073,width:.050,planes:2,cap:.034,hot:.87,green:133,blue:38,opacity:.88,life:.034,light:.75,roll:.11,fade:1.31},
+        rpg7:      {tile:6,form:'bloom',length:.176,width:.163,planes:3,cap:.105,hot:.95,green:105,blue:25,opacity:.90,life:.057,light:1.67,roll:.07,fade:.97},
+        // FO_MILIS03_END separate silhouettes
+        carlgustaf:{tile:6,form:'bloom',  length:.195,width:.148,planes:3,cap:.095,hot:.96,green:104,blue:22,opacity:.90,life:.060,light:1.75,roll:.08,fade:.95}
+      });
+      // FO_V339_BEGIN profiles
+      // Preserve the user's V338 flash changes; no viewmodel size adjustments.
+      Object.assign(V273_FLASH_PROFILES.mrad,{length:.204,width:.058,cap:.039,green:154,blue:66,opacity:.90,life:.049,light:1.48,roll:.09,fade:1.26});
+      Object.assign(V273_FLASH_PROFILES.minimi,{length:.190,width:.116,planes:3,cap:.075,hot:.94,green:101,blue:20,opacity:.91,life:.052,light:1.48,roll:.20,fade:1.02});
+      Object.assign(V273_FLASH_PROFILES.p320,{length:.074,width:.054,cap:.036,hot:.86,green:138,blue:38,opacity:.89,life:.036,light:.76,roll:.10,fade:1.30});
+      Object.assign(V273_FLASH_PROFILES.glock18c,{length:.086,width:.061,cap:.036,hot:.92,green:118,blue:30,opacity:.89,life:.038,light:.82,roll:.18,fade:1.18});
+      // The player's flash must survive until one renderer submission, even when several simulation steps occur first.
+      let v339FlashPending=false;
+      function foV339AcknowledgePlayerFlash(){v339FlashPending=false;}
+      // FO_V339_END profiles
+      let V273_MUZZLE_ASSETS=null;
+      let v271PlayerFlash=null,v271FlashLeft=0,v271FlashSequence=0;
+      const v271LightPosition=new THREE.Vector3();
+      const v273Clamp=x=>Math.max(0,Math.min(1,x));
+      function v273Profile(id,category){
+        return V273_FLASH_PROFILES[id]||V273_FLASH_PROFILES[
+          ({smg:'mp7',sniper:'mrad',lmg:'minimi',pistol:'p320',rocket:'carlgustaf'})[category]||'hk416'];
+      }
+      function getV273MuzzleAssets(){
+        if(V273_MUZZLE_ASSETS)return V273_MUZZLE_ASSETS;
+        const width=128,tileH=64,height=512,data=new Uint8Array(width*height*4);
+        const smooth=x=>{x=v273Clamp(x);return x*x*(3-2*x);};
+        const hump=(x,c,w)=>Math.exp(-(((x-c)/w)**2));
+        for(const p of Object.values(V273_FLASH_PROFILES)){
+          for(let y=1;y<tileH-1;y++)for(let x=1;x<width-1;x++){
+            const u=(x+.5)/width,v=(y+.5)/tileH*2-1;
+            let shape=.1,center=0,outerBias=1;
+            switch(p.form){
+              case 'taper':shape=.10+.83*hump(u,.27,.29);break;
+              case 'compact':shape=.14+.76*hump(u,.39,.23);break;
+              case 'needle':shape=.09+.63*hump(u,.19,.22)+.12*hump(u,.55,.28);break;
+              case 'petals':shape=.16+.66*hump(u,.28,.25)+.15*hump(u,.68,.15);center=.055*Math.sin(u*23);outerBias=.80+.20*Math.sin(u*34)**2;break;
+              case 'round':shape=.09+.81*hump(u,.43,.25);break;
+              case 'split':shape=.12+.72*hump(u,.25,.22)+.18*hump(u,.69,.14);center=.04*Math.sin(u*25);break;
+              case 'bloom':shape=.20+.77*hump(u,.35,.31);outerBias=.82+.18*Math.sin(u*26)**2;break;
+            }
+            const d=Math.abs(v-center)/Math.max(.035,shape);
+            const envelope=smooth(u/.055)*smooth((1-u)/.19);
+            const outer=envelope*Math.exp(-2.6*d*d)*smooth((1.13-d)/.35)*outerBias;
+            const inner=envelope*Math.exp(-15*d*d)*smooth((.88-u)/.40);
+            const hot=v273Clamp(inner*p.hot*1.5),i=((p.tile*tileH+y)*width+x)*4;
+            data[i]=255;data[i+1]=Math.round(p.green+(255-p.green)*hot);
+            data[i+2]=Math.round(p.blue+(255-p.blue)*hot);
+            data[i+3]=Math.round(255*v273Clamp(.77*outer+.55*inner));
+          }
+        }
+        // Eighth tile: circular front-facing core, not a stretched side texture.
+        for(let y=1;y<tileH-1;y++)for(let x=1;x<width-1;x++){
+          const r=Math.hypot((x+.5)/width*2-1,(y+.5)/tileH*2-1);
+          const a=smooth((1-r)/.55)*Math.exp(-2.1*r*r),h=Math.exp(-8*r*r);
+          const i=((7*tileH+y)*width+x)*4;
+          data[i]=255;data[i+1]=Math.round(132+123*h);
+          data[i+2]=Math.round(28+227*h);data[i+3]=Math.round(220*a);
+        }
+        const map=new THREE.DataTexture(data,width,height,THREE.RGBAFormat);
+        map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearFilter;
+        map.generateMipmaps=false;map.needsUpdate=true;
+        const geometries=new Map();
+        const uvTile=(tile,u,v)=>[(1+u*(width-2))/width,(tile*tileH+1+v*(tileH-2))/height];
+        for(const [id,p] of Object.entries(V273_FLASH_PROFILES)){
+          const pos=[],uv=[],idx=[];
+          const quad=(points,tile)=>{
+            const base=pos.length/3;
+            for(const q of points)pos.push(...q);
+            for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]])uv.push(...uvTile(tile,u,v));
+            idx.push(base,base+1,base+2,base,base+2,base+3);
+          };
+          for(let i=0;i<p.planes;i++){
+            const angle=i*Math.PI/p.planes,px=Math.cos(angle)*p.width*.5,py=Math.sin(angle)*p.width*.5;
+            quad([[-px,-py,0],[-px,-py,p.length],[px,py,p.length],[px,py,0]],p.tile);
+          }
+          const r=p.cap*.5,z=p.length*.18;
+          quad([[-r,-r,z],[r,-r,z],[r,r,z],[-r,r,z]],7);
+          const g=new THREE.BufferGeometry();
+          g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+          g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+          g.computeBoundingSphere();g.userData.v271Muzzle=true;g.userData.v273Profile=id;
+          geometries.set(p,g);
+        }
+        const material=new THREE.MeshBasicMaterial({map,color:0xffffff,transparent:true,
+          opacity:.88,side:THREE.DoubleSide,depthWrite:false,depthTest:true,toneMapped:false});
+        V273_MUZZLE_ASSETS={map,geometries,material};return V273_MUZZLE_ASSETS;
+      }

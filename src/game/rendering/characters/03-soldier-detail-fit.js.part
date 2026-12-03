@@ -1,0 +1,148 @@
+        // V110: two-segment visual arm fitting, with a stable elbow bend plane.
+        if(arms.length===2&&typeof arms[0].fore.quaternion?.setFromUnitVectors==='function'){
+          const axis=new THREE.Vector3(0,1,0),direction=new THREE.Vector3(),line=new THREE.Vector3(),bend=new THREE.Vector3();
+          const fitSegment=(mesh,a,b,nominal)=>{
+            mesh.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
+            direction.subVectors(a,b);
+            const length=direction.length();
+            mesh.scale.y=length/nominal;
+            if(length>.0001)mesh.quaternion.setFromUnitVectors(axis,direction.normalize());
+          };
+          model.updateVisualGrip=(pitch,reload=0,reloadTarget=null)=>{
+            if(!Number.isFinite(pitch))return;
+            reload=Math.max(0,Math.min(1,reload||0));
+            const wpos=model.weaponPivot.position;
+            const gripKey=[pitch,reload,wpos.x,wpos.y,wpos.z,reloadTarget?.x,reloadTarget?.y,reloadTarget?.z].join(':');
+            if(model.lastVisualGripPitch===gripKey)return;
+            model.lastVisualGripPitch=gripKey;
+            const c=Math.cos(pitch),s=Math.sin(pitch),w=model.weaponPivot.position;
+            for(const arm of arms){
+              const p=arm.rest;
+              arm.hand.position.set(w.x+p.x,w.y+c*p.y-s*p.z,w.z+s*p.y+c*p.z);
+              if(arm.left&&reload>0){
+                // The support glove travels to the magazine well, not through the torso.
+                const target=reloadTarget||{x:-.044,y:-.105,z:.105};
+                arm.hand.position.x+=(w.x+target.x-arm.hand.position.x)*reload;
+                arm.hand.position.y+=(w.y+c*target.y-s*target.z-arm.hand.position.y)*reload;
+                arm.hand.position.z+=(w.z+s*target.y+c*target.z-arm.hand.position.z)*reload;
+              }
+              arm.hand.rotation.set(pitch+(arm.left?-.10:-.28),arm.left?.11:-.09,arm.left?.16:-.12);
+              const a=arm.shoulder.position,e=arm.elbow.position,h=arm.hand.position;
+              line.subVectors(h,a);
+              const dist=Math.max(.001,line.length());line.multiplyScalar(1/dist);
+              const total=Math.max(.42,dist+.018),u=total*.515,v=total*.485;
+              const along=(u*u-v*v+dist*dist)/(2*dist);
+              const radius=Math.sqrt(Math.max(0,u*u-along*along));
+              bend.set(arm.restElbow.x-a.x,arm.restElbow.y-a.y,arm.restElbow.z-a.z);
+              bend.addScaledVector(line,-bend.dot(line));
+              if(bend.lengthSq()<1e-8){
+                bend.set(arm.left?-1:1,-.4,0);bend.addScaledVector(line,-bend.dot(line));
+              }
+              bend.normalize();
+              e.copy(a).addScaledVector(line,along).addScaledVector(bend,radius);
+              fitSegment(arm.upperArm,a,e,.24);fitSegment(arm.fore,e,h,.23);
+              // Team armband stays on the actual upper arm through every pose.
+              if(arm.band){
+                arm.band.position.copy(a).lerp(e,.38);
+                arm.band.quaternion.copy(arm.upperArm.quaternion);
+                arm.band.scale.y=arm.upperArm.scale.y;
+              }
+            }
+          };
+          model.updateVisualGrip(0);
+        }
+        if(!G.v109)G.v109=new Map();
+        // V104: combine static detail meshes by material within each existing animated pivot.
+        // Geometry is cached per role/team/pivot. No skeleton, visible muzzle or hitbox changes.
+        if(!G.v104)G.v104=new Map();
+        // V171–V176: integrate accessory silhouettes with the existing carrier and joints.
+        // Before batching: geometry and fit changes do not increase mesh count.
+        if(typeof H.rounded==='function'&&typeof approved.belt.getAttribute==='function'){
+          if(!G.v176)G.v176=new Map();
+          const mold=(key,source,transform)=>{
+            if(!G.v176.has(key)){
+              const g=source.clone(),p=g.getAttribute('position');
+              for(let i=0;i<p.count;i++)p.setXYZ(i,...transform(p.getX(i),p.getY(i),p.getZ(i)));
+              p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();G.v176.set(key,g);
+            }
+            return G.v176.get(key);
+          };
+          const belt=model.root.children.find(n=>geomOf(n)===approved.belt);
+          if(belt){
+            belt.geometry=mold('belt',H.rounded(.34,.055,.23,.018),(x,y,z)=>[x,y,z*(1-.06*Math.abs(x)/.17)]);
+            belt.userData.v176Equipment='belt';
+          }
+          for(const n of model.upperBody.children){
+            const g=n.geometry;
+            if(g===H.shapes.get(approved.magPouch)||g===H.shapes.get(approved.adminPouch)){
+              const key=g===H.shapes.get(approved.magPouch)?'pouch':'admin';
+              n.geometry=mold(key,g,(x,y,z)=>{
+                const w=key==='pouch'?.034:.075,h=key==='pouch'?.063:.038;
+                const fullness=Math.max(0,1-(x/w)**2)*Math.max(0,1-(y/h)**2);
+                return [x*(1-.055*Math.max(0,y/h)),y,z+Math.max(0,z/.023)*fullness*.005];
+              });
+              n.userData.v176Equipment=key;
+            }
+          }
+          for(const knee of [model.leftKnee,model.rightKnee]){
+            const pad=knee.children.find(n=>n.geometry===H.shapes.get(approved.kneePad));
+            if(pad){
+              pad.geometry=mold('kneepad',pad.geometry,(x,y,z)=>[x*(1-.14*Math.abs(y)/.048),y,z-.006*(Math.abs(x)/.044)**2]);
+              pad.userData.v176Equipment='kneepad';
+            }
+          }
+          for(const arm of arms){
+            arm.hand.geometry=mold('glove',arm.hand.geometry,(x,y,z)=>foVisual04Extremity('palm',x,y,z));
+            arm.hand.userData.v176Equipment='glove';
+          }
+          // V171/V173: align existing side webbing and shoulder straps with the carrier width.
+          for(const n of rig.children){
+            if(Math.abs(n.position.x)>.10&&Math.abs(n.position.x)<.19){
+              n.position.x*=vestProfile[0];
+              if(n.position.y>.34)n.position.z*=vestProfile[2];
+            }
+          }
+        }
+        // V177–V182: readable class identity through existing silhouette, not bright extra markers.
+        const roleArt={
+          assault:{torso:[1.025,1,1.02],pouch:[1,1,1],kit:[1,1,1]},
+          medic:{torso:[.985,1,.98],pouch:[.94,.94,.91],kit:[.98,1,.97]},
+          engineer:{torso:[1.015,1,1.02],pouch:[1.03,1.02,1.06],kit:[1.025,1,1.04]},
+          sniper:{torso:[.96,1,.96],pouch:[.92,.95,.85],kit:[.94,1,.96]},
+          heavy:{torso:[1.055,1,1.045],pouch:[1.04,1.025,1.10],kit:[1.08,1,1.06]}
+        }[classId]||{torso:[1,1,1],pouch:[1,1,1],kit:[1,1,1]};
+        if(G.v176){
+          for(const n of model.upperBody.children){
+            if(n.name==='v105_role_vest'){
+              n.scale.x*=roleArt.torso[0];n.scale.z*=roleArt.torso[2];
+            }
+            if(['pouch','admin'].includes(n.userData?.v176Equipment)){
+              n.scale.x*=roleArt.pouch[0];n.scale.y*=roleArt.pouch[1];n.scale.z*=roleArt.pouch[2];
+              n.position.x*=roleArt.torso[0];
+            }
+            if(n.geometry===H.shapes.get(approved.heavyShoulder)){
+              n.scale.x*=roleArt.kit[0];n.scale.z*=roleArt.kit[2];
+            }
+            if(geomOf(n)===approved.sniperCape){
+              n.scale.x*=.96;n.scale.z*=1.08;
+            }
+          }
+          // Rear and side pieces of the existing carrier stay proportional to the role.
+          for(const n of rig.children){
+            if(n.position.z<-.10){n.position.x*=roleArt.kit[0];n.scale.x*=roleArt.kit[0];}
+          }
+        }
+        const groups=[face,rig,...[model.leftHip,model.rightHip,model.leftKnee,model.rightKnee].map(p=>p.children.find(c=>String(c.name).startsWith('v99_'))),...arms.map(a=>a.glove),closeFace,closeRig,...footOverlays.map(a=>a.group)];
+        const buildBatches=group=>{
+          const buckets=new Map();
+          for(const m of group.children){
+            if(!m.geometry||typeof m.geometry.getAttribute!=='function'||typeof m.updateMatrix!=='function')return null;
+            const p=m.geometry.getAttribute('position'),n=m.geometry.getAttribute('normal'),uv=m.geometry.getAttribute('uv');
+            if(!p||!n||!uv)return null;
+            if(!buckets.has(m.material))buckets.set(m.material,[]);
+            buckets.get(m.material).push(m);
+          }
+          const batches=[];
+          for(const [material,meshes] of buckets){
+            let vertexCount=0,indexCount=0;
+            for(const m of meshes){const geo=m.geometry;vertexCount+=geo.getAttribute('position').count;indexCount+=geo.index?geo.index.count:geo.getAttribute('position').count;}

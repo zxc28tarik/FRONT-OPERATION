@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const profile = process.env.FO_BROWSER_SMOKE_PROFILE || 'full';
+if (!['full','class-ui'].includes(profile)) throw Error('Unknown smoke profile: '+profile);
 const output = path.resolve('test-artifacts/front-operation-browser');
 fs.mkdirSync(output, { recursive: true });
 const errors = [];
@@ -45,13 +47,20 @@ async function test(label, fn) {
 async function screenshot(name) {
   await page.screenshot({ path: path.join(output, name + '.png'), fullPage: true, animations: 'disabled' });
 }
-async function changeClass(role) {
-  await page.keyboard.press('b');
-  await page.waitForFunction(() => !document.getElementById('menu-overlay').classList.contains('hidden'));
+async function startClassMatch(role, expectedBadge) {
+  // A running match queues class selection for the NEXT life; it does not
+  // replace the current class. Use a fresh initial deployment for class UI QA.
   await page.evaluate(() => { if (document.pointerLockElement) document.exitPointerLock(); });
+  await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'load', timeout: 80000 });
+  await page.waitForFunction(() => window.THREE &&
+    !document.getElementById('menu-overlay').classList.contains('hidden'),
+    null, { timeout: 60000 });
   await page.locator('.class-card[data-class="' + role + '"]').click();
   await page.locator('#btn-deploy').click();
-  await page.waitForFunction(() => document.getElementById('menu-overlay').classList.contains('hidden'));
+  await page.waitForFunction(expected => {
+    return document.getElementById('menu-overlay').classList.contains('hidden') &&
+      document.getElementById('hud-class-badge').textContent.trim() === expected;
+  }, expectedBadge, { timeout: 15000 });
 }
 
 try {
@@ -117,6 +126,7 @@ try {
     return { blueCount, redCount, timer: await page.locator('#match-timer').textContent() };
   });
 
+  if (profile === 'full') {
   await test('V38 live squad roles and V35 bot distribution', async () => {
     const state = await page.evaluate(() => window.__frontOperationAiQaSnapshot?.());
     if (!state) throw Error('Local Chromium AI test snapshot missing');
@@ -226,8 +236,31 @@ try {
     };
   });
 
+  } else {
+    console.log('DIAGNOSTIC PROFILE: AI telemetry cases omitted; not a full smoke acceptance');
+  }
+
+  await test('class selection queues for next life without replacing current class', async () => {
+    await startClassMatch('assault', 'ASSAULT');
+    await page.keyboard.press('b');
+    await page.waitForFunction(() => !document.getElementById('menu-overlay').classList.contains('hidden'));
+    const subtitle = await page.locator('#menu-subtitle').textContent();
+    if (!subtitle.includes('bir sonraki doğuşta')) throw Error('Next-life class selection rule missing');
+    await page.evaluate(() => { if (document.pointerLockElement) document.exitPointerLock(); });
+    await page.locator('.class-card[data-class="medic"]').click();
+    await page.locator('#btn-deploy').click();
+    await page.waitForFunction(() => document.getElementById('menu-overlay').classList.contains('hidden'));
+    const badge = await page.locator('#hud-class-badge').textContent();
+    if (badge.trim() !== 'ASSAULT') throw Error('Current class changed before next life');
+    await page.keyboard.press('b');
+    await page.waitForFunction(() => !document.getElementById('menu-overlay').classList.contains('hidden'));
+    const selected = await page.locator('.class-card[data-class="medic"]').getAttribute('aria-selected');
+    if (selected !== 'true') throw Error('Queued class choice not retained in menu');
+    return { currentClass: badge.trim(), queuedClass: 'medic' };
+  });
+
   await test('sniper class and MRAD scope', async () => {
-    await changeClass('sniper');
+    await startClassMatch('sniper', 'SNIPER');
     await page.mouse.click(700, 440, { button: 'right' });
     await delay(300);
     const scope = await page.locator('#sniper-scope').evaluate(el => getComputedStyle(el).display);
@@ -237,7 +270,7 @@ try {
   });
 
   await test('FPV drone deployment HUD and recall', async () => {
-    await changeClass('engineer');
+    await startClassMatch('engineer', 'DRONE OPERATOR');
     await page.keyboard.press('4');
     await delay(200);
     await page.mouse.click(700, 440, { button: 'left' });
@@ -261,6 +294,7 @@ try {
   fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({
     version: 'FRONT OPERATION V25 + V11 approved model details',
     browser: 'Chromium headless / software WebGL',
+    profile,
     results, pageErrors: errors, consoleErrors: events
   }, null, 2));
   try { await browser?.close(); } catch (ignored) {}

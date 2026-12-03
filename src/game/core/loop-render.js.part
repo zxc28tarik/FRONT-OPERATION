@@ -1,0 +1,79 @@
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const {rawDt,active,budget,renderDt}=foFrameClock.beginFrame(now,{
+          hidden:document.hidden,started:matchState.started,ended:matchState.ended,paused:foMenuState.paused
+        });
+        if(!active||!player.alive)clearV271PlayerFlash();
+        if(active){
+          recordBotFrameTiming(rawDt);
+          for(let sub=0;sub<budget.count&&!matchState.ended&&!foMenuState.paused;sub++){
+            const dt=budget.dt,clockDt=dt;
+            const sampleBefore=foExperienceSample?{alive:player.alive,drone:droneSystem.isPlayerControlling(),hp:player.hp,kills:player.kills,deaths:player.deaths}:null;
+            if(player.alive)updateV273PlayerFlash(dt);
+            else clearV271PlayerFlash();
+            matchState.timeRemaining = Math.max(0, matchState.timeRemaining - clockDt);
+            if (matchState.timeRemaining <= 0 && !foSingleLife()) {
+              const winner = matchState.scoreBlue > matchState.scoreRed ? 'blue' : (matchState.scoreRed > matchState.scoreBlue ? 'red' : 'draw');
+              endMatch(winner);break;
+            }
+            updatePlayer(dt);
+            droneSystem.update(dt);
+            updateBots(dt);
+            updateEntitiesAndFX(dt);
+            updateFoBomb(dt,clockDt);
+            updateFoRescue(dt);
+            if(sampleBefore){
+              const objective=matchState.mode==='bomb'?foBomb.actor==='player'&&foBomb.progress>0:matchState.mode==='rescue'&&foRescue.captives.some(p=>p.actor==='player'||p.carrier==='player');
+              const event=objective||player.hp!==sampleBefore.hp||player.kills!==sampleBefore.kills||player.deaths!==sampleBefore.deaths;
+              foSampleExperience(foExperienceSample,dt,sampleBefore.alive,sampleBefore.drone,objective,event);
+            }
+            foFrameClock.advanceHud(dt);
+          }
+          if(matchState.ended||foMenuState.paused)foFrameClock.clearDebt();
+          const displayedTime=matchState.mode==='bomb'&&foBomb.phase==='planted'?foBomb.seconds:matchState.timeRemaining;
+          const mins=Math.floor(displayedTime/60),secs=Math.floor(displayedTime%60);
+          document.getElementById('match-timer').textContent = formatClockParts(mins,secs);
+      // FO_G320_BEGIN frame
+          // Sync after simulation's objective text and timer updates, before drawing.
+          if(matchState.mode==='bomb')foG320SyncModePresentation(matchState,foBomb,FO_BOMB_RULES,MATCH_TARGET_SCORE,player,bots,foSpectator,document,foObjectiveUiContext());
+      // FO_G320_END frame
+      // FO_G324_BEGIN frame
+          if(matchState.mode==='rescue'||(matchState.mode==='bomb'&&matchState.ended))foG324SyncModePresentation(matchState,foRescue,FO_RESCUE_RULES,player,foSpectator,document,foBomb,foObjectiveUiContext());
+      // FO_G324_END frame
+          if(foFrameClock.consumeHudSync()){updateHUD();renderRadar();}
+        }
+
+        // V287: isolate presentation transforms from simulation and all aim queries.
+        try{
+          // FO_V339_BEGIN pre-render
+          if(!active||matchState.ended||foMenuState.paused||!player.alive)clearV271PlayerFlash();
+          // FO_V339_END pre-render
+          if(matchState.started&&!matchState.ended&&!foMenuState.paused&&!droneSystem.isPlayerControlling())
+            beginV287RenderPose(vmRefs,player,renderDt,!!v271PlayerFlash?.visible);
+          else if(vmRefs.v287Pose)vmRefs.v287Pose.sprint=0;
+          if(matchState.started)beginFoC295Render(bots,camera);
+      // FO_F316_BEGIN render
+          if(matchState.started)foF316BeginEquipmentRender(player,vmRefs,activeMedkits,droneSystem);
+      // FO_F316_END render
+          // FO_V343_BEGIN blast-render
+          if(!document.hidden)foV343RenderBlasts(foMenuState.paused?0:renderDt);
+          // FO_V343_END blast-render
+          renderer.render(scene, camera);
+        // FO_V339_BEGIN render-ack
+          foV339AcknowledgePlayerFlash();
+        // FO_V339_END render-ack
+        }finally{
+      // FO_F316_BEGIN restore
+          foF316RestoreEquipmentRender();
+      // FO_F316_END restore
+          restoreFoC295Render();
+          restoreV287RenderPose(vmRefs);
+        }
+      }
+
+      window.onload = function () {
+        try{
+        initializeGame({scene,buildMarienCQCMap,validateGroundNavEdges,FO_MAPS,captureFoMap,refreshFoModeUi,droneSystem,initPlayerLoadout,initBots,updateHUD,renderRadar,foFrameClock,scheduleFrame:()=>requestAnimationFrame(animate)});
+        }catch(error){console.error('Game initialization failed',error);foShowBootFailure('Oyun başlatılırken hata oluştu. Tekrar dene.');}
+      };
+    })();

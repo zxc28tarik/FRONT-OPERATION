@@ -1,0 +1,468 @@
+      function startReload() {
+        if (!player.alive || player.reloading) return;
+        if (droneSystem.isPlayerControlling()) return;
+        const w = getCurrentWeapon();
+        if (!w || w.reloadTime <= 0) return;
+        const ammo = player.ammoState[w.id];
+        if (!ammo || ammo.mag >= w.magSize || ammo.reserve <= 0) return;
+
+        foReloadCancelUntil=0;
+        player.reloading = true;
+        player.reloadTimer = w.reloadTime;
+        player.reloadDuration = w.reloadTime;
+        player.reloadStageTriggered = { mid: false, end: false };
+        player.ads = false;
+        player.scopeStage = 0;
+        updateSniperScopeUI();
+        document.getElementById('reload-indicator').textContent=foReloadUiText(player,performance.now(),foReloadCancelUntil);
+        document.getElementById('reload-indicator').classList.remove('hidden');
+        sound.playReloadStage('out');
+      }
+
+      function foRollUiText(actor,drone){
+        if(!actor.alive||drone)return 'DAYANIKLILIK';
+        return actor.rollTimer>0?'TAKLA · HAREKETTE':!actor.grounded?'TAKLA · YERE İN':actor.sp<25?'TAKLA · ENERJİ YETERSİZ':'DAYANIKLILIK · TAKLA HAZIR';
+      }
+      function triggerCombatRoll(dir) {
+        if (!player.alive || player.rollTimer > 0 || !player.grounded || player.sp < 25) return;
+        if (droneSystem.isPlayerControlling()) return;
+        player.sp = Math.max(0, player.sp - 25);
+        player.rollTimer = 0.42;
+        player.rollDir = dir;
+        player.ads = false;
+        player.scopeStage = 0;
+        updateSniperScopeUI();
+        sound.playRoll();
+      }
+
+      // Bomb-only spectator state. No player position, ammo or life mutation.
+      const foSpectator={mode:'follow',targetId:null,pos:new THREE.Vector3(),yaw:0,pitch:0};
+      function isFoSpectating(){
+        return matchState.started&&!matchState.ended&&foSingleLife()&&!player.alive;
+      }
+      function foSpectatorTeam(){return bots.filter(b=>b.alive&&b.team===player.team);}
+      function selectFoSpectatorTarget(delta=0){
+        const live=foSpectatorTeam();
+        const current=live.findIndex(b=>b.id===foSpectator.targetId);
+        const next=current<0?0:(current+delta+live.length)%live.length;
+        const target=live[next]||null;
+        foSpectator.targetId=target?target.id:null;
+        return target;
+      }
+      function setFoSpectatorMode(mode){
+        foSpectator.mode=mode==='free'?'free':'follow';
+        foSpectator.pos.copy(camera.position);
+        foSpectator.yaw=camera.rotation.y;foSpectator.pitch=camera.rotation.x;
+        if(foSpectator.mode==='follow'&&!selectFoSpectatorTarget())foSpectator.mode='free';
+      }
+      function startFoSpectator(){
+        if(!isFoSpectating())return;
+        foSpectator.targetId=null;setFoSpectatorMode('follow');
+        foInputButtons.left=false;foInputButtons.right=false;
+        document.getElementById('respawn-overlay').classList.add('hidden');
+        document.getElementById('respawn-countdown').textContent='TEK CAN';
+        document.getElementById('fo-spectator-hud').classList.remove('hidden');
+        document.body.classList.add('fo-spectating');
+        viewmodelGroup.visible=false;
+      }
+      function stopFoSpectator(){
+        foSpectator.targetId=null;foSpectator.mode='follow';
+        document.body.classList.remove('fo-spectating');
+        document.getElementById('fo-spectator-hud').classList.add('hidden');
+        viewmodelGroup.visible=true;
+      }
+      function foSpectatorNameText(bot,classes){
+        const label=classes[bot.classId]?.name||'';
+        return 'İZLENİYOR • '+bot.name+(label?' · '+label:'')+' · '+Math.max(0,Math.ceil(bot.hp))+' HP';
+      }
+      function updateFoSpectator(dt){
+        if(!isFoSpectating())return;
+        if(!document.body.classList.contains('fo-spectating'))startFoSpectator();
+        const name=document.getElementById('fo-spectator-name');
+        if(foSpectator.mode==='follow'){
+          const bot=selectFoSpectatorTarget();
+          if(!bot){setFoSpectatorMode('free');}
+          else{
+            // Third-person tracking, shortened by solid surfaces to avoid
+            // placing the eye behind a wall. Follow teammates only.
+            const yaw=bot.upperYaw,eye=new THREE.Vector3(bot.pos.x,bot.pos.y+1.65-bot.crouchAmt*.32,bot.pos.z);
+            const back=new THREE.Vector3(-Math.sin(yaw)*3.4,1.25,-Math.cos(yaw)*3.4);
+            let desired=eye.clone();
+            for(let n=1;n<=12;n++){
+              const p=eye.clone().addScaledVector(back,n/12);
+              if(!hasLineOfSight(eye,p))break;desired=p;
+            }
+            camera.position.copy(desired);
+            camera.lookAt(eye.clone().add(new THREE.Vector3(Math.sin(yaw)*5,0,Math.cos(yaw)*5)));
+            name.textContent=foSpectatorNameText(bot,CLASSES);
+            return;
+          }
+        }
+        const yaw=foSpectator.yaw,pitch=foSpectator.pitch;
+        const forward=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+        const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+        const motion=new THREE.Vector3();
+        motion.addScaledVector(forward,(keys.KeyW?1:0)-(keys.KeyS?1:0));
+        motion.addScaledVector(right,(keys.KeyD?1:0)-(keys.KeyA?1:0));
+        motion.y+=(keys.Space?1:0)-(keys.ControlLeft||keys.ControlRight?1:0);
+        if(motion.lengthSq()>0)motion.normalize().multiplyScalar(dt*(keys.ShiftLeft?15:8));
+        foSpectator.pos.add(motion);
+        foSpectator.pos.x=Math.max(-foWorldX(38.8),Math.min(foWorldX(38.8),foSpectator.pos.x));
+        foSpectator.pos.y=Math.max(.8,Math.min(19,foSpectator.pos.y));
+        foSpectator.pos.z=Math.max(-foWorldZ(59.6),Math.min(foWorldZ(59.6),foSpectator.pos.z));
+        camera.position.copy(foSpectator.pos);camera.rotation.set(pitch,yaw,0);
+        name.textContent='SERBEST KAMERA';
+      }
+      function foResetLifeState(p){
+       for(const k of ['respawnTimer','fireCooldown','reloadTimer','reloadDuration','scopeStage','recoilResetTimer','sprintStopTimer','slideKick','knifeSwingTimer','rollTimer','rollDir','bobTimer','stepTimer','smoothMoveIntensity','recoilKickZ','recoilRotX','recoilVelPitch','recoilVelYaw','recoilRecoveryPitch','recoilRecoveryYaw','recoilRecoveryDelayTimer','consecutiveShots','fovKickCurrent','vmOffsetZ','vmOffsetY','vmRotX','vmRotY','vmRotZ','vmVelZ','vmVelY','vmVelRotX','vmVelRotY','vmVelRotZ','boltAnimTimer','switchAnim'])p[k]=0;
+       for(const k of ['crouching','sprinting','wasSprinting','ads','reloading'])p[k]=false;
+       p.grounded=true;p.spreadCurrent=.005;p.reloadStageTriggered={mid:false,end:false};
+      }
+
+      // RD-049: a queued class is consumed only at an actual respawn.
+      function foQueueNextClass(actor,classId,classes){
+        if(!classes[classId])return false;
+        actor.nextClassId=classId===actor.classId?null:classId;
+        return true;
+      }
+      function foConsumeNextClass(actor,classes){
+        if(actor.nextClassId&&classes[actor.nextClassId])actor.classId=actor.nextClassId;
+        actor.nextClassId=null;
+      }
+      function respawnPlayer() {
+        foConsumeNextClass(player,CLASSES);
+        if(document.body.classList.contains('fo-spectating'))stopFoSpectator();
+        droneSystem.onOperatorInterrupted('player');
+        droneSystem.grantLifeCharge('player');
+        player.alive = true;
+        player.hp = player.maxHp;
+        player.sp = player.maxSp;
+        player.pos.set(foWorldX((Math.random() - 0.5) * 14), 0, foWorldZ(player.team==='red'?-50:50));
+        player.vel.set(0, 0, 0);
+        player.yaw = player.team==='red'?Math.PI:0;
+        player.pitch = 0;
+        player.reloading = false;
+        player.ads = false;
+        player.scopeStage = 0;
+        foResetLifeState(player);
+        clearGameplayInputs();
+        clearV271PlayerFlash();
+        resetV278DamageFlash();
+        clearTimeout(damageDirTimeout);
+        document.getElementById('damage-dir').style.opacity='0';
+        camera.position.set(player.pos.x,player.pos.y+1.62,player.pos.z);
+        camera.rotation.set(0,player.yaw,0);
+        camera.fov=74;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+        initPlayerLoadout(player.classId);
+        document.getElementById('respawn-overlay').classList.add('hidden');
+        document.getElementById('reload-indicator').classList.add('hidden');
+        updateSniperScopeUI();
+        updateHUD();
+      }
+
+      const foKeyboardState=createKeyboardState();
+      const keys = foKeyboardState.keys;
+      const foInputButtons=createInputButtonState();
+
+      function updatePlayer(dt) {
+        if (!matchState.started || matchState.ended) return;
+
+        if (!player.alive) {
+          if (Math.abs(camera.fov - 74) > 0.1) {
+            camera.fov = 74;
+            camera.updateProjectionMatrix();
+          }
+          if (foSingleLife()) {
+            document.getElementById('respawn-countdown').textContent='TEK CAN';
+            updateFoSpectator(dt);
+            return;
+          }
+          camera.position.set(player.pos.x, player.pos.y + 0.72, player.pos.z);
+          camera.rotation.set(-0.22, player.yaw, 0.14);
+          player.respawnTimer -= dt;
+          document.getElementById('respawn-countdown').textContent = Math.max(0, player.respawnTimer).toFixed(1);
+          if (player.respawnTimer <= 0) {
+            respawnPlayer();
+          }
+          return;
+        }
+
+        if (droneSystem.isPlayerControlling()) {
+          player.sprinting = false;
+          player.crouching = false;
+          player.vel.set(0, 0, 0);
+          player.sp = Math.min(player.maxSp, player.sp + 14 * dt);
+          if (droneSystem.playerStandInMesh) {
+            droneSystem.playerStandInMesh.root.position.copy(player.pos);
+            droneSystem.playerStandInMesh.root.rotation.set(0, player.yaw + Math.PI, 0);
+          }
+          return;
+        }
+
+        if (player.fireCooldown > 0) player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+        if (player.knifeSwingTimer > 0) player.knifeSwingTimer = Math.max(0, player.knifeSwingTimer - dt);
+        if (player.boltAnimTimer > 0) player.boltAnimTimer = Math.max(0, player.boltAnimTimer - dt);
+        if (player.slideKick > 0) player.slideKick = Math.max(0, player.slideKick - dt * 8.5);
+        if (player.switchAnim > 0) player.switchAnim = Math.max(0, player.switchAnim - dt * 4.5);
+
+        const w = getCurrentWeapon();
+        if (foInputButtons.left && w && w.auto && player.fireCooldown <= 0 && !player.reloading) {
+          playerPrimaryAction();
+        }
+
+        if (player.reloading) {
+          player.reloadTimer -= dt;
+          const progress = 1 - Math.max(0, player.reloadTimer / Math.max(0.01, player.reloadDuration));
+          if (progress >= 0.52 && !player.reloadStageTriggered.mid) {
+            player.reloadStageTriggered.mid = true;
+            sound.playReloadStage('in');
+          }
+          if (progress >= 0.84 && !player.reloadStageTriggered.end) {
+            player.reloadStageTriggered.end = true;
+            sound.playReloadStage('bolt');
+          }
+          if (player.reloadTimer <= 0) {
+            player.reloading = false;
+            document.getElementById('reload-indicator').classList.add('hidden');
+            if (w) {
+              const ammo = player.ammoState[w.id];
+              const needed = w.magSize - ammo.mag;
+              const transfer = Math.min(needed, ammo.reserve);
+              ammo.mag += transfer;
+              ammo.reserve -= transfer;
+            }
+            updateHUD();
+          }
+        }
+
+        let moveForward = 0;
+        let moveRight = 0;
+        if (keys['KeyW']) moveForward += 1;
+        if (keys['KeyS']) moveForward -= 1;
+        if (keys['KeyD']) moveRight += 1;
+        if (keys['KeyA']) moveRight -= 1;
+
+        if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+          moveRight += foTouchState.touchMoveVec.x;
+          moveForward -= foTouchState.touchMoveVec.y;
+        }
+
+        const inputLen = Math.hypot(moveForward, moveRight);
+        if (inputLen > 1) {
+          moveForward /= inputLen;
+          moveRight /= inputLen;
+        }
+
+        player.crouching = !!keys['KeyC'] || !!keys['ControlLeft'];
+        const wantsSprint = (!!keys['ShiftLeft'] || !!keys['ShiftRight']) && moveForward > 0.2 && !player.crouching && !player.ads && !player.reloading;
+        if (wantsSprint && player.sp > 2) {
+          player.sprinting = true;
+          player.sp = Math.max(0, player.sp - 18 * dt);
+        } else {
+          player.sprinting = false;
+          player.sp = Math.min(player.maxSp, player.sp + (inputLen > 0.1 ? 11 : 17) * dt);
+        }
+
+        if (player.wasSprinting && !player.sprinting) {
+          player.sprintStopTimer = 0.22;
+        }
+        player.wasSprinting = player.sprinting;
+        if (player.sprintStopTimer > 0) {
+          player.sprintStopTimer = Math.max(0, player.sprintStopTimer - dt);
+        }
+
+        const forwardVec = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        const rightVec = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+        const baseSpeed = 6.4 * (w ? w.moveMult : 1.0);
+        const speedMult = player.crouching ? 0.56 : (player.ads ? 0.68 : (player.sprinting ? 1.38 : 1.0));
+
+        if (player.rollTimer > 0) {
+          player.rollTimer = Math.max(0, player.rollTimer - dt);
+          player.vel.x = rightVec.x * player.rollDir * 12.5;
+          player.vel.z = rightVec.z * player.rollDir * 12.5;
+        } else {
+          player.vel.x = (forwardVec.x * moveForward + rightVec.x * moveRight) * baseSpeed * speedMult;
+          player.vel.z = (forwardVec.z * moveForward + rightVec.z * moveRight) * baseSpeed * speedMult;
+        }
+
+        if (keys['Space'] && player.grounded && !player.crouching) {
+          player.vel.y = 7.4;
+          player.grounded = false;
+        }
+        player.vel.y -= 20.5 * dt;
+
+        player.pos.x += player.vel.x * dt;
+        player.pos.z += player.vel.z * dt;
+        player.pos.y += player.vel.y * dt;
+
+        resolveHorizontalCollision(player.pos, 0.42, player.crouching ? 1.15 : 1.72);
+
+        const floorY = getFloorHeightAt(player.pos.x, player.pos.z, player.pos.y);
+        if (player.pos.y <= floorY) {
+          player.pos.y = floorY;
+          player.vel.y = 0;
+          player.grounded = true;
+        } else {
+          player.grounded = false;
+        }
+
+        sound.setAcousticEnvironment(foListenerIndoor(foActiveMap,player.pos,player.crouching?1.12:1.62));
+
+        const targetEyeOffset = player.rollTimer > 0 ? 0.95 : (player.crouching ? 1.12 : 1.62);
+        const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+        player.smoothMoveIntensity += ((player.grounded ? Math.min(1, horizSpeed / 7.5) : 0) - player.smoothMoveIntensity) * Math.min(1, dt * 12);
+
+        if (player.grounded && horizSpeed > 1.2 && player.rollTimer <= 0) {
+          player.bobTimer += dt * (player.sprinting ? 14.5 : 10.2);
+          player.stepTimer -= dt * (player.sprinting ? 1.45 : 1.0);
+          if (player.stepTimer <= 0) {
+            player.stepTimer = 0.44;
+            sound.playStep(player.sprinting);
+            if (!player.crouching) {
+              emitBotNoise(player.team, player.pos,
+                player.sprinting ? 'sprint' : 'step', 'player');
+            }
+          }
+        } else {
+          player.bobTimer = 0;
+        }
+
+        const rp = w && w.recoilProfile ? w.recoilProfile : null;
+        if (rp) {
+          const d = rp.camDamping;
+          const expFactor = Math.exp(-d * dt);
+          const intFactor = (1 - expFactor) / d;
+
+          player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch + player.recoilVelPitch * intFactor));
+          player.yaw += player.recoilVelYaw * intFactor;
+          player.recoilVelPitch *= expFactor;
+          player.recoilVelYaw *= expFactor;
+
+          if (player.recoilRecoveryDelayTimer > 0) {
+            player.recoilRecoveryDelayTimer = Math.max(0, player.recoilRecoveryDelayTimer - dt);
+          } else if (!foInputButtons.left || player.fireCooldown <= 0) {
+            const recAlpha = 1 - Math.exp(-rp.recoverySpeed * dt);
+            const recPitchStep = player.recoilRecoveryPitch * recAlpha;
+            const recYawStep = player.recoilRecoveryYaw * recAlpha;
+            player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - recPitchStep));
+            player.yaw -= recYawStep;
+            player.recoilRecoveryPitch -= recPitchStep;
+            player.recoilRecoveryYaw -= recYawStep;
+          }
+        }
+
+        if (player.recoilResetTimer > 0) {
+          player.recoilResetTimer = Math.max(0, player.recoilResetTimer - dt);
+          if (player.recoilResetTimer <= 0) player.consecutiveShots = 0;
+        }
+
+        player.fovKickCurrent *= Math.exp(-14 * dt);
+
+        const targetFov = (w && w.category === 'sniper' && player.scopeStage > 0)
+          ? (player.scopeStage === 1 ? 24 : 10)
+          : (player.ads && w ? w.adsFov : 74) + player.fovKickCurrent;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 16);
+          camera.updateProjectionMatrix();
+        }
+
+        const bobY = player.ads ? 0 : Math.sin(player.bobTimer) * 0.028 * player.smoothMoveIntensity;
+        const bobX = player.ads ? 0 : Math.cos(player.bobTimer * 0.5) * 0.022 * player.smoothMoveIntensity;
+
+        camera.position.set(player.pos.x, player.pos.y + targetEyeOffset + bobY, player.pos.z);
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+        camera.rotation.z = player.rollTimer > 0 ? -player.rollDir * Math.sin((1 - player.rollTimer / 0.42) * Math.PI) * 0.42 : 0;
+
+        if (rp) {
+          const subSteps = Math.max(1, Math.min(8, Math.ceil(dt * 240)));
+          const subDt = dt / subSteps;
+          const k = rp.vmStiffness;
+          const c = rp.vmDamping;
+          for (let s = 0; s < subSteps; s++) {
+            player.vmVelZ += (-k * player.vmOffsetZ - c * player.vmVelZ) * subDt;
+            player.vmOffsetZ += player.vmVelZ * subDt;
+
+            player.vmVelY += (-k * player.vmOffsetY - c * player.vmVelY) * subDt;
+            player.vmOffsetY += player.vmVelY * subDt;
+
+            player.vmVelRotX += (-k * player.vmRotX - c * player.vmVelRotX) * subDt;
+            player.vmRotX += player.vmVelRotX * subDt;
+
+            player.vmVelRotY += (-k * player.vmRotY - c * player.vmVelRotY) * subDt;
+            player.vmRotY += player.vmVelRotY * subDt;
+
+            player.vmVelRotZ += (-k * player.vmRotZ - c * player.vmVelRotZ) * subDt;
+            player.vmRotZ += player.vmVelRotZ * subDt;
+          }
+        }
+
+        const align = (w && w.adsAlign) ? w.adsAlign : { adsX: -0.17, adsY: 0.085, adsZ: -0.075, hipRotX: 0, hipRotY: 0 };
+        const adsFactor = (player.ads && !(w && w.category === 'sniper' && player.scopeStage > 0)) ? 1 : 0;
+        // FO_MILIS05: align *rendered sights*, not the bullet trajectory.
+        const foMilisAdsView=player.team==='red'&&w
+          ? FO_MILIS05_ADS_VISUAL[w.id] : null;
+        // Portrait hipfire moves the *model* inward; undo that translation
+        // only for ADS so the same 3D sight stays on the actual camera center.
+        const foPortraitX=foMilisAdsView
+          ? (currentViewmodelMesh?.userData?.foMilis07Portrait?.x||0) : 0;
+        const targetVmX = adsFactor
+          ? align.adsX+(foMilisAdsView?.[0]||0)-foPortraitX : bobX;
+        const targetVmY = (adsFactor
+          ? align.adsY+(foMilisAdsView?.[1]||0) : bobY) - (player.reloading ? Math.sin(Math.min(1, (1 - player.reloadTimer / Math.max(0.01, player.reloadDuration))) * Math.PI) * 0.14 : 0) - player.switchAnim * 0.16;
+        const targetVmZ = adsFactor ? align.adsZ : 0;
+
+        viewmodelGroup.position.x += (targetVmX - viewmodelGroup.position.x) * Math.min(1, dt * 18);
+        viewmodelGroup.position.y += (targetVmY - viewmodelGroup.position.y) * Math.min(1, dt * 18);
+        viewmodelGroup.position.z += (targetVmZ + player.vmOffsetZ - viewmodelGroup.position.z) * Math.min(1, dt * 22);
+
+        const sprintTiltRotX = (player.sprinting && !player.ads) ? -0.22 : 0;
+        const sprintTiltRotY = (player.sprinting && !player.ads) ? 0.34 : 0;
+        const knifePitch = player.knifeSwingTimer > 0 ? -Math.sin((1 - player.knifeSwingTimer / 0.24) * Math.PI) * 0.85 : 0;
+        const knifeYaw = player.knifeSwingTimer > 0 ? Math.sin((1 - player.knifeSwingTimer / 0.24) * Math.PI) * 0.65 : 0;
+
+        const baseRotX = adsFactor ? 0 : (align.hipRotX + sprintTiltRotX);
+        const baseRotY = adsFactor ? 0 : (align.hipRotY + sprintTiltRotY);
+
+        viewmodelGroup.rotation.x = baseRotX + (adsFactor ? player.vmRotX * 0.25 : player.vmRotX) + knifePitch - player.switchAnim * 0.35;
+        viewmodelGroup.rotation.y = baseRotY + (adsFactor ? player.vmRotY * 0.25 : player.vmRotY) + knifeYaw;
+        viewmodelGroup.rotation.z = (adsFactor ? 0 : player.vmRotZ);
+
+        if (vmRefs.slideMesh) {
+          vmRefs.slideMesh.position.z = player.slideKick * 0.036;
+        }
+        if (vmRefs.boltMesh && player.boltAnimTimer > 0) {
+          const bt = 1 - player.boltAnimTimer / 0.52;
+          const pull = Math.sin(bt * Math.PI);
+          vmRefs.boltMesh.position.z = 0.048 + pull * 0.055;
+          vmRefs.boltMesh.rotation.z = pull * 0.75;
+        } else if (vmRefs.boltMesh) {
+          vmRefs.boltMesh.position.z = 0.048;
+          vmRefs.boltMesh.rotation.z = 0;
+        }
+
+        applyV260MagazinePose(vmRefs,player.reloading?
+          1-player.reloadTimer/Math.max(.01,player.reloadDuration):0);
+
+        const targetSpread = w
+          ? (player.ads
+              ? w.spreadAds
+              : w.spreadBase + player.smoothMoveIntensity * w.spreadMove + (player.sprintStopTimer > 0 ? w.spreadMove * 0.45 : 0) + Math.min(0.035, player.consecutiveShots * 0.0028))
+          : 0.01;
+        player.spreadCurrent += (targetSpread - player.spreadCurrent) * Math.min(1, dt * 14);
+
+        const chEl = document.getElementById('crosshair');
+        if (player.ads && w && w.category !== 'melee' && w.category !== 'grenade' && w.category !== 'medkit' && w.category !== 'claymore' && w.category !== 'drone') {
+          chEl.style.opacity = '0';
+        } else if (player.alive) {
+          chEl.style.opacity = '1';
+          const halfFovRad = THREE.MathUtils.degToRad(camera.fov * 0.5);
+          const pxSpread = Math.max(5, Math.min(54, (player.spreadCurrent / Math.tan(halfFovRad)) * (window.innerHeight * 0.5)));
+          document.getElementById('ch-top').style.top = `${-pxSpread - 9}px`;
+          document.getElementById('ch-bottom').style.top = `${pxSpread}px`;
+          document.getElementById('ch-left').style.left = `${-pxSpread - 9}px`;
+          document.getElementById('ch-right').style.left = `${pxSpread}px`;
+        }
+      }
+

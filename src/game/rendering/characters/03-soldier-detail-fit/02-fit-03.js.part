@@ -1,0 +1,141 @@
+        if(!G.v129){
+          const shapes=new Map(),lowShapes=new Map();
+          for(const [base,source] of V101.anatomy){
+            if(typeof source.clone!=='function'||typeof source.getAttribute!=='function')continue;
+            if(base===approved.neck)continue;
+            // V137: subdivide the anatomical profile to support continuous textile folds.
+            const rows=source.parameters?.points;
+            const sx=base===approved.shin?.94:1;
+            const sz=base===approved.thigh?.93:base===approved.shin?1.03:base===approved.upperArm?.96:base===approved.forearm?.94:base===approved.abdomen?.73:base===approved.chest?.63:1;
+            let g=source.clone();
+            if(rows?.length>2){
+              const dense=[];
+              for(let j=0;j<rows.length-1;j++){
+                const a=rows[j],b=rows[j+1];
+                for(let k=0;k<3;k++)dense.push(new THREE.Vector2(a.x+(b.x-a.x)*k/3,a.y+(b.y-a.y)*k/3));
+              }
+              dense.push(rows[rows.length-1]);g=new THREE.LatheGeometry(dense,20);g.scale(sx,1,sz);
+            }
+            // V156–V158: preserve the joint lengths while replacing circular cross-sections
+            // with torso and trouser profiles. The same contour is applied to both LODs.
+            const tailor=(x,y,z)=>{
+              const a=Math.atan2(z,x),r=Math.hypot(x,z);
+              if(r<.0001)return [x,y,z];
+              const chest=base===approved.chest,waist=base===approved.abdomen,thigh=base===approved.thigh,shin=base===approved.shin;
+              if(chest||waist){
+                const t=Math.max(-1,Math.min(1,y/(chest?.18:.09)));
+                const exponent=chest?.88:.94;
+                const px=Math.sign(x)*Math.pow(Math.abs(x)/r,exponent)*r;
+                const pz=Math.sign(z)*Math.pow(Math.abs(z)/r,exponent)*r;
+                const rib=chest?1+.035*Math.cos(t*1.5):1-.035*Math.cos(t*2.1);
+                const forward=Math.max(0,Math.sin(a)),rear=Math.max(0,-Math.sin(a));
+                const pectoral=chest?Math.exp(-((t-.22)**2)/.32):0;
+                const shoulder=chest?Math.exp(-((t-.58)**2)/.22):0;
+                return [px*rib*(1+.045*shoulder),y,pz*(1+.060*pectoral*forward+.035*shoulder*rear)];
+              }
+              if(thigh||shin){
+                const h=thigh?.18:.175,t=Math.max(-1,Math.min(1,y/h));
+                const curve=Math.sin(Math.PI*(t+1)/2);
+                const front=Math.max(0,Math.sin(a));
+                const back=Math.max(0,-Math.sin(a));
+                const calf=shin?Math.exp(-((t-.35)**2)/.18):0;
+                const quadriceps=thigh?Math.exp(-((t-.18)**2)/.50):0;
+                const fullness=thigh?(.075*front*quadriceps+.050*back*curve):(.020*front*curve+.13*back*calf);
+                return [x*(1+.025*curve+.025*quadriceps),y,z*(1+fullness)];
+              }
+              if(base===approved.upperArm||base===approved.forearm){
+                const upper=base===approved.upperArm,t=Math.max(-1,Math.min(1,y/(upper?.12:.115)));
+                const muscle=Math.exp(-((t-(upper?.30:.20))**2)/.38);
+                const front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a));
+                return [x*(1+.035*muscle),y,z*(1+muscle*(upper?.08*front+.035*back:.035*front+.055*back))];
+              }
+              return [x,y,z];
+            };
+            const p=g.getAttribute('position');
+            const limb=base===approved.thigh||base===approved.shin||base===approved.upperArm||base===approved.forearm;
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=Math.hypot(x,z);
+              if(r<.008)continue;
+              const a=Math.atan2(z,x),height=limb?.18:.16;
+              const envelope=Math.max(0,1-Math.abs(y)/height);
+              const fold=(Math.sin(y*106+Math.sin(a*3)*1.15)*.0018+
+                Math.sin(y*61-a*2)*.0022)*envelope*(limb?1:.7);
+              const f=(r+fold)/r;
+              p.setXYZ(i,...tailor(x*f,y,z*f));
+            }
+            p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+            shapes.set(source,g);
+            // V146: retain a lower-resolution folded version of the same anatomical profile.
+            const low=source.clone(),lp=low.getAttribute('position');
+            for(let i=0;i<lp.count;i++){
+              const x=lp.getX(i),y=lp.getY(i),z=lp.getZ(i),r=Math.hypot(x,z);
+              if(r<.008)continue;
+              const a=Math.atan2(z,x),height=limb?.18:.16;
+              const envelope=Math.max(0,1-Math.abs(y)/height);
+              const fold=(Math.sin(y*106+Math.sin(a*3)*1.15)*.0018+Math.sin(y*61-a*2)*.0022)*envelope*(limb?1:.7);
+              const f=(r+fold)/r;lp.setXYZ(i,...tailor(x*f,y,z*f));
+            }
+            lp.needsUpdate=true;low.computeVertexNormals();low.computeBoundingBox();low.computeBoundingSphere();lowShapes.set(g,low);
+          }
+          G.v129=shapes;G.v146=lowShapes;
+        }
+        const sculpt=n=>{
+          const g=G.v129.get(n.geometry);if(g){n.geometry=g;n.userData.v129Sculpted=true;n.userData.v245Anatomy=true;}
+          for(const c of n.children||[])sculpt(c);
+        };
+        if(model.root.userData)sculpt(model.root);
+        // V157: role-specific trouser cut, with the same joint centers and height.
+        const trouserCut={assault:[1.025,1.02],medic:[.99,.985],engineer:[1.035,1.035],sniper:[.97,.98],heavy:[1.045,1.04]}[classId]||[1,1];
+        for(const pivot of [model.leftHip,model.rightHip,model.leftKnee,model.rightKnee]){
+          const textile=pivot.children.find(n=>n.userData?.v129Sculpted);
+          if(textile){textile.scale.x*=trouserCut[0];textile.scale.z*=trouserCut[1];textile.userData.v157Cut=true;}
+        }
+        // V130: three subtle, bounded face shapes, independent of class/team.
+        if(!G.v130&&typeof F.skull.clone==='function'&&typeof F.skull.getAttribute==='function'){
+          G.v130=[F.skull,...[[-.035,.025],[.038,-.018]].map(([width,height])=>{
+            const g=F.skull.clone(),p=g.getAttribute('position');
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i),jaw=Math.max(0,Math.min(1,-y/.08));
+              p.setXYZ(i,x*(1+width*jaw),y*(1+height),z*(1-width*.35*jaw));
+            }
+            p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();return g;
+          })];
+        }
+        if(G.v130&&oldSkull){oldSkull.geometry=G.v130[variantId];oldSkull.userData.v130Face=variantId;}
+        // V139: role-specific fitted carrier surfaces; unchanged mount and hitbox.
+        if(!G.v139)G.v139=new Map();
+        const armorProfile={assault:[.13,.008,.018],medic:[.18,.005,.025],engineer:[.10,.009,.013],sniper:[.19,.005,.024],heavy:[.065,.013,.008]}[classId]||[.13,.008,.018];
+        for(const n of model.upperBody.children.filter(n=>n.name==='v105_role_vest')){
+          if(typeof n.geometry.clone!=='function'||typeof n.geometry.getAttribute!=='function')continue;
+          const front=n.position.z>0,key=classId+':'+front;
+          let shape=G.v139.get(key);
+          if(!shape){
+            shape=n.geometry.clone();const p=shape.getAttribute('position');
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i),top=Math.max(0,y/.17),bottom=Math.max(0,-y/.17);
+              const width=1-armorProfile[0]*top-.035*bottom,edge=Math.min(1,Math.abs(x)/.16),out=front?1:-1;
+              const bulge=armorProfile[1]*(1-edge*edge)*(1-.5*Math.abs(y)/.18);
+              p.setXYZ(i,x*width,y-top*armorProfile[2]*edge,z+out*bulge);
+            }
+            p.needsUpdate=true;shape.computeVertexNormals();shape.computeBoundingBox();shape.computeBoundingSphere();G.v139.set(key,shape);
+          }
+          n.geometry=shape;n.userData.v139Carrier=true;
+        }
+        // V140: shared subtle faction-compatible textile tint; retain separate team markers.
+        if(!G.v140&&G.v112.map.image?.data){
+          const maps=new Map(),old=G.v112.map.image;
+          for(const faction of ['blue','red']){
+            const bytes=new Uint8Array(old.data);
+            for(let i=0;i<bytes.length;i+=4){
+              const t=(bytes[i]-169)/78,bias=(1-t)*.055;
+              bytes[i]=Math.round(bytes[i]*(faction==='red'?1:1-bias));
+              bytes[i+1]=Math.round(bytes[i+1]*(1-bias*.55));
+              bytes[i+2]=Math.round(bytes[i+2]*(faction==='blue'?1:1-bias));
+            }
+            const texture=new THREE.DataTexture(bytes,old.width,old.height,THREE.RGBAFormat);
+            texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.generateMipmaps=true;
+            texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.needsUpdate=true;
+            maps.set(faction,texture);
+          }
+          G.v140={maps,materials:new Map()};
+        }

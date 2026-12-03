@@ -1,0 +1,175 @@
+        update(dt) {
+          const nowSec = performance.now() / 1000;
+          this.spotClockSec=foAdvanceSpotClock(this.spotClockSec,dt);
+          this._purgeExpiredSpots(this.spotClockSec);
+
+          for (let i = this.activeDrones.length - 1; i >= 0; i--) {
+            const drone = this.activeDrones[i];
+            if (!drone || drone.resolved) continue;
+
+            if (drone.isPlayerOwned) {
+              if (!player.alive || matchState.ended) {
+                this.endDroneSession(drone, 'SIGNAL_LOST');
+                continue;
+              }
+              if (player.hp < this.lastOperatorHp) {
+                this.operatorAlertTimer = 2.0;
+              }
+              this.lastOperatorHp = player.hp;
+              if (this.operatorAlertTimer > 0) {
+                this.operatorAlertTimer = Math.max(0, this.operatorAlertTimer - dt);
+              }
+            } else {
+              const ob = bots.find((b) => b.id === drone.ownerId);
+              if (!ob || !ob.alive || matchState.ended) {
+                this.endDroneSession(drone, 'SIGNAL_LOST');
+                continue;
+              }
+              drone.anchorPos.copy(ob.pos);
+            }
+
+            drone.flightTimeRemaining -= dt;
+            if (drone.flightTimeRemaining <= 0) {
+              this.endDroneSession(drone, 'BATTERY_EMPTY');
+              continue;
+            }
+
+            if (drone.deployTimer > 0) {
+              drone.deployTimer = Math.max(0, drone.deployTimer - dt);
+              if (drone.deployTimer <= 0 && drone.state === 'DEPLOYING') {
+                this.setDroneState(drone, 'SCOUTING');
+              }
+            }
+
+            if (drone.state === 'ARMED_KAMIKAZE') {
+              drone.beepTimer -= dt;
+              const pulseOn = Math.sin(nowSec * 22) > 0;
+              drone.meshObj.armLedMat.visible = pulseOn;
+              if (drone.beepTimer <= 0) {
+                drone.beepTimer = 0.42;
+                sound.playDroneBeep('armed', drone.isPlayerOwned ? 0 : drone.pos.distanceTo(camera.position));
+              }
+            }
+
+            // Flight input / AI steering
+            if (drone.isPlayerOwned) {
+              let fwd = 0;
+              let right = 0;
+              let up = 0;
+              if (keys['KeyW']) fwd += 1;
+              if (keys['KeyS']) fwd -= 1;
+              if (keys['KeyD']) right += 1;
+              if (keys['KeyA']) right -= 1;
+              if (keys['Space']) up += 1;
+              if (keys['KeyC'] || keys['ControlLeft'] || keys['ControlRight']) up -= 1;
+
+              if (foTouchState.touchMoveVec.x !== 0 || foTouchState.touchMoveVec.y !== 0) {
+                right += foTouchState.touchMoveVec.x;
+                fwd -= foTouchState.touchMoveVec.y;
+              }
+              if (foTouchState.touchDroneAlt !== 0) {
+                up += foTouchState.touchDroneAlt;
+              }
+
+              const hLen = Math.hypot(fwd, right);
+              if (hLen > 1) {
+                fwd /= hLen;
+                right /= hLen;
+              }
+
+              const isArmed = drone.state === 'ARMED_KAMIKAZE';
+              const isBoosting = !isArmed && (!!keys['ShiftLeft'] || !!keys['ShiftRight']);
+              const maxSpeed = DRONE_CONFIG.normalSpeed * (isArmed ? DRONE_CONFIG.kamikazeSpeedMult : (isBoosting ? DRONE_CONFIG.boostSpeedMult : 1.0));
+
+              const forwardVec = new THREE.Vector3(-Math.sin(drone.yaw), 0, -Math.cos(drone.yaw));
+              const rightVec = new THREE.Vector3(Math.cos(drone.yaw), 0, -Math.sin(drone.yaw));
+
+              const targetVel = new THREE.Vector3()
+                .addScaledVector(forwardVec, fwd * maxSpeed)
+                .addScaledVector(rightVec, right * maxSpeed);
+              const clampedUp = Math.max(-1, Math.min(1, up));
+              targetVel.y = clampedUp * (maxSpeed * 0.72);
+
+              const hasHorizInput = Math.abs(fwd) > 0.05 || Math.abs(right) > 0.05;
+              const hasVertInput = Math.abs(clampedUp) > 0.05;
+              const horizAlpha = 1 - Math.exp(-(hasHorizInput ? 11.5 : 7.2) * dt);
+              const vertAlpha = 1 - Math.exp(-(hasVertInput ? 13.0 : 11.0) * dt);
+
+              drone.vel.x += (targetVel.x - drone.vel.x) * horizAlpha;
+              drone.vel.z += (targetVel.z - drone.vel.z) * horizAlpha;
+              drone.vel.y += (targetVel.y - drone.vel.y) * vertAlpha;
+
+              if (!hasHorizInput && !hasVertInput) {
+                drone.hoverPhase += dt * 3.2;
+              }
+
+              sound.updateDroneHum(Math.min(1, drone.vel.length() / (DRONE_CONFIG.normalSpeed * 1.5)), isArmed);
+            } else {
+              this._updateBotDroneAI(drone, dt);
+              if (drone.resolved) continue;
+            }
+
+            const subSteps = Math.max(2, Math.min(6, Math.ceil(dt * 140)));
+            const subDt = dt / subSteps;
+            let impactedWorld = false;
+
+            for (let s = 0; s < subSteps; s++) {
+              const stepVec = drone.vel.clone().multiplyScalar(subDt);
+              if (this._resolveDroneCollision(drone, stepVec)) {
+                impactedWorld = true;
+              }
+
+              const fromAnchor = drone.pos.clone().sub(drone.anchorPos);
+              const distFromOp = fromAnchor.length();
+              if (distFromOp > DRONE_CONFIG.controlRadius) {
+                fromAnchor.normalize();
+                drone.pos.copy(drone.anchorPos).addScaledVector(fromAnchor, DRONE_CONFIG.controlRadius);
+                const outwardVel = drone.vel.dot(fromAnchor);
+                if (outwardVel > 0) {
+                  drone.vel.addScaledVector(fromAnchor, -outwardVel);
+                }
+                drone.outOfRangeTimer += subDt;
+              } else {
+                drone.outOfRangeTimer = Math.max(0, drone.outOfRangeTimer - subDt * 0.5);
+              }
+
+              if (this._checkActorCollisions(drone)) {
+                break;
+              }
+            }
+
+            if (drone.resolved) continue;
+
+            if (drone.outOfRangeTimer >= 2.2) {
+              this.endDroneSession(drone, 'SIGNAL_LOST');
+              continue;
+            }
+
+            if (impactedWorld && drone.state === 'ARMED_KAMIKAZE' && drone.deployTimer <= 0) {
+              this.endDroneSession(drone, 'DETONATED');
+              continue;
+            }
+
+            drone.meshObj.root.position.copy(drone.pos);
+            drone.meshObj.root.rotation.y = drone.yaw;
+            drone.meshObj.visualPivot.position.y = Math.sin(drone.hoverPhase) * 0.016;
+
+            const localFwd = new THREE.Vector3(-Math.sin(drone.yaw), 0, -Math.cos(drone.yaw));
+            const localRight = new THREE.Vector3(Math.cos(drone.yaw), 0, -Math.sin(drone.yaw));
+            const fwdSpeed = drone.vel.dot(localFwd);
+            const sideSpeed = drone.vel.dot(localRight);
+
+            drone.meshObj.visualPivot.rotation.x = Math.max(-0.32, Math.min(0.32, -fwdSpeed * 0.024));
+            drone.meshObj.visualPivot.rotation.z = Math.max(-0.34, Math.min(0.34, -sideSpeed * 0.028));
+
+            const rotorSpin = (drone.state === 'ARMED_KAMIKAZE' ? 48 : 36) * dt;
+            for (let r = 0; r < drone.meshObj.rotors.length; r++) {
+              drone.meshObj.rotors[r].group.rotation.y += rotorSpin * drone.meshObj.rotors[r].dir;
+            }
+          }
+
+          if (this.isPlayerControlling()) {
+            this._updatePlayerFPVCameraAndHUD(dt);
+          }
+        },
+

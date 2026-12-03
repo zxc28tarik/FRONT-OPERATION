@@ -1,0 +1,593 @@
+{
+  "version": 3,
+  "output": "index.html",
+  "baseline": {
+    "commit": "e42eef2e8e8746083d622475fe57f76d23a70d93",
+    "blob": "56fc7f4f3d187bfd8d7a29192782e658b0b232b2"
+  },
+  "parts": [
+    "src/shell/head.html.part",
+    "src/ui/styles.css",
+    "src/ui/styles/01-calm-ui.css",
+    "src/ui/styles/02-class-menu.css",
+    "src/ui/styles/03-hud-overrides.css",
+    "src/ui/styles/04-pause-scoreboard.css",
+    "src/shell/body.html.part",
+    "src/shell/body/01-hud.html.part",
+    "src/shell/body/02-touch-controls.html.part",
+    "src/shell/body/03-pause-and-scoreboard.html.part",
+    "src/shell/body/04-class-menu.html.part",
+    "src/game/core/bootstrap.js.part",
+    "src/game/core/boot-status.mjs",
+    "src/game/core/boot-status-wiring.js.part",
+    "src/game/ui/menu-state.mjs",
+    "src/game/ui/menu-state-wiring.js.part",
+    "src/game/config/definitions.mjs",
+    "src/game/audio/sound-engine.mjs",
+    "src/game/audio/sound-engine-wiring.js.part",
+    "src/game/rendering/scene-setup.mjs",
+    "src/game/rendering/scene.js.part",
+    "src/game/rendering/textures/texture-random.mjs",
+    "src/game/rendering/textures/surface-details.mjs",
+    "src/game/rendering/textures/texture-maps.mjs",
+    "src/game/rendering/textures/procedural-textures.mjs",
+    "src/game/rendering/textures-wiring.js.part",
+    "src/game/rendering/textures/map-decorations.mjs",
+    "src/game/rendering/textures/map-surface-finish.mjs",
+    "src/game/maps/environment.js.part",
+    "src/game/maps/environment/01-marien.js.part",
+    "src/game/maps/environment/01-marien/01-marien-02.js.part",
+    "src/game/maps/environment/01-marien/02-marien-03.js.part",
+    "src/game/maps/environment/01-marien/03-marien-04.js.part",
+    "src/game/rendering/map-geometry-cache.mjs",
+    "src/game/maps/environment/02-map-registry.js.part",
+    "src/game/audio/listener-environment.js.part",
+    "src/game/maps/environment/02-map-registry/01-map-registry-continuation.js.part",
+    "src/game/maps/environment/03-depot.js.part",
+    "src/game/maps/environment/04-prison-layout.js.part",
+    "src/game/maps/environment/05-prison.js.part",
+    "src/game/maps/environment/06-map-selection.js.part",
+    "src/game/rendering/viewmodels.js.part",
+    "src/game/rendering/viewmodels/01-hand-and-arm.js.part",
+    "src/game/rendering/viewmodels/render-pose.mjs",
+    "src/game/rendering/resource-lifecycle.mjs",
+    "src/game/rendering/viewmodels/resource-disposal.mjs",
+    "src/game/rendering/viewmodels/02-render-pose.js.part",
+    "src/game/rendering/viewmodels/03-surface-finishes.js.part",
+    "src/game/rendering/viewmodels/04-militia-models.js.part",
+    "src/game/rendering/viewmodels/04-militia-models/01-model-02.js.part",
+    "src/game/rendering/viewmodels/04-militia-models/02-model-03.js.part",
+    "src/game/rendering/viewmodels/04-militia-models/03-model-04.js.part",
+    "src/game/rendering/viewmodels/static-batching.mjs",
+    "src/game/rendering/viewmodels/06-model-assembly.js.part",
+    "src/game/rendering/viewmodels/06-model-assembly/01-assembly-02.js.part",
+    "src/game/rendering/viewmodels/06-model-assembly/02-assembly-03.js.part",
+    "src/game/rendering/viewmodels/06-model-assembly/03-assembly-04.js.part",
+    "src/game/rendering/viewmodels/07-assembly-final.js.part",
+    "src/game/rendering/textures/shared-wood-surface.mjs",
+    "src/game/rendering/characters/anatomy-shapes.mjs",
+    "src/game/rendering/characters/shared-soldier-assets.mjs",
+    "src/game/rendering/characters/01-soldier-detail-base.js.part",
+    "src/game/rendering/characters/02-soldier-detail-sculpt.js.part",
+    "src/game/rendering/characters/02-soldier-detail-sculpt/01-sculpt-02.js.part",
+    "src/game/rendering/characters/02-soldier-detail-sculpt/02-sculpt-03.js.part",
+    "src/game/rendering/characters/02-soldier-detail-sculpt/03-sculpt-04.js.part",
+    "src/game/rendering/characters/03-soldier-detail-fit.js.part",
+    "src/game/rendering/characters/03-soldier-detail-fit/01-fit-02.js.part",
+    "src/game/rendering/characters/03-soldier-detail-fit/02-fit-03.js.part",
+    "src/game/rendering/characters/03-soldier-detail-fit/03-fit-04.js.part",
+    "src/game/rendering/characters/04-soldier-detail-joints.js.part",
+    "src/game/rendering/characters/04-soldier-detail-joints/01-textile-surfaces.js.part",
+    "src/game/rendering/characters/04-soldier-detail-joints/02-accessory-fit.js.part",
+    "src/game/rendering/characters/05-soldier-detail-finishes.js.part",
+    "src/game/rendering/characters/05-soldier-detail-finishes/01-outfit-contours.js.part",
+    "src/game/rendering/characters/05-soldier-detail-finishes/02-specialist-outfits.js.part",
+    "src/game/rendering/characters/06-soldier-detail-final.js.part",
+    "src/game/rendering/characters/face-fitting.mjs",
+    "src/game/rendering/characters/militia-asset-store.mjs",
+    "src/game/rendering/characters/08-militia-finishes.js.part",
+    "src/game/rendering/characters/09-soldier-assembly.js.part",
+    "src/game/physics/collision.js.part",
+    "src/game/core/match-state.mjs",
+    "src/game/core/state.js.part",
+    "src/game/core/state/01-match-state-support.js.part",
+    "src/game/core/state/02-rescue-state.js.part",
+    "src/game/player/player-state.mjs",
+    "src/game/core/state/03-rescue-lifecycle.js.part",
+    "src/game/core/state/04-player-state-final.js.part",
+    "src/game/equipment/drone.js.part",
+    "src/game/equipment/drone/01-runtime-02.js.part",
+    "src/game/equipment/drone/02-runtime-03.js.part",
+    "src/game/equipment/drone/03-runtime-04.js.part",
+    "src/game/equipment/drone/04-runtime-05.js.part",
+    "src/game/equipment/drone/05-runtime-06.js.part",
+    "src/game/bots/navigation.js.part",
+    "src/game/bots/navigation/01-navigation-support.js.part",
+    "src/game/bots/navigation/02-navigation-graph.js.part",
+    "src/game/bots/navigation/03-navigation-final.js.part",
+    "src/game/bots/coordination.js.part",
+    "src/game/bots/coordination/01-coordination-02.js.part",
+    "src/game/bots/coordination/02-coordination-03.js.part",
+    "src/game/bots/coordination/03-coordination-04.js.part",
+    "src/game/bots/coordination/04-coordination-05.js.part",
+    "src/game/bots/perception.js.part",
+    "src/game/combat/feedback.js.part",
+    "src/game/rendering/effects.js.part",
+    "src/game/rendering/effects/01-flash-state.js.part",
+    "src/game/rendering/effects/resource-release.mjs",
+    "src/game/rendering/effects/02-particle-render.js.part",
+    "src/game/rendering/effects/03-effects-state.js.part",
+    "src/game/rendering/effects/04-entity-effects.js.part",
+    "src/game/player/keyboard-state.mjs",
+    "src/game/player/update.js.part",
+    "src/game/player/input-buttons.mjs",
+    "src/game/player/update/01-update-02.js.part",
+    "src/game/bots/update.js.part",
+    "src/game/bots/update/01-update-support-a.js.part",
+    "src/game/bots/update/02-update-support-b.js.part",
+    "src/game/bots/behavior-extensions.js.part",
+    "src/game/bots/behavior-extensions/01-behavior-support-a.js.part",
+    "src/game/bots/behavior-extensions/02-behavior-support-b.js.part",
+    "src/game/rendering/characters/animation-presentation.mjs",
+    "src/game/bots/behavior-extensions/04-frame-update.js.part",
+    "src/game/bots/behavior-extensions/04-frame-update/01-frame-02.js.part",
+    "src/game/bots/behavior-extensions/04-frame-update/02-frame-03.js.part",
+    "src/game/bots/behavior-extensions/04-frame-update/03-frame-04.js.part",
+    "src/game/bots/behavior-extensions/04-frame-update/04-frame-05.js.part",
+    "src/game/equipment/update.js.part",
+    "src/game/ui/equipment-view.mjs",
+    "src/game/rendering/equipment-presentation.mjs",
+    "src/game/ui/hud.js.part",
+    "src/game/ui/mode-presentation.mjs",
+    "src/game/ui/ui-helpers.mjs",
+    "src/game/ui/mode-dom-sync.mjs",
+    "src/game/ui/hud/00-mode-sync.js.part",
+    "src/game/ui/rescue-presentation.mjs",
+    "src/game/ui/result-presentation.mjs",
+    "src/game/ui/hud/01-mode-presentation/01-result-and-hud.js.part",
+    "src/game/ui/hud-context.mjs",
+    "src/game/ui/hud-status-view.mjs",
+    "src/game/ui/hud/01-mode-presentation/02-hud-update.js.part",
+    "src/game/ui/scoreboard-view.mjs",
+    "src/game/ui/hud/02-radar.js.part",
+    "src/game/player/pointer-touch-state.mjs",
+    "src/game/player/pointer-touch-wiring.js.part",
+    "src/game/ui/pause-view.mjs",
+    "src/game/player/input.js.part",
+    "src/game/player/class-menu-presentation.mjs",
+    "src/game/player/class-menu-controller.mjs",
+    "src/game/player/class-menu.js.part",
+    "src/game/player/keyboard.js.part",
+    "src/game/player/pointer.js.part",
+    "src/game/player/touch.js.part",
+    "src/game/rendering/viewport.mjs",
+    "src/game/core/loop.js.part",
+    "src/game/core/timing.mjs",
+    "src/game/core/frame-clock.mjs",
+    "src/game/core/frame-service-wiring.js.part",
+    "src/game/rendering/character-presentation.mjs",
+    "src/game/core/game-startup.mjs",
+    "src/game/core/loop-render.js.part",
+    "src/shell/end.html.part"
+  ],
+  "moduleExports": {
+    "src/game/config/definitions.mjs": [
+      "DRONE_CONFIG",
+      "WEAPONS",
+      "FO_FACTION_WEAPON_LIST",
+      "FO_FACTION_WEAPON_BASE",
+      "FO_MILIS_LOADOUTS",
+      "foFactionSlots",
+      "foFactionWeapon",
+      "CLASSES"
+    ],
+    "src/game/core/timing.mjs": [
+      "foMatchElapsed",
+      "foFrameBudget"
+    ],
+    "src/game/ui/menu-state.mjs": [
+      "createMenuState"
+    ],
+    "src/game/player/keyboard-state.mjs": [
+      "createKeyboardState"
+    ],
+    "src/game/ui/mode-presentation.mjs": [
+      "foG320DeathmatchPresentation",
+      "foG320BombPresentation",
+      "foG320DefaultSpectatorHint"
+    ],
+    "src/game/ui/mode-dom-sync.mjs": [
+      "foG320SyncModePresentation"
+    ],
+    "src/game/ui/rescue-presentation.mjs": [
+      "foG324RescuePresentation"
+    ],
+    "src/game/ui/result-presentation.mjs": [
+      "foG324ResultPresentation",
+      "foG324SyncModePresentation",
+      "foG324RefreshStart"
+    ],
+    "src/game/ui/hud-context.mjs": [
+      "foSyncClassAvailability",
+      "foMedkitUiContext",
+      "foCriticalHealthText",
+      "foSyncHudPriority"
+    ],
+    "src/game/player/class-menu-presentation.mjs": [
+      "CLASS_MENU_DESCRIPTIONS",
+      "CLASS_MENU_WEAPON_LABELS",
+      "foFactionRoleText",
+      "foClassModeText",
+      "foPreviewRoleCount",
+      "foDroneUsedHint",
+      "foFactionLoadoutNote"
+    ],
+    "src/game/player/class-menu-controller.mjs": [
+      "createClassMenuController"
+    ],
+    "src/game/core/boot-status.mjs": [
+      "foBootFailureReason",
+      "foRenderBootFailure"
+    ],
+    "src/game/rendering/viewport.mjs": [
+      "resizeViewport",
+      "bindViewportResize"
+    ],
+    "src/game/ui/pause-view.mjs": [
+      "createPauseView"
+    ],
+    "src/game/core/match-state.mjs": [
+      "createMatchState",
+      "isNewMatchRequested",
+      "prepareNewMatchState",
+      "resetMatchPersonalCounters"
+    ],
+    "src/game/player/player-state.mjs": [
+      "createPlayerState"
+    ],
+    "src/game/player/input-buttons.mjs": [
+      "createInputButtonState"
+    ],
+    "src/game/ui/scoreboard-view.mjs": [
+      "renderScoreboard"
+    ],
+    "src/game/rendering/scene-setup.mjs": [
+      "configureRenderer",
+      "createSceneGraph",
+      "rendererViewportAspect",
+      "resizeRendererSurface"
+    ],
+    "src/game/ui/equipment-view.mjs": [
+      "foF316EquipmentStatus",
+      "foF316ApplyHud"
+    ],
+    "src/game/rendering/equipment-presentation.mjs": [
+      "foF316BeginEquipmentRender",
+      "foF316RestoreEquipmentRender"
+    ],
+    "src/game/rendering/character-presentation.mjs": [
+      "foC295Pose",
+      "foC295Detail",
+      "beginFoC295Render",
+      "restoreFoC295Render"
+    ],
+    "src/game/core/game-startup.mjs": [
+      "initializeGame",
+      "resetNewMatchHud"
+    ],
+    "src/game/audio/sound-engine.mjs": [
+      "createSoundEngine"
+    ],
+    "src/game/rendering/textures/texture-random.mjs": [
+      "createTextureRandom",
+      "textureHash2D",
+      "createSurfaceRandom"
+    ],
+    "src/game/rendering/textures/surface-details.mjs": [
+      "paintSurfaceDetails"
+    ],
+    "src/game/rendering/textures/texture-maps.mjs": [
+      "createTextureMaps",
+      "createBumpMapCache",
+      "cloneSurfaceResources"
+    ],
+    "src/game/rendering/textures/procedural-textures.mjs": [
+      "createProceduralTextureFactory"
+    ],
+    "src/game/rendering/textures/map-decorations.mjs": [
+      "createMapDecorations"
+    ],
+    "src/game/rendering/textures/map-surface-finish.mjs": [
+      "createMapSurfaceFinish",
+      "createSecondarySurfaceFinish"
+    ],
+    "src/game/rendering/map-geometry-cache.mjs": [
+      "foH328GeometryKey",
+      "foH328SameGeometry",
+      "createMapGeometryCache"
+    ],
+    "src/game/rendering/textures/shared-wood-surface.mjs": [
+      "createSharedWoodSurface"
+    ],
+    "src/game/rendering/characters/anatomy-shapes.mjs": [
+      "foVisual04Head",
+      "foVisual04Body",
+      "foVisual04TransitionRows",
+      "foVisual04Extremity",
+      "foVisual04Finger"
+    ],
+    "src/game/rendering/characters/shared-soldier-assets.mjs": [
+      "createSoldierAssetStore"
+    ],
+    "src/game/rendering/characters/face-fitting.mjs": [
+      "foVisual03RoundedPoint",
+      "foVisual04FrontDepth",
+      "foVisual04FitMark"
+    ],
+    "src/game/rendering/characters/militia-asset-store.mjs": [
+      "createMilitiaAssetStore"
+    ],
+    "src/game/rendering/viewmodels/render-pose.mjs": [
+      "createViewmodelRenderPose"
+    ],
+    "src/game/rendering/viewmodels/resource-disposal.mjs": [
+      "createViewmodelDisposer"
+    ],
+    "src/game/rendering/viewmodels/static-batching.mjs": [
+      "createStaticBatcher"
+    ],
+    "src/game/rendering/characters/animation-presentation.mjs": [
+      "createCharacterAnimationPresentation"
+    ],
+    "src/game/rendering/effects/resource-release.mjs": [
+      "foReleaseEquipment"
+    ],
+    "src/game/player/pointer-touch-state.mjs": [
+      "createPointerDragState",
+      "createTouchState"
+    ],
+    "src/game/core/frame-clock.mjs": [
+      "createFrameTimingService",
+      "createFrameClock"
+    ],
+    "src/game/ui/ui-helpers.mjs": [
+      "foG320Write",
+      "foG324Clock",
+      "formatClockParts",
+      "foSyncSpectatorView",
+      "foWriteMatchScoreSummary"
+    ],
+    "src/game/rendering/resource-lifecycle.mjs": [
+      "createOwnedRenderResourceDisposer"
+    ],
+    "src/game/ui/hud-status-view.mjs": [
+      "foRenderHealthMeter",
+      "foRenderStaminaMeter",
+      "foRenderOptionalStatus"
+    ]
+  },
+  "isolatedModules": [
+    "src/game/core/timing.mjs",
+    "src/game/ui/menu-state.mjs",
+    "src/game/player/keyboard-state.mjs",
+    "src/game/ui/mode-presentation.mjs",
+    "src/game/ui/mode-dom-sync.mjs",
+    "src/game/ui/rescue-presentation.mjs",
+    "src/game/ui/result-presentation.mjs",
+    "src/game/ui/hud-context.mjs",
+    "src/game/player/class-menu-presentation.mjs",
+    "src/game/player/class-menu-controller.mjs",
+    "src/game/core/boot-status.mjs",
+    "src/game/rendering/viewport.mjs",
+    "src/game/ui/pause-view.mjs",
+    "src/game/core/match-state.mjs",
+    "src/game/player/player-state.mjs",
+    "src/game/player/input-buttons.mjs",
+    "src/game/ui/scoreboard-view.mjs",
+    "src/game/rendering/scene-setup.mjs",
+    "src/game/ui/equipment-view.mjs",
+    "src/game/rendering/equipment-presentation.mjs",
+    "src/game/rendering/character-presentation.mjs",
+    "src/game/core/game-startup.mjs",
+    "src/game/audio/sound-engine.mjs",
+    "src/game/rendering/textures/texture-random.mjs",
+    "src/game/rendering/textures/surface-details.mjs",
+    "src/game/rendering/textures/texture-maps.mjs",
+    "src/game/rendering/textures/procedural-textures.mjs",
+    "src/game/rendering/textures/map-decorations.mjs",
+    "src/game/rendering/textures/map-surface-finish.mjs",
+    "src/game/rendering/map-geometry-cache.mjs",
+    "src/game/rendering/textures/shared-wood-surface.mjs",
+    "src/game/rendering/characters/anatomy-shapes.mjs",
+    "src/game/rendering/characters/shared-soldier-assets.mjs",
+    "src/game/rendering/characters/face-fitting.mjs",
+    "src/game/rendering/characters/militia-asset-store.mjs",
+    "src/game/rendering/viewmodels/render-pose.mjs",
+    "src/game/rendering/viewmodels/resource-disposal.mjs",
+    "src/game/rendering/viewmodels/static-batching.mjs",
+    "src/game/rendering/characters/animation-presentation.mjs",
+    "src/game/rendering/effects/resource-release.mjs",
+    "src/game/player/pointer-touch-state.mjs",
+    "src/game/core/frame-clock.mjs",
+    "src/game/ui/ui-helpers.mjs",
+    "src/game/rendering/resource-lifecycle.mjs",
+    "src/game/ui/hud-status-view.mjs"
+  ],
+  "moduleImports": {
+    "src/game/ui/mode-dom-sync.mjs": [
+      {
+        "from": "src/game/ui/mode-presentation.mjs",
+        "names": [
+          "foG320DeathmatchPresentation",
+          "foG320BombPresentation",
+          "foG320DefaultSpectatorHint"
+        ]
+      },
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write",
+          "formatClockParts",
+          "foSyncSpectatorView"
+        ]
+      }
+    ],
+    "src/game/ui/result-presentation.mjs": [
+      {
+        "from": "src/game/ui/mode-presentation.mjs",
+        "names": [
+          "foG320DefaultSpectatorHint"
+        ]
+      },
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write",
+          "foG324Clock",
+          "foSyncSpectatorView"
+        ]
+      },
+      {
+        "from": "src/game/ui/rescue-presentation.mjs",
+        "names": [
+          "foG324RescuePresentation"
+        ]
+      }
+    ],
+    "src/game/ui/hud-context.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write"
+        ]
+      }
+    ],
+    "src/game/player/class-menu-controller.mjs": [
+      {
+        "from": "src/game/core/match-state.mjs",
+        "names": [
+          "isNewMatchRequested"
+        ]
+      },
+      {
+        "from": "src/game/player/class-menu-presentation.mjs",
+        "names": [
+          "CLASS_MENU_DESCRIPTIONS",
+          "CLASS_MENU_WEAPON_LABELS",
+          "foFactionRoleText",
+          "foClassModeText",
+          "foPreviewRoleCount",
+          "foFactionLoadoutNote"
+        ]
+      },
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/procedural-textures.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createTextureRandom",
+          "textureHash2D"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/surface-details.mjs",
+        "names": [
+          "paintSurfaceDetails"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/texture-maps.mjs",
+        "names": [
+          "createTextureMaps"
+        ]
+      }
+    ],
+    "src/game/rendering/characters/militia-asset-store.mjs": [
+      {
+        "from": "src/game/rendering/characters/face-fitting.mjs",
+        "names": [
+          "foVisual03RoundedPoint",
+          "foVisual04FrontDepth",
+          "foVisual04FitMark"
+        ]
+      }
+    ],
+    "src/game/ui/scoreboard-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foWriteMatchScoreSummary"
+        ]
+      }
+    ],
+    "src/game/ui/pause-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foWriteMatchScoreSummary"
+        ]
+      }
+    ],
+    "src/game/rendering/viewmodels/resource-disposal.mjs": [
+      {
+        "from": "src/game/rendering/resource-lifecycle.mjs",
+        "names": [
+          "createOwnedRenderResourceDisposer"
+        ]
+      }
+    ],
+    "src/game/rendering/effects/resource-release.mjs": [
+      {
+        "from": "src/game/rendering/resource-lifecycle.mjs",
+        "names": [
+          "createOwnedRenderResourceDisposer"
+        ]
+      }
+    ],
+    "src/game/ui/hud-status-view.mjs": [
+      {
+        "from": "src/game/ui/ui-helpers.mjs",
+        "names": [
+          "foG320Write"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/texture-maps.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createSurfaceRandom"
+        ]
+      }
+    ],
+    "src/game/rendering/textures/map-surface-finish.mjs": [
+      {
+        "from": "src/game/rendering/textures/texture-random.mjs",
+        "names": [
+          "createSurfaceRandom"
+        ]
+      },
+      {
+        "from": "src/game/rendering/textures/texture-maps.mjs",
+        "names": [
+          "cloneSurfaceResources"
+        ]
+      }
+    ],
+    "src/game/rendering/viewport.mjs": [
+      {
+        "from": "src/game/rendering/scene-setup.mjs",
+        "names": [
+          "rendererViewportAspect",
+          "resizeRendererSurface"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+      // =========================================================================
+      // 9B. DRONE OPERATOR SYSTEM V25 (1 CHARGE PER LIFE, INSTANT RMB DETONATE, 110 HP)
+      // =========================================================================
+      let DRONE_SHARED = null;
+
+      function getDroneSharedAssets() {
+        if (DRONE_SHARED) return DRONE_SHARED;
+        DRONE_SHARED = {
+          mats: {
+            bodyDark: new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.48, metalness: 0.65 }),
+            armCarbon: new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.55, metalness: 0.52 }),
+            rotorBlade: new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false }),
+            lensGlass: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.92 }),
+            batteryPack: new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.62, metalness: 0.35 }),
+            ledBlue: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+            ledRed: new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+          },
+          geos: {
+            fuselage: new THREE.BoxGeometry(0.22, 0.075, 0.28),
+            topHatch: new THREE.BoxGeometry(0.16, 0.025, 0.18),
+            battery: new THREE.BoxGeometry(0.14, 0.052, 0.11),
+            cameraPod: new THREE.BoxGeometry(0.068, 0.054, 0.062),
+            lens: new THREE.CylinderGeometry(0.018, 0.020, 0.024, 12),
+            arm: new THREE.BoxGeometry(0.24, 0.018, 0.024),
+            motor: new THREE.CylinderGeometry(0.024, 0.026, 0.032, 10),
+            rotorDisc: new THREE.CircleGeometry(0.115, 14),
+            rotorBar: new THREE.BoxGeometry(0.21, 0.004, 0.016),
+            skid: new THREE.BoxGeometry(0.014, 0.014, 0.22),
+            iffLed: new THREE.SphereGeometry(0.020, 8, 8),
+            armLed: new THREE.SphereGeometry(0.026, 8, 8)
+          }
+        };
+        return DRONE_SHARED;
+      }
+
+      function createDrone3DMesh(team, isPlayerOwned) {
+        const { mats, geos } = getDroneSharedAssets();
+        const root = new THREE.Group();
+        const visualPivot = new THREE.Group();
+        root.add(visualPivot);
+
+        const body = new THREE.Mesh(geos.fuselage, mats.bodyDark);
+        body.castShadow = true;
+        visualPivot.add(body);
+
+        const hatch = new THREE.Mesh(geos.topHatch, mats.batteryPack);
+        hatch.position.set(0, 0.046, -0.01);
+        visualPivot.add(hatch);
+
+        const battery = new THREE.Mesh(geos.battery, mats.batteryPack);
+        battery.position.set(0, 0.028, 0.13);
+        visualPivot.add(battery);
+
+        const camPod = new THREE.Mesh(geos.cameraPod, mats.armCarbon);
+        camPod.position.set(0, -0.012, -0.155);
+        visualPivot.add(camPod);
+
+        const lens = new THREE.Mesh(geos.lens, mats.lensGlass);
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(0, -0.012, -0.184);
+        visualPivot.add(lens);
+
+        [-0.085, 0.085].forEach((sx) => {
+          const skid = new THREE.Mesh(geos.skid, mats.armCarbon);
+          skid.position.set(sx, -0.056, 0);
+          visualPivot.add(skid);
+        });
+
+        const iffLed = new THREE.Mesh(geos.iffLed, team === 'blue' ? mats.ledBlue : mats.ledRed);
+        iffLed.position.set(0, 0.062, 0.06);
+        visualPivot.add(iffLed);
+
+        const armLedMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, visible: false });
+        const armLed = new THREE.Mesh(geos.armLed, armLedMat);
+        armLed.position.set(0, -0.048, -0.08);
+        visualPivot.add(armLed);
+
+        const rotors = [];
+        const armConfigs = [
+          { x: -0.16, z: -0.16, ang: Math.PI / 4, dir: 1 },
+          { x:  0.16, z: -0.16, ang: -Math.PI / 4, dir: -1 },
+          { x: -0.16, z:  0.16, ang: -Math.PI / 4, dir: -1 },
+          { x:  0.16, z:  0.16, ang: Math.PI / 4, dir: 1 }
+        ];
+
+        armConfigs.forEach((ac) => {
+          const arm = new THREE.Mesh(geos.arm, mats.armCarbon);
+          arm.position.set(ac.x * 0.55, 0.006, ac.z * 0.55);
+          arm.rotation.y = ac.ang;
+          visualPivot.add(arm);
+
+          const motor = new THREE.Mesh(geos.motor, mats.bodyDark);
+          motor.position.set(ac.x, 0.018, ac.z);
+          visualPivot.add(motor);
+
+          const rotorGroup = new THREE.Group();
+          rotorGroup.position.set(ac.x, 0.038, ac.z);
+          const disc = new THREE.Mesh(geos.rotorDisc, mats.rotorBlade);
+          disc.rotation.x = -Math.PI / 2;
+          rotorGroup.add(disc);
+          const bar = new THREE.Mesh(geos.rotorBar, mats.armCarbon);
+          rotorGroup.add(bar);
+          visualPivot.add(rotorGroup);
+          rotors.push({ group: rotorGroup, dir: ac.dir });
+        });
+
+        if (isPlayerOwned) {
+          body.visible = false;
+          hatch.visible = false;
+          camPod.visible = false;
+          lens.visible = false;
+        }
+
+        return { root, visualPivot, rotors, armLedMat, ownedMaterials: [armLedMat] };
+      }
+
+      // RD-051: radar spot lifetime and feedback use simulated seconds.

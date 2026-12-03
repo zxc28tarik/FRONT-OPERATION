@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'..','index.html'),'utf8');
 const cut=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j);};
-const budget=new Function(cut('function foFrameBudget(','      function animate(now)')+';return foFrameBudget;')();
+const {foFrameBudget:budget}=require('./helpers/runtime-timing.cjs').readRuntimeTiming(html);
 const sweep=new Function(cut('function foGrenadeSweep(','      function foAdvanceGrenade(')+';return foGrenadeSweep;')();
 const {surface,place,casing,medkit}=new Function('foGrenadeSweep',cut('function foRocketSurface(','      function fireRocket(')+';return {surface:foRocketSurface,place:foPlaceRocketContact,casing:foAdvanceCasing,medkit:foMedkitReachable};')(sweep);
 let n=0;const ok=(v,m)=>{assert(v,m);n++;};
@@ -50,7 +50,7 @@ ok(!medkit(vec(0,0,0),vec(0,2.3,0),[deck]),'blocked between floors');
 ok(!medkit(vec(0,0,0),vec(2.51,0,0),[]),'radius unchanged');
 ok(medkit(vec(0,0,0),vec(2.5,0,0),[]),'radius inclusive');
 ok(html.includes('const dt=budget.dt,clockDt=dt;')&&html.includes('updateBots(dt);')&&html.includes('updateFoBomb(dt,clockDt);'),'live substeps');
-ok(html.includes('foTimeDebt=budget.debt;')&&html.includes('foTimeDebt=0;lastFrameTime=performance.now();'),'pause debt reset');
+ok(html.includes('foTimeDebt=result.budget.debt;')&&html.includes('function resetTiming(){clearDebt();resetTimestamp();}')&&html.includes('foFrameClock.resetTiming();'),'pause debt reset');
 ok(html.includes('foPlaceRocketContact(nextPos,r.pos,step.x,step.y,step.z,hit)'),'live contact');
 ok(html.includes('foAdvanceCasing(sc,dt,mapColliders,getFloorHeightAt);'),'live casings');
 ok(html.includes('foMedkitReachable(mk.pos,player.pos,mapColliders)')&&html.includes('foMedkitReachable(mk.pos,ally.pos,mapColliders)'),'both teams healing');

@@ -1,0 +1,126 @@
+        // V262: cached cosmetic silhouette refinement of existing third-person
+        // weapon meshes. No attachment, aim, hitbox or muzzle changes.
+        if(!G.v262)G.v262={geometries:new Map(),materials:new Map()};
+        const contour=classId==='heavy'?.16:classId==='sniper'?.23:
+          classId==='assault'?.19:classId==='medic'?.13:.15;
+        for(const n of model.weaponPivot.children){
+          if(!n.isMesh||!n.userData.v131Refined||n===magazine||n===model.muzzleFlash)continue;
+          const source=n.geometry;
+          source.computeBoundingBox();
+          const box=source.boundingBox,size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+          if(size.z<.12||size.x<.025||size.y<.022)continue;
+          const key=source.uuid+':'+classId;
+          if(!G.v262.geometries.has(key)){
+            const geo=source.clone(),p=geo.getAttribute('position');
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i)-center.x,y=p.getY(i)-center.y,z=p.getZ(i)-center.z;
+              const t=Math.min(1,Math.abs(z)/(size.z*.5));
+              const shoulder=Math.max(0,(t-.45)/.55);
+              const vertical=Math.min(1,Math.abs(y)/(size.y*.5));
+              p.setXYZ(i,center.x+x*(1-contour*shoulder*shoulder),
+                center.y+y*(1-contour*.45*shoulder*vertical),center.z+z);
+            }
+            p.needsUpdate=true;
+            geo.computeBoundingBox();
+            const fitted=geo.boundingBox.getSize(new THREE.Vector3()),c=geo.boundingBox.getCenter(new THREE.Vector3());
+            geo.translate(-c.x,-c.y,-c.z);
+            geo.scale(size.x/fitted.x,size.y/fitted.y,size.z/fitted.z);
+            geo.translate(center.x,center.y,center.z);
+            geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+            geo.userData.v262Role=classId;G.v262.geometries.set(key,geo);
+          }
+          n.geometry=G.v262.geometries.get(key);n.userData.v262Contour=classId;
+          const original=n.material;
+          if(original===mats.gunMetal||original===mats.gunSteel){
+            if(!G.v262.materials.has(original)){
+              const material=original.clone();
+              material.roughness=original===mats.gunMetal?.58:.43;
+              material.metalness=original===mats.gunMetal?.65:.76;
+              G.v262.materials.set(original,material);
+            }
+            n.material=G.v262.materials.get(original);
+          }
+        }
+        // V263: first/third-person cosmetic palette parity. Clone only weapon
+        // materials; uniforms, boots, team colors and the effect remain untouched.
+        if(!G.v263)G.v263=new Map();
+        const worldFinishes={
+          body:[0x343e48,.48,.70],stock:[0x25292e,.98,.01],
+          steel:[0x87909a,.34,.85],optic:[0x262c32,.56,.66],
+          painted:[0x3b4d38,.68,.20],dark:[0x262c32,.56,.66],
+          grip:[0x25292e,.98,.01],
+          guard:classId==='assault'?[0x877254,.73,.08]:[0x30363d,.85,.03],
+          magazine:classId==='assault'?[0x30363d,.85,.03]:[0x262c32,.56,.66]
+        };
+        // V265 regression repair: tag the original four visual slots here,
+        // without editing the approved V25 base soldier constructor.
+        const originalWeaponParts=model.weaponPivot.children.slice(0,4);
+        const originalPartNames=['body','stock','steel',
+          classId==='sniper'?'optic':classId==='heavy'?'painted':'magazine'];
+        originalWeaponParts.forEach((n,i)=>{if(n.isMesh){n.userData=n.userData||{};n.userData.v263Part=originalPartNames[i];}});
+        if(magazine&&classId==='sniper'){magazine.userData=magazine.userData||{};magazine.userData.v263Part='magazine';}
+        for(const n of model.weaponPivot.children){
+          const part=n.userData?.v263Part,finish=worldFinishes[part];
+          if(!n.isMesh||!finish||n===model.muzzleFlash)continue;
+          const key=n.material.uuid+':'+part+':'+finish.join(':');
+          if(!G.v263.has(key)){
+            const m=n.material.clone();m.color.setHex(finish[0]);
+            m.roughness=finish[1];m.metalness=finish[2];
+            m.userData.v263Finish=part;G.v263.set(key,m);
+          }
+          n.material=G.v263.get(key);
+          n.userData.v263Finish=part;
+        }
+        // V170: retain facial shape identity in a cheaper distance mesh.
+        if(oldSkull&&G.v130&&typeof F.lowSkull.getAttribute==='function'){
+          if(!G.v170)G.v170=new Map();
+          let low=G.v170.get(variantId);
+          if(!low){
+            low=F.lowSkull.clone();const p=low.getAttribute('position');
+            const [width,height]=[[0,0],[-.035,.025],[.038,-.018]][variantId];
+            for(let i=0;i<p.count;i++){
+              const x=p.getX(i),y=p.getY(i),z=p.getZ(i),jaw=Math.max(0,Math.min(1,-y/.08));
+              p.setXYZ(i,x*(1+width*jaw),y*(1+height),z*(1-width*.35*jaw));
+            }
+            p.needsUpdate=true;low.computeVertexNormals();low.computeBoundingBox();low.computeBoundingSphere();G.v170.set(variantId,low);
+          }
+          G.v146.set(oldSkull.geometry,low);oldSkull.userData.v170Head=true;
+        }
+        // V195: subtle secondary movement on existing independent attachments.
+        const secondary=model.upperBody.children.filter(n=>[approved.radioAnt,approved.sniperCape,approved.ammoFeed].includes(geomOf(n)))
+          .map(n=>({n,x:n.rotation.x,z:n.rotation.z}));
+        model.setVisualSecondary=(phase,amount)=>{
+          const a=Math.max(0,Math.min(1,Number.isFinite(amount)?amount:0));
+          for(const {n,x,z} of secondary){
+            n.rotation.x=x+Math.sin(phase)*a*.018;
+            n.rotation.z=z+Math.cos(phase)*a*.014;
+          }
+        };
+        // V144: reuse existing silhouette and animation hierarchy, with no added draw calls.
+        model.setVisualFootPose=(left,right)=>{
+          if(ankles.length===2){ankles[0].rotation.x=Number.isFinite(left)?left:0;ankles[1].rotation.x=Number.isFinite(right)?right:0;}
+        };
+        // V111: distance-dependent detail visibility. Base silhouette, head, class kit and weapon stay visible.
+        // V197: helmet profile remains the same at far distance, at lower tessellation.
+        if(helmetMesh&&G.v105.lowHelmets&&G.v146){
+          G.v146.set(helmetMesh.geometry,G.v246?.lowHelmets?.[classId]||G.v105.lowHelmets[classId]||G.v105.lowHelmets.assault);
+          if(helmetMesh.userData)helmetMesh.userData.v197HelmetLod=true;
+        }
+        const clothLods=[];
+        if(G.v146&&typeof model.root.traverse==='function')model.root.traverse(n=>{const low=G.v146.get(n.geometry);if(low)clothLods.push({mesh:n,high:n.geometry,low});});
+        const nearDetails=[...arms.map(a=>a.glove),closeFace,closeRig,...(v246Protection?[v246Protection]:[])];
+        const midDetails=[...groups.slice(2,6).filter(Boolean),...footOverlays.map(a=>a.group)];
+        model.visualDetailLevel=0;
+        model.setVisualDetailDistance=d=>{
+          if(!Number.isFinite(d))return;
+          const old=model.visualDetailLevel;
+          const next=old===0?(d>46?2:d>23?1:0):old===1?(d<19?0:d>46?2:1):(d<19?0:d<40?1:2);
+          if(next===old)return;
+          model.visualDetailLevel=next;
+          for(const g of nearDetails)g.visible=next===0;
+          for(const g of midDetails)g.visible=next<2;
+          for(const c of clothLods)c.mesh.geometry=next===2?c.low:c.high;
+        };
+        model.root.userData=model.root.userData||{};model.root.userData.visualVariant=variantId;model.root.userData.v182Role=classId;
+        return model;
+      }

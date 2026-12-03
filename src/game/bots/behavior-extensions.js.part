@@ -1,0 +1,365 @@
+      // =========================================================================
+      // V39: Acoustic suspicion. Noise reports are approximate locations,
+      // NEVER target IDs or confirmed line-of-sight sightings.
+      // =========================================================================
+      const BOT_NOISE_EVENTS = [];
+      const BOT_NOISE_MAX_EVENTS = 40;
+      let botNoiseSerial = 0;
+
+      function resetBotNoiseEvents() {
+        BOT_NOISE_EVENTS.length = 0;
+        botNoiseSerial = 0;
+      }
+
+      function resetBotHearing(bot) {
+        bot.hearingPos = null;
+        bot.hearingKind = null;
+        bot.hearingSourceId = null;
+        bot.hearingGoalNode = -1;
+        bot.hearingRoute = [];
+        bot.hearingRouteIndex = 0;
+        bot.hearingTimer = 0;
+        bot.hearingScanCooldown = 0;
+        bot.hearingCommitUntil = 0;
+      }
+
+      function emitBotNoise(team, pos, kind, sourceId = null) {
+        if (!matchState.started || matchState.ended || !pos ||
+            (team !== 'blue' && team !== 'red') ||
+            ![pos.x, pos.y, pos.z].every(Number.isFinite)) return false;
+        const radius = kind === 'explosion' ? 62
+          : kind === 'sniper' ? 66
+          : kind === 'gun' ? 47
+          : kind === 'pistol' ? 31
+          : kind === 'sprint' ? 14
+          : kind === 'step' ? 9 : 0;
+        if (!radius) return false;
+        const minimumGap = kind === 'sprint' || kind === 'step' ? 0.35 : 0.18;
+        for (let i = BOT_NOISE_EVENTS.length - 1; i >= 0; i--) {
+          const prior = BOT_NOISE_EVENTS[i];
+          if (prior.team === team && prior.sourceId === sourceId &&
+              prior.kind === kind &&
+              botAiClockSec - prior.timestamp < minimumGap) return false;
+          if (botAiClockSec - prior.timestamp > prior.ttl) BOT_NOISE_EVENTS.splice(i, 1);
+        }
+        BOT_NOISE_EVENTS.push({
+          id: ++botNoiseSerial, team, sourceId, kind,
+          origin: pos.clone(), radius, timestamp: botAiClockSec,
+          ttl: kind === 'explosion' ? 1.65 : (kind === 'step' || kind === 'sprint' ? 0.7 : 1.2)
+        });
+        while (BOT_NOISE_EVENTS.length > BOT_NOISE_MAX_EVENTS) BOT_NOISE_EVENTS.shift();
+        return true;
+      }
+
+      function considerBotHeardNoise(bot, nowSec, dt) {
+        if (bot.hearingScanCooldown > 0) {
+          bot.hearingScanCooldown = Math.max(0, bot.hearingScanCooldown - dt);
+          return false;
+        }
+        bot.hearingScanCooldown = 0.24 + (parseInt(bot.id.split('_')[1], 10) % 3) * 0.035;
+        if (bot.visibleEnemy || (bot.lastKnownEnemyPos && bot.investigateTimer > 0) ||
+            bot.hp < (bot.classId === 'heavy' ? 52 : 42) ||
+            nowSec < bot.hearingCommitUntil) return false;
+        let best = null, bestScore = -Infinity;
+        const ear = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.45, bot.pos.z);
+        for (let i = BOT_NOISE_EVENTS.length - 1; i >= 0; i--) {
+          const noise = BOT_NOISE_EVENTS[i];
+          if (noise.id <= bot.hearingLastNoiseId || noise.team === bot.team ||
+              noise.sourceId === bot.id) continue;
+          const age = nowSec - noise.timestamp;
+          if (age < 0 || age > noise.ttl) continue;
+          const diffY = Math.abs(noise.origin.y - bot.pos.y);
+          if (diffY > (noise.kind === 'step' || noise.kind === 'sprint' ? 1.7 : 5.5)) continue;
+          const distance = Math.hypot(noise.origin.x - bot.pos.x, noise.origin.z - bot.pos.z);
+          if (distance < 0.8 || distance > noise.radius) continue;
+          const soundEye = new THREE.Vector3(noise.origin.x,
+            noise.origin.y + (noise.kind === 'explosion' ? 0.4 : 1.25),
+            noise.origin.z);
+          // Walls damp footsteps heavily and gunshots moderately, but loud
+          // blasts can still be heard through cover.
+          const clear = hasLineOfSight(ear, soundEye);
+          const effectiveRadius = noise.radius * (clear ? 1.0
+            : (noise.kind === 'explosion' ? 0.73 :
+                (noise.kind === 'step' || noise.kind === 'sprint' ? 0.38 : 0.55)));
+          if (distance > effectiveRadius) continue;
+          const rank = (noise.kind === 'explosion' ? 30 :
+            noise.kind === 'sniper' ? 24 :
+            noise.kind === 'gun' ? 18 :
+            noise.kind === 'pistol' ? 13 :
+            noise.kind === 'sprint' ? 9 : 5) -
+            distance * 0.10 - age * 4;
+          if (rank > bestScore) { bestScore = rank; best = noise; }
+        }
+        if (!best) return false;
+        // We know only a region. This location must be independent of any
+        // moving actor and never becomes a confirmed combat target.
+        const baseError = best.kind === 'explosion' ? 4.5 :
+          best.kind === 'step' || best.kind === 'sprint' ? 1.6 : 3.0;
+        const error = baseError + Math.random() * baseError * 0.65;
+        const angle = Math.random() * Math.PI * 2;
+        const noiseX = best.origin.x + Math.cos(angle) * error;
+        const noiseZ = best.origin.z + Math.sin(angle) * error;
+        let heard = null;
+        for (const t of [1, 0.6, 0.2]) {
+          const x = best.origin.x + (noiseX - best.origin.x) * t;
+          const z = best.origin.z + (noiseZ - best.origin.z) * t;
+          if (isPositionWalkable(x, best.origin.y, z)) {
+            heard = new THREE.Vector3(x, best.origin.y, z);
+            break;
+          }
+        }
+        // A sound coming from blocked terrain still creates caution,
+        // but cannot produce a walk-through-walls investigation goal.
+        if (!heard) {
+          bot.hearingLastNoiseId = best.id;
+          bot.hearingCommitUntil = nowSec + 0.8;
+          return false;
+        }
+        bot.hearingPos = heard;
+        bot.hearingKind = best.kind;
+        bot.hearingSourceId = best.sourceId;
+        bot.hearingLastNoiseId = best.id;
+        bot.hearingGoalNode = -1;
+        bot.hearingRoute = [];
+        bot.hearingRouteIndex = 0;
+        bot.hearingTimer = best.kind === 'explosion' ? 4.2 : 3.2;
+        bot.hearingCommitUntil = nowSec + 1.8;
+        return true;
+      }
+
+      function getBotHearingWaypoint(bot) {
+        const goal = bot.hearingPos;
+        if (!goal) return null;
+        const from = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.0, bot.pos.z);
+        const to = new THREE.Vector3(goal.x, goal.y + 1.0, goal.z);
+        if (hasLineOfSight(from, to)) {
+          bot.hearingRoute=[];bot.hearingRouteIndex=0;bot.hearingGoalNode=-1;
+          return goal.clone();
+        }
+        const goalNode = findNearestNavNode(goal);
+        if (bot.hearingGoalNode !== goalNode || !bot.hearingRoute ||
+            bot.hearingRouteIndex >= bot.hearingRoute.length) {
+          const fromNode = findNearestNavNode(bot.pos, true);
+          const route = findPathAStar(fromNode, goalNode, bot.blockedNode);
+          // A* can return a fallback [goal] when a route is blocked.
+          // That is NOT a valid navigation path.
+          if (!route.length || route[0] !== fromNode ||
+              route[route.length - 1] !== goalNode) return null;
+          bot.hearingRoute = route;
+          bot.hearingRouteIndex = 0;
+          bot.hearingGoalNode = goalNode;
+        }
+        const route = bot.hearingRoute;
+        while (route && bot.hearingRouteIndex < route.length) {
+          const point = NAV_NODES[route[bot.hearingRouteIndex]];
+          if (Math.hypot(point.x - bot.pos.x, point.z - bot.pos.z) >= 1.35 ||
+              Math.abs(point.y - bot.pos.y) >= 1.5) {
+            return new THREE.Vector3(point.x, point.y, point.z);
+          }
+          bot.hearingRouteIndex++;
+        }
+        return null;
+      }
+
+      // V54: single authoritative movement and look owner. Legacy planners
+      // produce proposals; only this controller selects the plan consumed by physics.
+      const BOT_BEHAVIOR_PRIORITY=Object.freeze({
+        ADVANCE:10, HOLD:20, SUPPORT:30, INVESTIGATE:40, MISSION:50,
+        CONTACT_HOLD:60, ENGAGE:70, FLANK:75, COVER:80, RETREAT:90, DRONE:100
+      });
+      function selectBotBehaviorPlan(bot,proposals,nowSec){
+        let chosen=null;
+        for(const p of proposals){
+          if(!p||!Object.prototype.hasOwnProperty.call(BOT_BEHAVIOR_PRIORITY,p.kind))continue;
+          if(!chosen||BOT_BEHAVIOR_PRIORITY[p.kind]>BOT_BEHAVIOR_PRIORITY[chosen.kind])chosen=p;
+        }
+        chosen=chosen||{kind:'HOLD',target:null,speed:0,crouch:0,yaw:bot.legYaw};
+        const target=chosen.target&&[chosen.target.x,chosen.target.y,chosen.target.z].every(Number.isFinite)?chosen.target:null;
+        const speed=target&&Number.isFinite(chosen.speed)?Math.max(0,chosen.speed):0;
+        const route=!!target&&speed>0&&['ADVANCE','SUPPORT','INVESTIGATE','MISSION','FLANK','COVER','RETREAT'].includes(chosen.kind)&&chosen.route!==false;
+        const old=bot.behavior;
+        if(!old||old.kind!==chosen.kind){
+          bot.behavior={kind:chosen.kind,enteredAt:nowSec,transitions:(old?.transitions||0)+1};
+          bot.unstuckTarget=null;bot.unstuckTimer=0;
+          bot.passageStepTarget=null;bot.passageStepTimer=0;bot.passageWaitTimer=0;
+          bot.stuckTimer=0;bot.routeProgress=null;
+          if(bot.lastCheckPos&&bot.pos)bot.lastCheckPos.copy(bot.pos);
+        }
+        return {kind:chosen.kind,target:speed>0?target:null,speed,
+          crouch:Number.isFinite(chosen.crouch)?Math.max(0,Math.min(1,chosen.crouch)):0,
+          yaw:Number.isFinite(chosen.yaw)?chosen.yaw:bot.legYaw,
+          lookOwner:chosen.lookOwner||chosen.kind,route,legacyState:chosen.legacyState||null};
+      }
+      function resolveBotLocalMovement(plan,override){
+        // Local recovery may steer an active route but may never wake a hold,
+        // change stance, steal aim, or start movement in a stationary fight.
+        if(!plan.route||!override)return plan;
+        if(override.yield)return {...plan,target:null,speed:0,local:'YIELD'};
+        const p=override.target;
+        if(!p||![p.x,p.y,p.z].every(Number.isFinite)||!Number.isFinite(override.speed))return plan;
+        return {...plan,target:p,speed:Math.max(0,override.speed),local:override.kind||'RECOVER'};
+      }
+
+      // V55: independent look arbitration, bounded critically damped angular motion.
+      const BOT_LOOK_PRIORITY=Object.freeze({ROUTE:10,MISSION_ROUTE:15,GUARD_SCAN:20,MAP_GUARD:25,MAP_CORNER:30,SOUND:40,
+        ALERT:45,MISSION_CONTACT:50,LAST_CONTACT:60,SUPPORT_TARGET:70,DRONE_TARGET:80,VISIBLE_TARGET:100});
+      function selectBotLookRequest(bot,requests,nowSec){
+        let best=null;
+        for(const r of requests){
+          if(!r||!Number.isFinite(r.yaw)||!Object.prototype.hasOwnProperty.call(BOT_LOOK_PRIORITY,r.owner))continue;
+          if(!best||BOT_LOOK_PRIORITY[r.owner]>BOT_LOOK_PRIORITY[best.owner])best=r;
+        }
+        best=best||{owner:'ROUTE',yaw:bot.upperYaw,pitch:0};
+        const old=bot.lookControl;
+        const key=best.owner+':'+(best.targetId||'');
+        // No expired observation can retain ownership: all requests are refreshed by current perception.
+        const same=old&&old.key===key;
+        const control={key,owner:best.owner,targetId:best.targetId||null,
+          since:same?old.since:nowSec,transitions:same?old.transitions:(old?.transitions||0)+1,
+          yaw:best.yaw,pitch:Number.isFinite(best.pitch)?best.pitch:0};
+        bot.lookControl=control;
+        return control;
+      }
+      function stepBotLookAxis(current,velocity,target,dt,combat,wrapped=true){
+        current=Number.isFinite(current)?current:0;velocity=Number.isFinite(velocity)?velocity:0;
+        if(!Number.isFinite(target))target=current;
+        const clamp=(v,l)=>Math.max(-l,Math.min(l,v));
+        const diff=(a,b)=>wrapped?Math.atan2(Math.sin(a-b),Math.cos(a-b)):a-b;
+        let remaining=Math.max(0,Math.min(.12,dt));
+        const stiffness=combat?240:145,damping=combat?31:24;
+        const maxAccel=combat?65:42,maxSpeed=combat?10:6;
+        while(remaining>1e-7){
+          const h=Math.min(remaining,1/120),error=diff(target,current);
+          velocity=clamp(velocity+clamp(stiffness*error-damping*velocity,maxAccel)*h,maxSpeed);
+          const step=velocity*h;
+          if(Math.abs(error)<.0005&&Math.abs(velocity)<.02||step*error>0&&Math.abs(step)>=Math.abs(error)){
+            current=target;velocity=0;
+          }else current+=step;
+          if(wrapped)current=Math.atan2(Math.sin(current),Math.cos(current));
+          remaining-=h;
+        }
+        return {angle:current,velocity};
+      }
+      function updateBotLookController(bot,request,dt){
+        const combat=['VISIBLE_TARGET','DRONE_TARGET','SUPPORT_TARGET','LAST_CONTACT'].includes(request.owner);
+        const y=stepBotLookAxis(bot.upperYaw,bot.lookYawVelocity,request.yaw,dt,combat);
+        const p=stepBotLookAxis(bot.aimPitch,bot.lookPitchVelocity,request.pitch,dt,combat,false);
+        bot.upperYaw=y.angle;bot.lookYawVelocity=y.velocity;
+        bot.aimPitch=p.angle;bot.lookPitchVelocity=p.velocity;
+      }
+
+      // V56: locomotion is independent of tactical and look ownership.
+      function botObservedPressure(bot,enemy,dist){
+        if(!enemy||!enemy.pos||dist>30||!Number.isFinite(enemy.yaw))return false;
+        const toward=Math.atan2(bot.pos.x-enemy.pos.x,bot.pos.z-enemy.pos.z);
+        const delta=Math.abs(Math.atan2(Math.sin(toward-enemy.yaw),Math.cos(toward-enemy.yaw)));
+        return delta<.95&&(enemy.isFiring||dist<13);
+      }
+      function chooseBotDodgeMode(bot,enemy,dist,changedThreat,random){
+        if(changedThreat||!botObservedPressure(bot,enemy,dist))return 'HOLD';
+        const chance=bot.classId==='sniper'?.20:bot.classId==='heavy'?.32:.50;
+        return random<Math.min(.8,chance*(bot.personalityTuning?.dodgeScale??1))?'STRAFE':'HOLD';
+      }
+      function resolveBotLocomotion(bot,plan,target,speed,crouch,lookYaw){
+        const dx=target?target.x-bot.pos.x:0,dz=target?target.z-bot.pos.z:0,d=Math.hypot(dx,dz);
+        if(!(speed>0)||d<.18)return {mode:'HOLD',speed:0};
+        const facing=Number.isFinite(lookYaw)?lookYaw:bot.legYaw;
+        const forward=(Math.sin(facing)*dx+Math.cos(facing)*dz)/d;
+        const combat=['ENGAGE','COVER','RETREAT','FLANK'].includes(plan.kind);
+        if(crouch>.55)return {mode:'CROUCH',speed:Math.min(speed,2.1)};
+        if(combat&&forward<-.55)return {mode:'BACKPEDAL',speed:Math.min(speed,3.2)};
+        if(combat&&Math.abs(forward)<.60)return {mode:'STRAFE',speed:Math.min(speed,3.4)};
+        if(plan.kind==='INVESTIGATE')return {mode:'WALK',speed:Math.min(speed,bot.personalityTuning?.investigateSpeed??3.1)};
+        if(speed<=3.1)return {mode:'WALK',speed:Math.min(speed,3.1)};
+        return {mode:'RUN',speed};
+      }
+      function botSeparationStrength(distance,holding,yielding){
+        // Stationary soldiers only correct actual body overlap, not nearby traffic.
+        const radius=(holding||yielding)?.84:1.15;
+        if(distance<.001||distance>=radius)return 0;
+        return (radius-distance)/radius*((holding||yielding)?1.1:3.8);
+      }
+      function botLocomotionPose(vx,vz,yaw,speed){
+        if(speed<.05)return {forward:0,side:0,amplitude:0};
+        const forward=(Math.sin(yaw)*vx+Math.cos(yaw)*vz)/speed;
+        const side=(Math.cos(yaw)*vx-Math.sin(yaw)*vz)/speed;
+        return {forward:Math.max(-1,Math.min(1,forward)),side:Math.max(-1,Math.min(1,side)),
+          amplitude:Math.min(.62,.14+speed*.10)};
+      }
+
+      // V103: visual-only gait; no changes to aim, movement speed, noise or hitboxes.
+      function botVisualGait(phase,speed,forward,side,crouch,classId){
+        const run=Math.max(0,Math.min(1,(speed-2.1)/3));
+        const stance=Math.max(0,Math.min(1,crouch));
+        const weight=classId==='heavy'?.86:classId==='sniper'?.94:1;
+        const amplitude=(.20+.38*run)*weight*(1-.45*stance)*Math.min(1,speed/.9);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const stride=a*amplitude*forward;
+        const lateral=side*amplitude*.54;
+        return {leftHip:stride,rightHip:-stride,
+          leftSide:lateral*(.42+.58*a),rightSide:lateral*(.42-.58*a),
+          leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43,
+          rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43};
+      }
+      function botVisualGaitV291(phase,speed,forward,side,crouch,classId){
+        const run=Math.max(0,Math.min(1,(speed-2.1)/3));
+        const stance=Math.max(0,Math.min(1,crouch));
+        const weight=classId==='heavy'?.86:classId==='sniper'?.94:1;
+        const amplitude=(.20+.38*run)*weight*(1-.45*stance)*Math.min(1,speed/.9);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const stride=a*amplitude*forward;
+        const lateral=side*amplitude*.54;
+        // V291: local presentation angles only. Preserve forward and idle.
+        const back=Math.max(0,-forward),sideAbs=Math.abs(side);
+        const reverseReach=a*amplitude*back*.20;
+        const sideReach=side*amplitude*.12,sideOpen=sideAbs*amplitude*.13;
+        const motion=Math.min(1,speed/.9);
+        const reverseLift=back*motion*weight*(1-stance*.4)*.06;
+        const sideLift=sideAbs*motion*weight*(1-.35*stance)*(.07+.04*run);
+        return {leftHip:stride+reverseReach,rightHip:-stride-reverseReach,
+          leftSide:lateral*(.42+.58*a)+sideReach*(.5+.5*a)-sideOpen,
+          rightSide:lateral*(.42-.58*a)+sideReach*(.5-.5*a)+sideOpen,
+          leftKnee:Math.max(0,-a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,-b)*Math.abs(side)*.20+stance*.43+Math.max(0,-a)*reverseLift+Math.max(0,-b)*sideLift,
+          rightKnee:Math.max(0,a)*(.34+.36*run)*Math.abs(forward)+Math.max(0,b)*Math.abs(side)*.20+stance*.43+Math.max(0,a)*reverseLift+Math.max(0,b)*sideLift};
+      }
+      // FO_AI_VISUAL05_BEGIN — presentation curves; no gameplay state writes.
+      function foVisual05Gait(phase,speed,forward,side,crouch,role){
+        const g=botVisualGaitV291(phase,speed,forward,side,crouch,role);
+        const clamp=v=>Math.max(0,Math.min(1,v));
+        const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+        const move=smooth(speed/1.1),run=smooth((speed-1.6)/3.5),c=clamp(crouch);
+        const a=Math.sin(phase),b=Math.cos(phase);
+        const weight=role==='heavy'?.86:role==='sniper'?.94:1;
+        const oldRun=clamp((speed-2.1)/3);
+        const oldAmp=(.20+.38*oldRun)*Math.min(1,speed/.9);
+        const amplitude=(.12+.46*run)*move;
+        const ratio=oldAmp>1e-5?amplitude/oldAmp:0;
+        g.leftHip*=ratio;g.rightHip*=ratio;g.leftSide*=ratio;g.rightSide*=ratio;
+        // Rounded swing, toe clearance at mid-swing, gradual touchdown.
+        const swingL=smooth(Math.max(0,-a)),swingR=smooth(Math.max(0,a));
+        const lateralL=smooth(Math.max(0,-b)),lateralR=smooth(Math.max(0,b));
+        const lift=(.31+.39*run)*move*weight*(1-.32*c);
+        const sideLift=(.20+.10*run)*move*weight*(1-.30*c);
+        const backLift=.045*move*Math.max(0,-forward);
+        g.leftKnee=c*.43+swingL*(lift*Math.abs(forward)+backLift)+lateralL*sideLift*Math.abs(side);
+        g.rightKnee=c*.43+swingR*(lift*Math.abs(forward)+backLift)+lateralR*sideLift*Math.abs(side);
+        return g;
+      }
+      function foVisual05ContactWeight(weight,speed){
+        const x=Math.max(0,Math.min(1,Number.isFinite(weight)?weight:0));
+        const move=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/1.2));
+        const t=Math.max(0,Math.min(1,(x-.18)/.64));
+        const support=t*t*(3-2*t);
+        return (1-move)*Math.min(.68,x*.62)+move*.68*support;
+      }
+      // FO_AI_VISUAL05_END
+      // V292: bounded local pose correction, zero at established stance endpoints.
+      function botVisualCrouchV292(crouch,speed,role){
+       const c=Math.max(0,Math.min(1,Number.isFinite(crouch)?crouch:0));
+       const moving=Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/2.8));
+       const envelope=16*c*c*(1-c)*(1-c);
+       const weight=role==='heavy'?.85:role==='sniper'?.94:1;
+       return {flex:envelope*(.14-.055*moving)*weight,spread:envelope*.022*(1-.55*moving)*weight};
+      }
+      // V58: derive map awareness from static, validated geometry, never enemy coordinates.
+      let botMapAwarenessCache=null;

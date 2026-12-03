@@ -1,0 +1,321 @@
+      // =========================================================================
+      // 13. PLAYER COMBAT, RECOIL 2A, RELOAD, ROLL & UPDATE LOOP
+      // =========================================================================
+      function applyManualRecoilCompensation(deltaPitch, deltaYaw) {
+        if (deltaPitch < 0) {
+          let downPull = -deltaPitch;
+          if (player.recoilVelPitch > 0) {
+            const velReduction = Math.min(player.recoilVelPitch, downPull * 18.0);
+            player.recoilVelPitch -= velReduction;
+            downPull = Math.max(0, downPull - velReduction / 18.0);
+          }
+          if (downPull > 0 && player.recoilRecoveryPitch > 0) {
+            player.recoilRecoveryPitch = Math.max(0, player.recoilRecoveryPitch - downPull * 1.15);
+          }
+        }
+        if (deltaYaw !== 0 && player.recoilRecoveryYaw !== 0) {
+          if ((deltaYaw > 0 && player.recoilRecoveryYaw < 0) || (deltaYaw < 0 && player.recoilRecoveryYaw > 0)) {
+            player.recoilRecoveryYaw += deltaYaw * 0.9;
+          }
+        }
+      }
+
+      function playerPrimaryAction() {
+        if (!matchState.started || matchState.ended || !player.alive) return;
+
+        // Early route when FPV drone is active: NEVER fire normal weapons
+        if (droneSystem.isPlayerControlling()) {
+          droneSystem.handlePlayerFireClick();
+          return;
+        }
+
+        if (player.reloading || player.fireCooldown > 0 || player.rollTimer > 0) return;
+
+        const w = getCurrentWeapon();
+        if (!w) return;
+
+        if (w.category === 'drone') {
+          droneSystem.tryDeployPlayerDrone();
+          return;
+        }
+
+        const interval = 60 / w.rpm;
+
+        if (w.category === 'melee') {
+          player.fireCooldown = interval;
+          player.knifeSwingTimer = 0.24;
+          sound.playKnife();
+
+          camera.updateMatrixWorld(true);
+          const origin = camera.position.clone();
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+
+          const droneHit = droneSystem.checkBulletHit(origin, dir, 2.65, player.team);
+          if (droneHit) {
+            triggerHitmarker(false, droneHit.drone.hp - w.damage <= 0);
+            spawnImpactFX(droneHit.hitPos, dir.clone().negate(), true, droneHit.dist);
+            droneSystem.damageDrone(droneHit.drone, w.damage, player.name, dir);
+            return;
+          }
+
+          let bestBot = null;
+          let bestDist = 2.65;
+          let isHead = false;
+          for (let i = 0; i < bots.length; i++) {
+            const b = bots[i];
+            if (!b.alive || b.team === player.team) continue;
+            const chest = new THREE.Vector3(b.pos.x, b.pos.y + 1.15, b.pos.z);
+            const head = new THREE.Vector3(b.pos.x, b.pos.y + 1.56, b.pos.z);
+            const toChest = chest.clone().sub(origin);
+            const proj = toChest.dot(dir);
+            if (proj > 0 && proj < bestDist) {
+              const perp = chest.clone().sub(origin.clone().addScaledVector(dir, proj)).length();
+              if (perp < 0.62 && hasLineOfSight(origin, chest)) {
+                bestDist = proj;
+                bestBot = b;
+                isHead = head.clone().sub(origin.clone().addScaledVector(dir, proj)).length() < 0.34;
+              }
+            }
+          }
+          if (bestBot) {
+            const dmg = Math.round(w.damage * (isHead ? w.headshotMult : 1.0));
+            triggerHitmarker(isHead, bestBot.hp - dmg <= 0);
+            spawnCharacterHitFX(new THREE.Vector3(bestBot.pos.x, bestBot.pos.y + (isHead ? 1.56 : 1.15), bestBot.pos.z), isHead, bestDist);
+            applyDamageToTarget(bestBot, dmg, isHead, player.name, player.team, w.slotName, player.pos);
+          }
+          return;
+        }
+
+        const ammo = player.ammoState[w.id];
+        if (!ammo || ammo.mag <= 0) {
+          if (ammo && ammo.reserve > 0) startReload();
+          return;
+        }
+
+        if (w.category === 'grenade' || w.category === 'medkit' || w.category === 'claymore') {
+          ammo.mag--;
+          player.fireCooldown = interval;
+          camera.updateMatrixWorld(true);
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+
+          if (w.category === 'grenade') {
+            const origin = camera.position.clone().addScaledVector(dir, 0.55);
+            throwGrenade(origin, dir, player.name, player.team);
+          } else if (w.category === 'medkit') {
+            const dropPos = getSafeDeployPosition(player.pos, dir, 1.2, 0.24);
+            deployMedkit(dropPos, player.team);
+            sound.playHeal();
+          } else if (w.category === 'claymore') {
+            const dropPos = getSafeDeployPosition(player.pos, dir, 1.1, 0.20);
+            deployClaymore(dropPos, player.yaw + Math.PI, player.name, player.team);
+          }
+          updateHUD();
+          if (ammo.mag <= 0) switchSlot(1);
+          return;
+        }
+
+        ammo.mag--;
+        player.fireCooldown = interval;
+        player.consecutiveShots++;
+        player.recoilResetTimer = 0.36;
+        updateHUD();
+
+        camera.updateMatrixWorld(true);
+        const camOrigin = camera.position.clone();
+        const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+
+        const isFirstAccurateShot = player.consecutiveShots === 1 && player.smoothMoveIntensity < 0.15;
+        const effectiveSpread = isFirstAccurateShot ? (player.ads ? w.spreadAds * 0.25 : 0.0005) : player.spreadCurrent;
+        const rAngle = Math.random() * Math.PI * 2;
+        const rMag = Math.random() * effectiveSpread;
+        const spreadDir = camForward.clone()
+          .addScaledVector(camRight, Math.cos(rAngle) * rMag)
+          .addScaledVector(camUp, Math.sin(rAngle) * rMag)
+          .normalize();
+
+        const muzzleWorld = new THREE.Vector3();
+        vmRefs.muzzlePoint.getWorldPosition(muzzleWorld);
+        if (!Number.isFinite(muzzleWorld.x) || muzzleWorld.distanceTo(camOrigin) > 2.0) {
+          muzzleWorld.copy(camOrigin).addScaledVector(camForward, 0.55).addScaledVector(camRight, 0.12).addScaledVector(camUp, -0.10);
+        }
+
+        sound.playGunshot(w.category, 0, w.id);
+        emitBotNoise(player.team, player.pos, w.category === 'sniper' ? 'sniper' :
+          (w.category === 'pistol' ? 'pistol' : 'gun'), 'player');
+
+        triggerV273PlayerFlash(w.id,w.category);
+        if (w.category !== 'rocket') {
+
+          const ejectWorld = new THREE.Vector3();
+          vmRefs.ejectPoint.getWorldPosition(ejectWorld);
+          if (Number.isFinite(ejectWorld.x)) {
+            spawnShellCasing(ejectWorld, camera.quaternion, w.category);
+          }
+        }
+
+        if (w.category === 'pistol') {
+          player.slideKick = 1.0;
+        } else if (w.id === 'mrad') {
+          player.boltAnimTimer = 0.52;
+          setTimeout(() => {
+            if (player.alive && getCurrentWeapon() && getCurrentWeapon().id === 'mrad') {
+              sound.playBoltCycle();
+            }
+          }, 260);
+        }
+
+        const rp = w.recoilProfile;
+        if (rp) {
+          const shotIdx = player.consecutiveShots - 1;
+          const firstMult = shotIdx === 0 ? rp.firstShotMult : 1.0;
+          const climbMult = Math.min(rp.maxClimbMult, 1.0 + shotIdx * rp.climbScale);
+          const yawClimbMult = Math.min(rp.maxClimbMult, 1.0 + shotIdx * rp.yawClimbScale);
+          const crouchMult = player.crouching ? 0.78 : 1.0;
+          const adsPitchMult = player.ads ? rp.adsCamPitchMult : 1.0;
+          const adsYawMult = player.ads ? rp.adsCamYawMult : 1.0;
+          const adsVmMult = player.ads ? rp.adsVmMult : 1.0;
+
+          const totalPitchKick = rp.camKickPitch * firstMult * climbMult * crouchMult * adsPitchMult;
+          const patVal = rp.yawPattern[shotIdx % rp.yawPattern.length] || 0;
+          const yawJitter = (Math.random() - 0.5) * 0.35;
+          const totalYawKick = rp.camKickYaw * yawClimbMult * crouchMult * adsYawMult * (patVal + yawJitter);
+
+          const instantPitch = totalPitchKick * rp.instantRatio;
+          const followPitch = totalPitchKick * (1 - rp.instantRatio);
+          const instantYaw = totalYawKick * rp.instantRatio;
+          const followYaw = totalYawKick * (1 - rp.instantRatio);
+
+          player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch + instantPitch));
+          player.yaw += instantYaw;
+          player.recoilVelPitch += followPitch * rp.camDamping;
+          player.recoilVelYaw += followYaw * rp.camDamping;
+
+          player.recoilRecoveryPitch += totalPitchKick * rp.recoveryRatio;
+          player.recoilRecoveryYaw += totalYawKick * rp.recoveryRatio * 0.7;
+          player.recoilRecoveryDelayTimer = rp.recoveryDelay;
+
+          player.fovKickCurrent = Math.min(2.6, player.fovKickCurrent + rp.fovKick * (player.ads ? 0.55 : 1.0));
+
+          player.vmVelZ += rp.vmKickZ * rp.vmDamping * adsVmMult;
+          player.vmVelY += rp.vmRiseY * rp.vmDamping * adsVmMult;
+          player.vmVelRotX += rp.vmRotX * rp.vmDamping * adsVmMult;
+          player.vmVelRotY += (patVal * rp.vmRotY) * rp.vmDamping * adsVmMult;
+          player.vmVelRotZ += ((Math.random() - 0.5) * 2 * rp.vmRollZ) * rp.vmDamping * adsVmMult;
+        }
+
+        if (w.category === 'rocket') {
+          const rOrigin = camOrigin.clone().addScaledVector(spreadDir, 0.75);
+          fireRocket(rOrigin, spreadDir, player.name, player.team);
+          if (ammo.mag === 0 && ammo.reserve > 0) startReload();
+          return;
+        }
+
+        const maxRange = 180;
+        const ray = new THREE.Ray(camOrigin, spreadDir);
+        const box = new THREE.Box3();
+        const hitPt = new THREE.Vector3();
+
+        let closestEnvDist = maxRange;
+        let envHitPoint = camOrigin.clone().addScaledVector(spreadDir, maxRange);
+        let envHitNormal = new THREE.Vector3(0, 1, 0);
+        let envHitMetal = false;
+
+        for (let i = 0; i < mapColliders.length; i++) {
+          const c = mapColliders[i];
+          box.min.set(c.minX, c.minY, c.minZ);
+          box.max.set(c.maxX, c.maxY, c.maxZ);
+          if (ray.intersectBox(box, hitPt)) {
+            const d = camOrigin.distanceTo(hitPt);
+            if (d < closestEnvDist) {
+              closestEnvDist = d;
+              envHitPoint.copy(hitPt);
+              const eps = 0.02;
+              if (Math.abs(hitPt.x - c.minX) < eps) envHitNormal.set(-1, 0, 0);
+              else if (Math.abs(hitPt.x - c.maxX) < eps) envHitNormal.set(1, 0, 0);
+              else if (Math.abs(hitPt.y - c.maxY) < eps) envHitNormal.set(0, 1, 0);
+              else if (Math.abs(hitPt.y - c.minY) < eps) envHitNormal.set(0, -1, 0);
+              else if (Math.abs(hitPt.z - c.minZ) < eps) envHitNormal.set(0, 0, -1);
+              else envHitNormal.set(0, 0, 1);
+
+              envHitMetal = c.maxY > 3.4 || (Math.abs(c.minX) < 10 && Math.abs(c.minZ) < 10 && c.maxY > 2.4);
+            }
+          }
+        }
+
+        if (spreadDir.y < -0.001) {
+          const tGround = -camOrigin.y / spreadDir.y;
+          if (tGround > 0 && tGround < closestEnvDist) {
+            closestEnvDist = tGround;
+            envHitPoint.copy(camOrigin).addScaledVector(spreadDir, tGround);
+            envHitNormal.set(0, 1, 0);
+            envHitMetal = false;
+          }
+        }
+
+        let hitBot = null;
+        let hitBotDist = closestEnvDist;
+        let hitHead = false;
+        let botHitPos = null;
+
+        for (let i = 0; i < bots.length; i++) {
+          const b = bots[i];
+          if (!b.alive || b.team === player.team) continue;
+
+          const crouchDrop = b.crouchAmt * 0.35;
+          const headCenter = new THREE.Vector3(b.pos.x, b.pos.y + 1.54 - crouchDrop, b.pos.z);
+          const torsoMin = new THREE.Vector3(b.pos.x - 0.30, b.pos.y + 0.15, b.pos.z - 0.26);
+          const torsoMax = new THREE.Vector3(b.pos.x + 0.30, b.pos.y + 1.40 - crouchDrop, b.pos.z + 0.26);
+
+          const toHead = headCenter.clone().sub(camOrigin);
+          const projH = toHead.dot(spreadDir);
+          if (projH > 0 && projH < hitBotDist) {
+            const perpSq = toHead.lengthSq() - projH * projH;
+            if (perpSq <= 0.21 * 0.21) {
+              hitBot = b;
+              hitBotDist = projH;
+              hitHead = true;
+              botHitPos = camOrigin.clone().addScaledVector(spreadDir, projH);
+              continue;
+            }
+          }
+
+          box.min.copy(torsoMin);
+          box.max.copy(torsoMax);
+          if (ray.intersectBox(box, hitPt)) {
+            const d = camOrigin.distanceTo(hitPt);
+            if (d < hitBotDist) {
+              hitBot = b;
+              hitBotDist = d;
+              hitHead = false;
+              botHitPos = hitPt.clone();
+            }
+          }
+        }
+
+        const droneHit = droneSystem.checkBulletHit(camOrigin, spreadDir, hitBotDist, player.team);
+
+        if (droneHit) {
+          spawnTracer(muzzleWorld, droneHit.hitPos, w.category);
+          spawnImpactFX(droneHit.hitPos, spreadDir.clone().negate(), true, droneHit.dist);
+          triggerHitmarker(false, droneHit.drone.hp - w.damage <= 0);
+          droneSystem.damageDrone(droneHit.drone, w.damage, player.name, spreadDir);
+        } else if (hitBot) {
+          spawnTracer(muzzleWorld, botHitPos, w.category);
+          const dmg = Math.round(w.damage * (hitHead ? w.headshotMult : 1.0));
+          triggerHitmarker(hitHead, hitBot.hp - dmg <= 0);
+          spawnCharacterHitFX(botHitPos, hitHead, hitBotDist);
+          applyDamageToTarget(hitBot, dmg, hitHead, player.name, player.team, w.slotName, player.pos);
+        } else {
+          spawnTracer(muzzleWorld, envHitPoint, w.category);
+          if (closestEnvDist < maxRange - 1) {
+            spawnImpactFX(envHitPoint, envHitNormal, envHitMetal, closestEnvDist);
+          }
+        }
+
+        if (ammo.mag === 0 && ammo.reserve > 0) {
+          startReload();
+        }
+      }
+

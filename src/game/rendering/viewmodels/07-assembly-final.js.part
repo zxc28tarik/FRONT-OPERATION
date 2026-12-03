@@ -1,0 +1,96 @@
+      // FO_F316_BEGIN controller-reference
+          vmRefs.foF316DroneStatus=statusBar;
+      // FO_F316_END controller-reference
+          [-0.046, 0.046].forEach((ax) => {
+            const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.075, 8), WEAPON_MATS.gunmetal);
+            ant.position.set(ax, 0.072, -0.048);
+            ant.rotation.x = -0.15;
+            root.add(ant);
+          });
+
+          [-0.042, 0.042].forEach((sx) => {
+            const gimbal = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 12), WEAPON_MATS.gunmetal);
+            gimbal.position.set(sx, 0.014, 0.006);
+            gimbal.rotation.x = -0.32;
+            root.add(gimbal);
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.016, 8), WEAPON_MATS.metalSteel);
+            stick.position.set(sx, 0.021, 0.004);
+            stick.rotation.x = -0.32;
+            root.add(stick);
+          });
+
+          const rightHand = createFirstPersonHandArm('right', 'knife_grip');
+          rightHand.position.set(0.056, -0.018, 0.012);
+          root.add(rightHand);
+
+          const leftHand = createFirstPersonHandArm('left', 'knife_grip');
+          leftHand.position.set(-0.056, -0.018, 0.012);
+          leftHand.userData.v267SupportHand=true;
+          root.add(leftHand);
+
+          root.position.set(0.06, -0.16, -0.28);
+        } else {
+          if (weaponId === 'molotov') {
+            const glass=new THREE.MeshStandardMaterial({color:0x52694c,roughness:.35,metalness:0,transparent:true,opacity:.82});
+            foPart(new THREE.CylinderGeometry(.032,.042,.14,12),glass,0,-.012,0);
+            foPart(new THREE.CylinderGeometry(.015,.016,.055,10),WEAPON_MATS.olivePaint,0,.08,0);
+            foPart(new THREE.ConeGeometry(.018,.085,9),WEAPON_MATS.brass,0,.128,0);
+            foBox(.075,.047,.010,WEAPON_MATS.polymerFDE,0,-.025,.038);
+          } else if (weaponId === 'm67') {
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 14), WEAPON_MATS.olivePaint);
+            body.scale.set(1.0, 1.12, 1.0);
+            root.add(body);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.010, 16), WEAPON_MATS.brass);
+            root.add(band);
+            const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.058, 0.024), WEAPON_MATS.metalSteel);
+            spoon.position.set(0.024, 0.012, 0);
+            spoon.rotation.z = -0.22;
+            root.add(spoon);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.002, 8, 14), WEAPON_MATS.chromeSlide);
+            ring.position.set(-0.016, 0.042, 0);
+            root.add(ring);
+          } else if (weaponId === 'medkit') {
+            const bag = new THREE.Mesh(createV256ChamferedBox(0.115, 0.076, 0.092, .0015, 'pad'), WEAPON_MATS.medRed);
+            root.add(bag);
+            const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.012, 0.095), WEAPON_MATS.medWhite);
+            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.042, 0.095), WEAPON_MATS.medWhite);
+            root.add(crossH, crossV);
+          } else {
+            const mine = new THREE.Mesh(createV256ChamferedBox(0.115, 0.068, 0.028, .0015, 'service'), WEAPON_MATS.olivePaint);
+            root.add(mine);
+            const frontLabel = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.016, 0.030), WEAPON_MATS.polymerBlack);
+            frontLabel.position.set(0, 0.014, 0);
+            root.add(frontLabel);
+          }
+          const rightHand = createFirstPersonHandArm('right', 'knife_grip');
+          rightHand.position.set(0.015, -0.028, 0.015);
+          root.add(rightHand);
+          root.position.set(0.16, -0.17, -0.28);
+        }
+
+        refineV266GloveSurfaces(root);
+        applyV259ViewmodelDetail(root);
+        // FO_V336_BEGIN viewmodel-call
+        foV336WeaponFinish(root,vmRefs,weaponId);
+        // FO_V336_END viewmodel-call
+        if(root.userData.foMilisModelId)foMilis06BatchStatic(root,vmRefs);
+        if(vmRefs.magazineMesh){
+          vmRefs.magazineRest={
+            position:vmRefs.magazineMesh.position.clone(),
+            rotation:vmRefs.magazineMesh.rotation.clone(),
+            travel:weaponId==='minimi'?.030:weaponId==='mp7'?.024:.020,
+            tilt:weaponId==='minimi'?.035:.045
+          };
+        }
+        if(vmRefs.magazineRest){
+          const support=root.children.find(n=>n.userData.v267SupportHand);
+          if(support)vmRefs.supportRest={mesh:support,position:support.position.clone(),
+            rotation:support.rotation.clone()};
+        }
+        root.add(vmRefs.muzzlePoint);
+        root.add(vmRefs.ejectPoint);
+        viewmodelGroup.add(root);
+        currentViewmodelMesh = root;
+        initV287RenderPose(vmRefs,viewmodelGroup,root,weaponId);
+      }
+

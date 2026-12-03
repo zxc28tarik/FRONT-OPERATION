@@ -1,0 +1,189 @@
+      // FO_MILIS02_BEGIN - two coherent civilian/militia outfits, visual only.
+      // Existing gameplay character, bones, weapon, hitbox and team values are untouched.
+      const foMilis02Assets=createMilitiaAssetStore({THREE,foVisual01WoodSurface});
+      // FO_MILIS14: final decorative palette pass after inherited soldier art.
+      const foMilis14WorldFinishCache=new Map();
+      function foMilis14WorldFinish(id){
+        if(foMilis14WorldFinishCache.has(id))return foMilis14WorldFinishCache.get(id);
+        const p=FO_MILIS11_PALETTES[id];
+        if(!p)return null;
+        const [dark,body,steel]=foMilis11MetalFinishes(id);
+        const wood=new THREE.MeshStandardMaterial({
+          color:p[3],roughness:.72,metalness:.01,map:foVisual01WoodSurface()
+        });
+        const woodEdge=new THREE.MeshStandardMaterial({
+          color:p[4],roughness:.84,metalness:.01,map:foMilis11WoodTexture()
+        });
+        const paint=new THREE.MeshStandardMaterial({
+          color:0x626a50,roughness:.78,metalness:.1
+        });
+        const textile=new THREE.MeshStandardMaterial({
+          color:0x827962,roughness:.97,map:foMilis20SurfaceTexture('cloth')
+        });
+        const finish={dark,body,steel,wood,woodEdge,paint,textile};
+        foMilis14WorldFinishCache.set(id,finish);
+        return finish;
+      }
+      function foVisual01GarmentMaterial(mesh,outfit,kind){
+        const colors=mesh.geometry?.getAttribute?.('color');
+        return colors&&mesh.material?.vertexColors===true?outfit[kind+'Contact']:outfit[kind];
+      }
+      function foVisual01RecolorGarments(root,model,outfit,kind,colors){
+        const similar=(a,b)=>Math.abs((a>>16&255)-(b>>16&255))<25&&
+          Math.abs((a>>8&255)-(b>>8&255))<25&&Math.abs((a&255)-(b&255))<25;
+        function visit(n){
+          // Do not traverse a weapon, head, or role-kit subtree as fabric.
+          if(n===model.weaponPivot||n===model.head||n.userData?.v149Pack)return;
+          if(n.isMesh&&n.material&&!Array.isArray(n.material)){
+            const source=n.material,hex=source.color?.getHex?.(),name=source.name||'',ud=n.userData||{};
+            const isCloth=ud.v247Tailored||ud.v164Textile?.startsWith('uniform-')||name==='V112 camouflage'||
+              (!ud.v249Finish&&hex!==undefined&&colors.some(c=>similar(hex,c)));
+            if(isCloth)n.material=foVisual01GarmentMaterial(n,outfit,kind);
+          }
+          for(const child of n.children||[])visit(child);
+        }
+        visit(root);
+      }
+      function foVisual01WorldFinish(node,classId,assets){
+        if(!node.isMesh)return null;
+        const part=node.userData?.v263Part;
+        const compact=classId==='medic'||classId==='engineer';
+        if(part==='body')return assets.weaponBody;
+        if(part==='stock')return compact?assets.weaponDark:assets.weaponWood;
+        if(part==='guard')return classId==='assault'||classId==='sniper'?assets.weaponWood:classId==='heavy'?assets.weaponBody:assets.weaponDark;
+        return null;
+      }
+      function foVisual03CivilianFinish(root,clothMap,cache){
+        root.traverse(n=>{
+          const m=n.material;
+          if(!n.isMesh||!m||Array.isArray(m)||m.name!=='V112 camouflage')return;
+          let finish=cache.get(m);
+          if(!finish){
+            finish=m.clone();
+            finish.map=clothMap;
+            finish.name='FO_VISUAL03_plain_inherited';
+            finish.needsUpdate=true;
+            cache.set(m,finish);
+          }
+          n.material=finish;
+        });
+      }
+      function foApplyMilis02Visual(model,classId,variant){
+        const v=((Math.floor(variant)||0)%3+3)%3,style=v===1?1:0;
+        const A=foMilis02Assets(),O=A.outfits[style],hidden=[];
+        const hide=n=>{if(n){n.visible=false;hidden.push(n);}};
+        // Keep the real sculpted V106 face. Hide military helmets, masks and
+        // tactical eyewear, which are not part of these two militia outfits.
+        for(const n of model.head.children.slice())if(n.name!=='v106_face')hide(n);
+        // Strip inherited tactical hardware by audited V248–252 component tags.
+        // Keep back-mounted role kits, animations, radios and weapons.
+        const vestNames=new Set(['v99_carrier','v99_close_rig','v105_role_vest']);
+        const tactical=['v248HarnessFit','v250StrapContour','v251Harness',
+          'v252Harness','v252ShoulderShield','v252HeavyCollar'];
+        for(const n of model.upperBody.children){
+          if(vestNames.has(n.name)||n.userData?.v139Carrier||n.userData?.v251Carrier||
+            tactical.some(flag=>n.userData?.[flag])||
+            ['pouch','admin'].includes(n.userData?.v176Equipment))hide(n);
+        }
+        for(const knee of [model.leftKnee,model.rightKnee])
+          for(const n of knee.children)if(n.userData?.v176Equipment==='kneepad')hide(n);
+        // FO_MILIS05: no glowing army chest IFF block on an everyday shirt.
+        // Keep smaller sleeve markers, dimmed for identification without visual noise.
+        for(const n of model.upperBody.children){
+          if(!n.isMesh||n.material?.color?.getHex?.()!==0xdc2626)continue;
+          if(Math.abs(n.position.x)<.055)hide(n);
+          else n.material=A.sleevePatch;
+        }
+        // Repaint only inherited garment fabric, not weapons, skin or class kits.
+        const uniform=[0x563536,0x634547,0x3d292d],trousers=[0x3e2c2e];
+        foVisual01RecolorGarments(model.upperBody,model,O,'cloth',uniform);
+        for(const hip of [model.leftHip,model.rightHip])
+          foVisual01RecolorGarments(hip,model,O,'pants',[...uniform,...trousers]);
+        // The maroon military pelvic shell was still showing as a thick belt.
+        const waist=model.root.children.find(n=>n.userData?.v245Pelvis);
+        if(waist)waist.material=O.pants;
+        model.root.traverse(n=>{
+          const joint=n.userData?.v154Joint;
+          if(joint)n.material=foVisual01GarmentMaterial(n,O,(joint==='hip'||joint==='knee')?'pants':'cloth');
+        });
+        foVisual03CivilianFinish(model.root,O.cloth.map,A.civilianFinishes);
+        const attach=(parent,name,geometry,material)=>{
+          const m=new THREE.Mesh(geometry,material);
+          m.name=name;m.castShadow=false;m.receiveShadow=false;
+          parent.add(m);return m;
+        };
+        const jacket=attach(model.upperBody,'fo_milis02_jacket',A.jacketBody,O.cloth);
+        const seams=attach(model.upperBody,'fo_milis02_seams',A.jacketTrim,O.trim);
+        const details=attach(model.upperBody,'fo_milis02_details',A.jacketDetail,O.detail);
+        const cap=attach(model.head,'fo_milis02_headwear',A.headwear[v],O.headwear);
+        const skull=model.head.children.find(n=>n.name==='v106_face');
+        const fit=skull&&A.fitFace?.(skull.geometry,v);
+        const brows=attach(model.head,'fo_milis02_eyes',fit?.eyes||A.eyes[v===1?1:0],A.faceDark);
+        const whiskers=(v===1)?null:attach(model.head,'fo_milis02_stubble',fit?.beard||A.beard,A.stubble);
+        // Existing LOD manager may re-show helmet/armour groups. Keep them hidden;
+        // disappear tiny facial and seam details before they become pixel noise.
+        const originalLod=model.setVisualDetailDistance;
+        if(typeof originalLod==='function')model.setVisualDetailDistance=d=>{
+          originalLod(d);
+          for(const n of hidden)n.visible=false;
+          if(Number.isFinite(d)){
+            details.visible=d<24;seams.visible=d<44;
+            const closeFace=model.visualDetailLevel===0&&d<26;
+            brows.visible=closeFace;if(whiskers)whiskers.visible=closeFace;
+          }
+        };
+        model.root.userData=model.root.userData||{};
+        model.root.userData.foFaction='milis';
+        model.root.userData.foMilisOutfit=style;
+        model.root.userData.foMilisHeadwear=v;
+        // FO_FACTION01 weapon silhouettes: alter inherited decorative stock/receiver
+        // without touching muzzle anchor, firing pivot, animation or hitboxes.
+        const gun=model.weaponPivot?.children||[];
+        if(gun.length>=3){
+          const receiver=gun[0],stock=gun[1];
+          if(classId==='medic'||classId==='engineer'){
+            receiver.scale.z*=.73;receiver.scale.y*=1.17;
+            stock.scale.z*=.56;
+            stock.position.z+=.032;
+          }else if(['assault','sniper','heavy'].includes(classId)){
+            if(classId==='assault')receiver.scale.y*=1.05;
+          }
+        }
+        for(const n of gun){
+          if(n===model.muzzleFlash)continue;
+          const finish=foVisual01WorldFinish(n,classId,A);if(finish)n.material=finish;
+        }
+        model.root.userData.foMilisWeapon={
+          assault:'akm',medic:'uzi',engineer:'uzi',sniper:'svd',heavy:'pkm'
+        }[classId]||'akm';
+        // Apply after legacy colour overrides. Only tagged decorative meshes,
+        // never uniforms, transparent effects, transforms or animation state.
+        const finish=foMilis14WorldFinish(model.root.userData.foMilisWeapon);
+        if(finish&&model.weaponPivot){
+          const wooden=classId==='assault'||classId==='sniper'||classId==='heavy';
+          const roles={body:finish.body,steel:finish.steel,optic:finish.dark,
+            dark:finish.dark,stock:wooden?finish.wood:finish.dark,
+            guard:classId==='assault'||classId==='sniper'?finish.wood:classId==='heavy'?finish.body:finish.dark,magazine:finish.dark,painted:finish.paint};
+          for(const n of model.weaponPivot.children){
+            const role=n.userData?.v263Part;
+            if(n.isMesh&&n!==model.muzzleFlash&&!Array.isArray(n.material)&&
+              n.material&&!n.material.transparent&&Object.prototype.hasOwnProperty.call(roles,role)){
+              n.material=roles[role];
+              n.userData.foMilis14Finish=true;
+            }
+          }
+          // Only explicitly tagged nested art; leave all other descendant surfaces alone.
+          model.weaponPivot.traverse(n=>{
+            const role=n.userData?.foMilis15TrimFinish;
+            if(n.isMesh&&n.material&&!Array.isArray(n.material)&&!n.material.transparent&&
+              Object.prototype.hasOwnProperty.call(finish,role)){
+              n.material=finish[role];
+              n.userData.foMilis15Finish=true;
+            }
+          });
+          model.root.userData.foMilis14WorldPalette=model.root.userData.foMilisWeapon;
+          model.root.userData.foMilis15NestedFinish=true;
+        }
+        return model;
+      }
+      // FO_MILIS02_END

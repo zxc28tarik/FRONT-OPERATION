@@ -1,0 +1,160 @@
+      function buildMarienCQCMap() {
+        const texAsphalt = makeProceduralTextureSet('asphalt', 16, 24);
+        const texConcrete = makeProceduralTextureSet('concrete', 4, 2);
+        const texWeathered = makeProceduralTextureSet('concrete_weathered', 3, 2);
+        const texSteel = makeProceduralTextureSet('steel', 2, 2);
+        const texWood = makeProceduralTextureSet('wood', 2, 2);
+        const texSandbag = makeProceduralTextureSet('sandbag', 3, 1);
+        const texHazard = makeProceduralTextureSet('hazard', 4, 1);
+        const texContRed = makeProceduralTextureSet('container_red', 2, 1);
+        const texContBlue = makeProceduralTextureSet('container_blue', 2, 1);
+        const texContRust = makeProceduralTextureSet('container_rust', 2, 1);
+
+      // FO_E306_BEGIN marien-exterior
+      // FO_E311_BEGIN marien-share
+        foE311ShareBumps([['concrete_weathered:3:2',texWeathered],['steel:2:2',texSteel],['wood:2:2',texWood]]);
+      // FO_E311_END marien-share
+        // V303: outdoor surface weathering, baked into the original texture allocations.
+        foE306FinishSet(texAsphalt,'marien-road');
+        foE306FinishSet(texConcrete,'marien-wall');
+        foE306FinishSet(texWeathered,'marien-wall');
+        foE306FinishSet(texSteel,'marien-metal');
+        for(const set of [texContRed,texContBlue,texContRust])foE306FinishSet(set,'cargo');
+      // FO_E306_END marien-exterior
+        const matAsphalt = new THREE.MeshStandardMaterial({
+          map: texAsphalt.map, bumpMap: texAsphalt.bumpMap, bumpScale: 0.042, roughness: 0.93, metalness: 0.02
+        });
+        const matConcrete = new THREE.MeshStandardMaterial({
+          map: texConcrete.map, bumpMap: texConcrete.bumpMap, bumpScale: 0.047, roughness: 0.90, metalness: 0.025
+        });
+        const matWeathered = new THREE.MeshStandardMaterial({
+          map: texWeathered.map, bumpMap: texWeathered.bumpMap, bumpScale: 0.054, roughness: 0.91, metalness: 0.025
+        });
+        const matSteel = new THREE.MeshStandardMaterial({
+          map: texSteel.map, bumpMap: texSteel.bumpMap, bumpScale: 0.032, roughness: 0.54, metalness: 0.66
+        });
+        const matDarkIron = new THREE.MeshStandardMaterial({
+          color: 0x262d36, roughness: 0.48, metalness: 0.78
+        });
+        const matGalvanized = new THREE.MeshStandardMaterial({
+          color: 0x929da7, roughness: 0.49, metalness: 0.73
+        });
+        const matPipe = new THREE.MeshStandardMaterial({
+          color: 0x4b5563, roughness: 0.42, metalness: 0.75
+        });
+        const matWood = new THREE.MeshStandardMaterial({
+          map: texWood.map, bumpMap: texWood.bumpMap, bumpScale: 0.04, roughness: 0.84, metalness: 0.04
+        });
+        const matSandbag = new THREE.MeshStandardMaterial({
+          map: texSandbag.map, bumpMap: texSandbag.bumpMap, bumpScale: 0.08, roughness: 0.94, metalness: 0.02
+        });
+        const matHazard = new THREE.MeshStandardMaterial({
+          map: texHazard.map, bumpMap: texHazard.bumpMap, bumpScale: 0.03, roughness: 0.62, metalness: 0.25
+        });
+        const matContRed = new THREE.MeshStandardMaterial({
+          map: texContRed.map, bumpMap: texContRed.bumpMap, bumpScale: 0.068, roughness: 0.68, metalness: 0.37
+        });
+        const matContBlue = new THREE.MeshStandardMaterial({
+          map: texContBlue.map, bumpMap: texContBlue.bumpMap, bumpScale: 0.068, roughness: 0.68, metalness: 0.37
+        });
+        const matContRust = new THREE.MeshStandardMaterial({
+          map: texContRust.map, bumpMap: texContRust.bumpMap, bumpScale: 0.075, roughness: 0.75, metalness: 0.29
+        });
+        const matBlueTrim = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52, metalness: 0.3 });
+        const matRedTrim = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.52, metalness: 0.3 });
+        const matLampGlow = new THREE.MeshStandardMaterial({
+          color: 0xfff3d6, emissive: 0xffb347, emissiveIntensity: 1.4, roughness: 0.2
+        });
+        const matWindowGlass = new THREE.MeshStandardMaterial({
+          color: 0x1e293b, roughness: 0.18, metalness: 0.85, transparent: true, opacity: 0.68
+        });
+
+        // Ground Floor
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(86, 126), matAsphalt);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        mapEnvironmentMeshes.push(ground);
+
+        // V26D environmental finishing: thin paint, drainage and floor wear are visual only.
+        // No solid boxes, navigation nodes, cover or collision geometry are added here.
+        const matLaneMark = new THREE.MeshStandardMaterial({
+          color: 0xa5a69a, roughness: 0.98, metalness: 0.0, transparent: true, opacity: 0.46,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+        });
+        const matFadedYellow = new THREE.MeshStandardMaterial({
+          color: 0x9e8b48, roughness: 0.94, transparent: true, opacity: 0.55,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+        });
+        const matDrainIron = new THREE.MeshStandardMaterial({
+          color: 0x343c45, roughness: 0.77, metalness: 0.54
+        });
+        const matWallWatermark = new THREE.MeshStandardMaterial({
+          color: 0x39424a, roughness: 1, transparent: true, opacity: 0.28, depthWrite: false
+        });
+        const paintDash = new THREE.PlaneGeometry(0.13, 2.0);
+        const warehouseGuide = new THREE.PlaneGeometry(0.11, 6);
+        const drainPlate = new THREE.PlaneGeometry(0.63, 1.52);
+        const drainSlit = new THREE.PlaneGeometry(0.042, 1.12);
+        function addGroundPaint(geo, mat, x, z) {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.set(x, 0.014, z);
+          mesh.receiveShadow = true;
+          scene.add(mesh);
+          mapEnvironmentMeshes.push(mesh);
+        }
+        // Discontinuous center markings avoid making the whole floor too bright.
+        for (let z = -36; z <= 36; z += 7.5) {
+          addGroundPaint(paintDash, matLaneMark, 8.7, z);
+        }
+        // Faded safety borders inside the existing west-side warehouse.
+        for (let z = -35; z <= 35; z += 9) {
+          addGroundPaint(warehouseGuide, matFadedYellow, -21.0, z);
+          addGroundPaint(warehouseGuide, matFadedYellow, -36.5, z);
+        }
+        // Flush drainage insets, kept off main center combat routes.
+        for (const z of [-32, -12, 12, 32]) {
+          addGroundPaint(drainPlate, matDrainIron, 35.6, z);
+          for (const dx of [-0.18, -0.06, 0.06, 0.18]) {
+            addGroundPaint(drainSlit, matAsphalt, 35.6 + dx, z);
+          }
+        }
+
+        // Perimeter Walls + Concrete Coping & Pilasters
+        addSolidBox(0, 4.5, 62, 84, 9, 2, matWeathered);
+        addSolidBox(0, 4.5, -62, 84, 9, 2, matWeathered);
+        addSolidBox(-41, 4.5, 0, 2, 9, 126, matWeathered);
+        addSolidBox(41, 4.5, 0, 2, 9, 126, matWeathered);
+
+        const copingZGeo = new THREE.BoxGeometry(84.4, 0.35, 2.35);
+        const copingXGeo = new THREE.BoxGeometry(2.35, 0.35, 126.4);
+        addDecoMesh(copingZGeo, matConcrete, 0, 9.15, 62);
+        addDecoMesh(copingZGeo, matConcrete, 0, 9.15, -62);
+        addDecoMesh(copingXGeo, matConcrete, -41, 9.15, 0);
+        addDecoMesh(copingXGeo, matConcrete, 41, 9.15, 0);
+
+        const pilasterGeo = new THREE.BoxGeometry(0.65, 9, 0.65);
+        for (let z = -54; z <= 54; z += 12) {
+          addDecoMesh(pilasterGeo, matConcrete, -39.9, 4.5, z);
+          addDecoMesh(pilasterGeo, matConcrete, 39.9, 4.5, z);
+        }
+
+        // Subtle vertical water traces on existing concrete perimeter walls.
+        const rainStripGeo = new THREE.PlaneGeometry(0.16, 3.6);
+        for (let z = -48; z <= 48; z += 16) {
+          for (const wallX of [-39.982, 39.982]) {
+            const stain = new THREE.Mesh(rainStripGeo, matWallWatermark);
+            stain.rotation.y = wallX < 0 ? Math.PI / 2 : -Math.PI / 2;
+            stain.position.set(wallX, 4.25, z + 0.28);
+            scene.add(stain);
+            mapEnvironmentMeshes.push(stain);
+          }
+        }
+
+        const lockCornerGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+        const doorBarGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.45, 6);
+        const hingeGeo = new THREE.BoxGeometry(0.08, 0.16, 0.08);
+
+
+        // V5 original ISO corner/top-rail and double-door lock heritage, scenery only.

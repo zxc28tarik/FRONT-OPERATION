@@ -1,0 +1,136 @@
+      function stepFoRescue(state,dt,remaining,actors,canPickup){
+        if(state.captives.every(p=>p.saved))return {winner:'blue',reason:'İki esir kurtarıldı'};
+        if(!actors.some(a=>a.alive&&a.team==='blue'))return {winner:'red',reason:'Kurtarma ekibi elendi'};
+        if(remaining<=0)return {winner:'red',reason:'Kurtarma süresi doldu'};
+        for(const p of state.captives){
+          if(p.saved)continue;
+          if(p.carrier){
+            const a=actors.find(a=>a.id===p.carrier&&a.alive);
+            if(!a){p.carrier=null;p.actor=null;p.progress=0;continue;}
+            p.x=a.pos.x;p.z=a.pos.z;
+            if(Math.abs(a.pos.y)<1.5&&Math.hypot(p.x-FO_RESCUE_EXIT.x,p.z-FO_RESCUE_EXIT.z)<=FO_RESCUE_EXIT.radius){
+              p.saved=true;p.carrier=null;p.progress=0;
+            }
+            continue;
+          }
+          const candidates=actors.filter(a=>a.alive&&a.team==='blue'&&Math.abs(a.pos.y)<1.5&&
+            !state.captives.some(q=>q.carrier===a.id)&&
+            Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius&&canPickup(a,p));
+          const a=(p.progress>0&&candidates.find(a=>a.id===p.actor))||candidates.find(a=>a.player)||candidates.find(a=>a.id===p.actor)||candidates[0];
+          if(!a){p.actor=null;p.progress=0;continue;}
+          if(p.actor!==a.id){p.actor=a.id;p.progress=0;}
+          p.progress+=dt;
+          if(p.progress>=FO_RESCUE_RULES.holdSeconds){p.carrier=a.id;p.actor=null;p.progress=0;p.discovered=true;}
+        }
+        return state.captives.every(p=>p.saved)?{winner:'blue',reason:'İki esir kurtarıldı'}:null;
+      }
+      function updateFoRescue(dt){
+        if(!isFoRescueMode()||matchState.ended)return;
+        const actors=foBombActors();
+        for(const p of foRescue.captives){
+          if(p.saved||p.discovered)continue;
+          p.discovered=actors.some(a=>a.alive&&a.team==='blue'&&
+            Math.hypot(a.pos.x-p.x,a.pos.z-p.z)<=12&&
+            hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)));
+        }
+        const result=stepFoRescue(foRescue,dt,matchState.timeRemaining,actors,(a,p)=>{
+          if(!hasLineOfSight(new THREE.Vector3(a.pos.x,a.pos.y+1.3,a.pos.z),new THREE.Vector3(p.x,1.1,p.z)))return false;
+          return a.player?foObjectiveInteractHeld()&&gameplayInputAllowed()&&
+            !droneSystem.isPlayerControlling()&&!foInputButtons.left&&Math.hypot(player.vel.x,player.vel.z)<1.3:
+            !a.visibleEnemy&&!a.activeDroneId&&Math.hypot(a.moveVelX||0,a.moveVelZ||0)<1;
+        });
+        syncFoRescueMarkers(dt);
+        // RD-012: rescue text is owned by the presentation layer.
+        if(result){foRescue.reason=result.reason;endMatch(result.winner);}
+      }
+      function getFoRescueBotOrder(bot,dt){
+        if(!isFoRescueMode()||!bot.alive||bot.visibleEnemy||bot.activeDroneId)return null;
+        const live=foRescue.captives.filter(p=>!p.saved);
+        const carried=live.find(p=>p.carrier===bot.id);
+        const idx=Math.max(0,Number(bot.id.split('_')[1])||0);
+        let point,role;
+        if(bot.team==='blue'){
+          const available=live.filter(p=>!p.carrier&&p.discovered);
+          if(carried){point=FO_RESCUE_EXIT;role='ESCORT';}
+          else if(available.length){point=available[idx%available.length];role='RESCUE';}
+          else if(live.some(p=>!p.carrier)){
+            const branch=FO_RESCUE_BRANCHES[idx%FO_RESCUE_BRANCHES.length];
+            const entry={x:idx%4<2?-21:21,z:28};
+            const other=FO_RESCUE_ROOMS[branch.room==='A'?1:0];
+            const stages=[entry,branch,branch.approach,...(branch.id==='A_WEST'?[{x:-32,z:-36},{x:-26,z:-36}]:[]),branch.search,other];
+            bot.foRescueSearchStage=bot.foRescueSearchStage||0;
+            let target=stages[bot.foRescueSearchStage%stages.length];
+            const stageNode=NAV_NODES[findNearestNavNode({x:target.x,y:0,z:target.z})];
+            if(Math.abs(bot.pos.y)<.55&&(Math.hypot(bot.pos.x-target.x,bot.pos.z-target.z)<1.8||stageNode&&Math.hypot(bot.pos.x-stageNode.x,bot.pos.z-stageNode.z)<1.25)){
+              bot.foRescueSearchStage++;target=stages[bot.foRescueSearchStage%stages.length];
+            }
+            point=target;role='SEARCH';
+          }else{point=FO_RESCUE_EXIT;role='ESCORT';}
+        }else{
+          const unsecured=live.some(p=>!p.carrier);
+          const now=typeof botAiClockSec==='number'?botAiClockSec:0;
+          const sector=foRescueDefenseAssignment(bot,unsecured,now);
+          const patrol=sector?.points||foRescueGuardPoints(bot,unsecured);
+          const key='rescue:'+unsecured+':'+(sector?.id||bot.classId);
+          // Fix the selected patrol circuit until the sector changes; no per-frame goal churn.
+          if(bot.foGuardCircuit?.key!==key||bot.foGuardCircuit.first!==NAV_NODES[0]){
+            bot.foGuardCircuit={key,first:NAV_NODES[0],goals:foRescueReservedPatrolGoals(bot,patrol,NAV_NODES,bots,p=>findNearestNavNode({x:p.x,y:p.y??0,z:p.z}))};
+          }
+          const chosen=foGuardPatrol(bot,key,bot.foGuardCircuit.goals,now);
+          point=NAV_NODES[chosen]||patrol[0];role='GUARD';
+        }
+        const targetY=point.y??0;
+        const goal=findNearestNavNode({x:point.x,y:targetY,z:point.z});
+        const dest=NAV_NODES[goal];if(!dest)return null;
+        const d=Math.hypot(bot.pos.x-point.x,bot.pos.z-point.z);
+        if((d<1.25&&Math.abs(bot.pos.y-targetY)<.55)||(role==='GUARD'&&Math.hypot(bot.pos.x-dest.x,bot.pos.z-dest.z)<1.25&&Math.abs(bot.pos.y-dest.y)<.55)){
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;
+          return {goal,role,target:null,speed:0,crouch:role==='GUARD'?.22:0,yaw:foGuardScan(bot,typeof botAiClockSec==='number'?botAiClockSec:0)};
+        }
+        bot.foObjectiveRepath=Math.max(0,(bot.foObjectiveRepath||0)-dt);
+        const wp=NAV_NODES[bot.foObjectivePath?.[bot.foObjectiveIndex]];
+        if(bot.foObjectiveGoal!==goal||(!wp||!foBotSegmentClear(bot.pos,wp))&&bot.foObjectiveRepath<=0){
+          bot.foObjectivePath=foFindObjectiveRoute(bot,goal);bot.foObjectiveIndex=0;bot.foObjectiveGoal=goal;bot.foObjectiveRepath=.65;
+        }
+        while(bot.foObjectivePath?.[bot.foObjectiveIndex]!==undefined){
+          const n=NAV_NODES[bot.foObjectivePath[bot.foObjectiveIndex]];
+          if(Math.hypot(n.x-bot.pos.x,n.z-bot.pos.z)<=.65&&Math.abs(n.y-bot.pos.y)<.45){bot.foObjectiveIndex++;continue;}
+          if(foBotSegmentClear(bot.pos,n)){
+            if(bot.foGuardPatrol)bot.foGuardPatrol.failedSince=null;
+            bot.foRouteRecovery=null;
+            return {goal,role,target:new THREE.Vector3(n.x,n.y,n.z),speed:3.5};
+          }
+          bot.foObjectivePath=[];bot.foObjectiveIndex=0;bot.foObjectiveRepath=0;break;
+        }
+        const exact={x:point.x,y:targetY,z:point.z};
+        if(role!=='GUARD'&&foBotSegmentClear(bot.pos,exact))return {goal,role,target:new THREE.Vector3(exact.x,exact.y,exact.z),speed:2.5};
+        return foMissionRecovery(bot,goal,role,typeof botAiClockSec==='number'?botAiClockSec:0);
+      }
+      function refreshFoModeUi(){
+        const mode=matchState.mode;
+        const bomb=mode==='bomb',rescue=mode==='rescue';
+        document.getElementById('fo-radar-map').textContent=rescue?'CEZAEVİ • ESİR':bomb?'TERSANE • BOMBA':'MARIEN • CQC';
+        document.getElementById('fo-score-map-name').textContent=rescue?'CEZAEVİ • 6v6 • TEK CAN':bomb?'TERSANE • 6v6 • TEK CAN':'MARIEN • 6v6 • HEDEF 50';
+        document.getElementById('fo-score-rule').textContent=bomb||rescue?'TEK CAN':'HEDEF: 50';
+        document.getElementById('fo-bomb-status').classList.toggle('hidden',!bomb&&!rescue);
+      // FO_G324_BEGIN start
+        foG324RefreshStart(matchState,foBomb,document);
+      // FO_G324_END start
+        const hint=document.getElementById('fo-death-hint');
+        hint.innerHTML=bomb||rescue?'Bu maçta yeniden doğuş yok. Takımının sonucunu bekle.':'Sınıf değiştirmek için <span class="mono font-bold text-amber-300">[1-5]</span> veya <span class="mono font-bold text-amber-300">[B]</span> tuşuna bas';
+      }
+
+      const player = createPlayerState(THREE);
+
+      let foReloadCancelUntil=0;
+      function foReloadUiText(actor,now,cancelUntil){
+        if(!actor.alive)return '';
+        if(actor.reloading){const pct=Math.max(0,Math.min(100,Math.floor((1-actor.reloadTimer/Math.max(.01,actor.reloadDuration))*100)));return 'ŞARJÖR DEĞİŞİYOR · %'+pct;}
+        return now<cancelUntil?'DOLDURMA İPTAL EDİLDİ':'';
+      }
+      function getCurrentWeapon() {
+        const slots=foFactionSlots(player.team,player.classId);
+        const wId=slots[player.slot];
+        return wId ? WEAPONS[wId] : null;
+      }
+

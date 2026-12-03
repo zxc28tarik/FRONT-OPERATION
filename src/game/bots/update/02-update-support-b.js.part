@@ -1,0 +1,212 @@
+      function selectBotRallyWaypoint(bot, formationPoint,physicalCheck=BOT_V77_RALLY_CHECK) {
+        const eye = new THREE.Vector3(bot.pos.x, bot.pos.y + 1.0, bot.pos.z);
+        const targetEye = new THREE.Vector3(
+          formationPoint.x, formationPoint.y + 1.0, formationPoint.z
+        );
+        if (hasLineOfSight(eye, targetEye)&&(!physicalCheck||isBotDirectWalkingLineClear(bot.pos,formationPoint))) {
+          bot.rallyGoalNode = -1;
+          return formationPoint;
+        }
+        const goal = findNearestNavNode(formationPoint);
+        const changedGoal = bot.rallyGoalNode !== goal;
+        if (changedGoal ||
+            ((!bot.path || bot.pathIndex >= bot.path.length) && bot.rallyRetryCooldown <= 0)) {
+          bot.path = findPathAStar(findNearestNavNode(bot.pos, true), goal, bot.blockedNode);
+          // A-star's singleton failure sentinel is not a valid walking shortcut.
+          if(physicalCheck&&bot.path.length===1&&!isBotDirectWalkingLineClear(bot.pos,NAV_NODES[bot.path[0]]))bot.path=[];
+          bot.pathIndex = 0;
+          bot.rallyGoalNode = goal;
+          bot.rallyRetryCooldown = 1.0;
+        }
+        while (bot.path && bot.path[bot.pathIndex] !== undefined) {
+          const waypoint = NAV_NODES[bot.path[bot.pathIndex]];
+          if (Math.hypot(waypoint.x - bot.pos.x, waypoint.z - bot.pos.z) >= 1.25 ||
+              Math.abs(waypoint.y - bot.pos.y) >= 1.4) {
+            return new THREE.Vector3(waypoint.x, waypoint.y, waypoint.z);
+          }
+          bot.pathIndex++;
+        }
+        return null;
+      }
+
+      // V47: Do not replace a distant cover destination while the soldier
+      // is still closing on it. A nearby attacker, a stalled route or an
+      // expired commitment can immediately override the hold.
+      function shouldKeepApproachingCover(bot, threatPos, nowSec) {
+        const audit = bot && bot._coverAudit;
+        if (!audit || audit.node !== bot.coverNode || audit.arrived ||
+            bot.coverPhase !== 'MOVE_TO_COVER' || !threatPos) return false;
+        const age = nowSec - audit.since;
+        const progressAgo = nowSec - audit.lastProgressAt;
+        const threatDist = Math.hypot(threatPos.x-bot.pos.x,
+                                      threatPos.z-bot.pos.z);
+        const timeBudget = Math.min(6.2,Math.max(3.4,
+          (audit.initialDistance || 0)/4.2 + 1.2));
+        return age >= 0 && age < timeBudget &&
+          progressAgo < 2.25 && threatDist >= 9.0;
+      }
+
+      function refreshBotCoverForMovingEnemy(bot, threatPos, dt) {
+        if (bot.coverNode < 0 || !threatPos) return false;
+        bot.coverCommitTimer = Math.max(0, bot.coverCommitTimer - dt);
+        bot.coverRelocateCooldown = Math.max(0, bot.coverRelocateCooldown - dt);
+        if (!bot.coverThreatAnchor) {
+          bot.coverThreatAnchor = threatPos.clone();
+          return false;
+        }
+        const travel = Math.hypot(
+          threatPos.x - bot.coverThreatAnchor.x,
+          threatPos.z - bot.coverThreatAnchor.z
+        );
+        if (travel < 8 || bot.coverCommitTimer > 0 || bot.coverRelocateCooldown > 0) return false;
+        if (shouldKeepApproachingCover(bot, threatPos, botAiClockSec)) return false;
+        const node = NAV_NODES[bot.coverNode];
+        if (!node) return false;
+        const threatEye = new THREE.Vector3(threatPos.x, threatPos.y + 1.45, threatPos.z);
+        const crouchEye = new THREE.Vector3(node.x, node.y + 0.92, node.z);
+        // Old cover still blocks the advancing enemy: keep the position.
+        if (!hasLineOfSight(threatEye, crouchEye)) {
+          bot.coverThreatAnchor = threatPos.clone();
+          return false;
+        }
+        bot.coverRelocateCooldown = 3.5;
+        const candidate = findBestCoverNode(bot.pos, threatPos, bot);
+        if (candidate < 0 || candidate === bot.coverNode) return false;
+        const route = findPathAStar(findNearestNavNode(bot.pos, true), candidate, bot.blockedNode);
+        if (!route.length || route[route.length - 1] !== candidate) return false;
+        bot.coverNode = candidate;
+        bot.coverIsPartial = !!(bot._coverEval && bot._coverEval.isPartialCover);
+        bot.coverPhase = 'MOVE_TO_COVER';
+        bot.coverPhaseTimer = 0;
+        bot.coverThreatAnchor = threatPos.clone();
+        bot.coverCommitTimer = 2.6;
+        bot.path = route;
+        bot.pathIndex = 0;
+        return true;
+      }
+
+      // V67: only bias a dodge that was already requested. Never force
+      // an otherwise stationary shooter to close distance or retreat.
+      function botCombatRangeBand(classId,weaponId){
+        // V71B: a sidearm is not the class primary; preserve primary bands.
+        if(weaponId==='p320'||weaponId==='glock18c')return [5,16];
+        return classId==='sniper'?[22,52]:classId==='heavy'?[13,34]:
+          classId==='medic'?[12,30]:classId==='engineer'?[8,24]:[10,28];
+      }
+      function chooseBotRangeStrafeGoal(bot,enemy,walk,clear,occupied,weaponId){
+        if(!enemy||!enemy.pos||!enemy.eye||Math.abs(enemy.pos.y-bot.pos.y)>1.35)return null;
+        const dx=enemy.pos.x-bot.pos.x,dz=enemy.pos.z-bot.pos.z,d=Math.hypot(dx,dz);
+        if(d<.1)return null;
+        const [low,high]=botCombatRangeBand(bot.classId,weaponId);
+        // Deadband prevents direction flicker at range thresholds.
+        const bias=d<low-2?-1:d>high+2?1:0;
+        if(!bias)return null;
+        // A fallback pistol must not trigger a new approach toward a distant
+        // contact; retain the existing lateral dodge instead.
+        if(bias>0&&(weaponId==='p320'||weaponId==='glock18c'))return null;
+        const fx=dx/d,fz=dz/d,preferred=bot.strafeDir===-1?-1:1;
+        for(const side of [preferred,-preferred]){
+          for(const lateral of [2.0,1.4]){
+            const radial=bias*Math.min(1.0,Math.abs(d-(bias<0?low:high))*.25);
+            const x=bot.pos.x+fz*side*lateral+fx*radial;
+            const z=bot.pos.z-fx*side*lateral+fz*radial;
+            const p={x,y:bot.pos.y,z};
+            const nextD=Math.hypot(enemy.pos.x-x,enemy.pos.z-z);
+            if(bias*(d-nextD)<=.15||occupied(p))continue;
+            let safe=true;
+            for(const t of [.25,.5,.75,1]){
+              if(!walk(bot.pos.x+(x-bot.pos.x)*t,p.y,bot.pos.z+(z-bot.pos.z)*t)){safe=false;break;}
+            }
+            if(!safe||!clear(p))continue;
+            return {point:p,side};
+          }
+        }
+        return null;
+      }
+      // V36: A persistent lateral dodge that respects collision and allies.
+      function chooseBotCombatStrafeGoal(bot, facingYaw) {
+        const rightX = Math.cos(facingYaw), rightZ = -Math.sin(facingYaw);
+        const preferred = bot.strafeDir === -1 ? -1 : 1;
+        for (const side of [preferred, -preferred]) {
+          for (const distance of [2.35, 1.55]) {
+            const dx = rightX * side * distance, dz = rightZ * side * distance;
+            let safe = true;
+            for (const t of [0.25, 0.5, 0.75, 1]) {
+              if (!isPositionWalkable(bot.pos.x + dx * t, bot.pos.y, bot.pos.z + dz * t)) {
+                safe = false;
+                break;
+              }
+            }
+            if (!safe) continue;
+            const gx = bot.pos.x + dx, gz = bot.pos.z + dz;
+            for (let i = 0; i < bots.length; i++) {
+              const ally = bots[i];
+              if (!ally.alive || ally.team !== bot.team || ally.id === bot.id ||
+                  Math.abs(ally.pos.y - bot.pos.y) > 1.35) continue;
+              if (Math.hypot(gx - ally.pos.x, gz - ally.pos.z) < 1.2) {
+                safe = false;
+                break;
+              }
+            }
+            if (!safe) continue;
+            if (player.alive && player.team === bot.team &&
+                Math.abs(player.pos.y - bot.pos.y) <= 1.35 &&
+                Math.hypot(gx - player.pos.x, gz - player.pos.z) < 1.2) continue;
+            bot.strafeDir = side;
+            return new THREE.Vector3(gx, bot.pos.y, gz);
+          }
+        }
+        return null;
+      }
+
+      // V53: movement momentum and the next waypoint determine corner speed.
+      function limitBotCornerSpeed(bot,target,speed){
+        const dx=target.x-bot.pos.x,dz=target.z-bot.pos.z,d=Math.hypot(dx,dz);
+        const vx=bot.moveVelX||0,vz=bot.moveVelZ||0,v=Math.hypot(vx,vz);
+        if(d<.15||v<.5)return speed;
+        const alignment=(dx*vx+dz*vz)/(d*v);
+        return speed*Math.max(.58,Math.min(1,.79+.21*alignment));
+      }
+
+      // V36: Smooth steering. Path decisions remain in the tactical layer.
+      function computeBotSteeringVelocity(bot, target, speed, desiredX, desiredZ, dt, isIntermediate = false) {
+        if (!Number.isFinite(bot.moveVelX)) bot.moveVelX = 0;
+        if (!Number.isFinite(bot.moveVelZ)) bot.moveVelZ = 0;
+        const step = Math.max(0, Math.min(0.08, dt));
+        const distance = target ? Math.hypot(target.x - bot.pos.x, target.z - bot.pos.z) : Infinity;
+        const intentLength = Math.hypot(desiredX, desiredZ);
+        const hasIntention = !!target && speed > 0 && distance > 0.18;
+        let topSpeed = hasIntention ? speed : Math.min(1.6, intentLength);
+        if (hasIntention && !isIntermediate) {
+          // Decelerate near a FINAL waypoint; intermediates preserve flow.
+          const approachSpeed = Math.sqrt(22 * Math.max(0, distance - 0.32));
+          topSpeed = Math.min(topSpeed, Math.max(0.9, approachSpeed));
+        }
+        // Avoidance impulses stay within movement class speed.
+        topSpeed = Math.max(topSpeed, Math.min(1.5, intentLength));
+        const scale = Math.min(1, topSpeed / Math.max(0.0001, intentLength));
+        const wantX = desiredX * scale, wantZ = desiredZ * scale;
+        const currentSpeed = Math.hypot(bot.moveVelX, bot.moveVelZ);
+        const desiredSpeed = Math.hypot(wantX, wantZ);
+        const dot = currentSpeed > 0.001 && desiredSpeed > 0.001
+          ? (bot.moveVelX * wantX + bot.moveVelZ * wantZ) / (currentSpeed * desiredSpeed) : 1;
+        const braking = desiredSpeed < 0.12 || dot < -0.45;
+        const accel = braking ? 22 : (currentSpeed > desiredSpeed + 0.1 ? 18 : 12.5);
+        const deltaX = wantX - bot.moveVelX, deltaZ = wantZ - bot.moveVelZ;
+        const delta = Math.hypot(deltaX, deltaZ);
+        const fraction = delta > 0.0001 ? Math.min(1, accel * step / delta) : 1;
+        bot.moveVelX += deltaX * fraction;
+        bot.moveVelZ += deltaZ * fraction;
+        const magnitude = Math.hypot(bot.moveVelX, bot.moveVelZ);
+        const maxAllowed = Math.max(topSpeed, Math.min(currentSpeed, speed + 0.3));
+        if (magnitude > maxAllowed && magnitude > 0) {
+          bot.moveVelX *= maxAllowed / magnitude;
+          bot.moveVelZ *= maxAllowed / magnitude;
+        }
+        if (Math.hypot(bot.moveVelX, bot.moveVelZ) < 0.03 && desiredSpeed < 0.03) {
+          bot.moveVelX = 0;
+          bot.moveVelZ = 0;
+        }
+        return { x: bot.moveVelX, z: bot.moveVelZ };
+      }
+

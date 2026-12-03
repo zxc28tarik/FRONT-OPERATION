@@ -1,0 +1,91 @@
+          // RPG stamped tube shoulders, three-part reinforcement collars.
+          for(const z of [-.29,-.03,.20]){
+            rod(0,.014,z,.040,.004,edge,12);
+            rail([-.035,.012,z-.016],[-.035,.012,z+.016],.004,patina);
+          }
+          rod(0,.014,.200,.044,.115,M,14);
+          cone(0,.014,.344,.074,.038,.147,D);
+          rod(0,.014,-.310,.047,.060,M,14);
+          cone(0,.014,-.503,.014,.070,.213,O);
+          rod(0,.014,-.407,.045,.053,O,12);
+          cone(0,.014,-.592,.003,.022,.064,wear);
+          // Four restrained rocket stabilizer vanes; keep the same
+          // projectile hit/flash reference and ammunition behavior.
+          for(const angle of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+            const fin=box(0,.049,-.439,.007,.053,.064,patina);
+            fin.rotation.z=angle;
+          }
+          shell(0,.014,-.374,.076,.062,.012,steel);
+          for(const z of [-.19,.11]){
+            rod(0,.014,z,.042,.026,wood,12);
+            box(0,-.061,z,.033,.122,.050,woodEdge);
+          }
+          box(-.035,.073,-.048,.022,.070,.053,M);
+          box(-.035,.108,-.048,.011,.015,.052,S);
+          box(-.033,.069,-.335,.018,.041,.034,M);
+          // Visible RPG optical/sighting bracket and lockable flip sight.
+          shell(-.051,.093,-.080,.020,.018,.055,steel);
+          rail([-.052,.095,-.078],[-.052,.143,-.078],.005,patina);
+          shell(-.052,.149,-.077,.029,.010,.019,M);
+          box(-.052,.154,-.077,.009,.010,.004,edge);
+          shell(-.052,.083,-.330,.015,.029,.024,edge);
+          for(const z of [-.208,-.162,-.117]){
+            shell(.036,.016,z,.004,.025,.021,darkenedWood);
+          }
+          sling(-.275,.220,-.06);
+          root.userData.foMilis09Art='rpg7-rocket-fins-reinforced-tube-sight';
+          refs.muzzlePoint.position.set(0,.014,-.634);
+          refs.ejectPoint.position.set(0,.01,-.08);
+          root.position.set(.190,-.160,-.270);
+          hands([.006,-.075,.114],[-.023,-.085,-.188],'pistol_grip','pistol_grip');
+        }else if(id==='molotov'){
+          // Transparent bottle shell, inner fluid, worn paper label and rag.
+          part(new THREE.CylinderGeometry(.034,.043,.168,12),glass,0,-.013,0);
+          box(0,-.051,.035,.078,.059,.008,khaki);
+          box(0,-.064,.040,.064,.012,.009,woodEdge);
+          part(new THREE.CylinderGeometry(.030,.036,.075,12),liquid,0,-.061,0);
+          part(new THREE.CylinderGeometry(.036,.037,.064,12),khaki,0,-.052,.002);
+          rod(0,.085,0,.015,.043,glass,10).rotation.x=0;
+          const rag=box(0,.147,0,.023,.116,.022,khaki);rag.rotation.z=.19;
+          const wick=part(new THREE.ConeGeometry(.014,.047,9),
+            new THREE.MeshBasicMaterial({color:0xe6a252}),.010,.201,0);
+          wick.rotation.z=-.22;
+          box(0,-.030,.039,.073,.033,.005,woodEdge);
+          refs.muzzlePoint.position.set(0,.17,0);
+          refs.ejectPoint.position.set(0,0,0);
+          root.position.set(.154,-.167,-.282);
+          hands([.015,-.033,.018],null,'knife_grip');
+        }
+        // FO_MILIS04_BEGIN camera-fit: preserve weapon pivots, equip mechanics and muzzle.
+        // The muzzle/eject anchors are descendants, so gun and flash remain registered.
+        const fit={
+          akm:[.037,-.024,-.075,.89],
+          uzi:[.040,-.029,-.090,.88],
+          svd:[.038,-.022,-.075,.88],
+          pkm:[.048,-.036,-.103,.84],
+          tt33:[.024,-.016,-.055,.92],
+          rpg7:[.045,-.036,-.107,.84],
+          molotov:[.020,-.015,-.052,.94]
+        }[id];
+        root.position.x+=fit[0];root.position.y+=fit[1];root.position.z+=fit[2];
+        root.scale.setScalar(fit[3]);
+        root.userData.foMilis04CameraFit=fit[3];
+        // FO_MILIS04_END camera-fit
+        foMilis07ApplyPortraitFit(root,id);
+        root.userData.foMilisModelId=id;
+        root.userData.foMilis05ArtOnly=true;
+        root.userData.foMilis10MetalRoughness=true;
+        root.userData.foMilis20SurfaceArt=true;
+        root.userData.foMilis25TextureArt=true;
+        root.userData.foMilis27HandFinish=true;
+        if(palette)root.userData.foMilis21StylizedFinish=true;
+        if(palette){root.userData.foMilis11SurfacePalette=id;root.userData.foMilis12FinishCoherence=true;root.userData.foMilis13Art=true;}
+        return true;
+      }
+      // FO_MILIS03_END viewmodel
+
+      // FO_MILIS06_BEGIN static viewmodel batching.
+      // Combine ONLY rigid, opaque, unnamed art with the same material. References
+      // used by magazine/bolt/slide, animated hands and optic QA stay addressable.
+      // Merging geometry before the weapon gets rendered avoids extra draw calls
+      // without changing weapon gameplay, procedural bot models or ADS logic.

@@ -1,0 +1,121 @@
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Screen Flashes & Damage Indicator -->
+  <div id="damage-flash"></div>
+  <div id="blast-flash"></div>
+  <div id="heal-flash"></div>
+  <div id="damage-dir">
+    <svg viewBox="0 0 220 220" class="w-full h-full">
+      <path d="M 82 14 Q 110 4 138 14 L 130 28 Q 110 21 90 28 Z" fill="rgba(239,68,68,0.92)" />
+    </svg>
+  </div>
+
+  <!-- Sniper 2-Stage Scope Overlay -->
+  <div id="sniper-scope">
+    <div class="scope-line-h"></div>
+    <div class="scope-line-v"></div>
+    <div class="scope-mil"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-red-500"></div>
+    <div id="scope-zoom-label" class="mono absolute bottom-12 left-1/2 -translate-x-1/2 text-xs tracking-widest text-sky-300 bg-slate-950/80 px-3 py-1 rounded border border-sky-500/30">
+      ZOOM: 4.0X [SAĞ TIK: KADEMELİ]
+    </div>
+  </div>
+
+  <!-- FPV Drone Telemetry & Recon HUD Overlay (4A + V24 + V25) -->
+  <div id="drone-hud">
+    <!-- Subtle Frame Corners -->
+    <div class="drone-corner top-16 left-6 border-t-2 border-l-2"></div>
+    <div class="drone-corner top-16 right-6 border-t-2 border-r-2"></div>
+    <div class="drone-corner bottom-24 left-6 border-b-2 border-l-2"></div>
+    <div class="drone-corner bottom-24 right-6 border-b-2 border-r-2"></div>
+
+    <!-- Top Mode & Warning Banner -->
+    <div class="absolute top-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-full max-w-md px-3">
+      <div id="drone-mode-badge" class="mono text-xs font-extrabold tracking-widest uppercase px-4 py-1 rounded-full bg-slate-950/88 border border-cyan-400/60 text-cyan-300 shadow-lg">
+        DRONE FEED // KEŞİF MODU (0/1)
+      </div>
+      <div id="drone-signal-warn" class="hidden mono text-[11px] font-extrabold tracking-widest uppercase px-3 py-0.5 rounded bg-amber-950/90 border border-amber-400/70 text-amber-300">
+        ⚠ SİNYAL ZAYIFLIYOR — KONTROL SINIRINA YAKLAŞILDI
+      </div>
+      <div id="drone-operator-alert" class="hidden mono text-[11px] font-extrabold tracking-widest uppercase px-3 py-1 rounded bg-rose-950/92 border border-rose-500/80 text-rose-200 animate-pulse">
+        ⚠ OPERATÖR BEDENİ HASAR ALIYOR! [R: GERİ ÇAĞIR]
+      </div>
+    </div>
+
+    <!-- Center Subtle FPV Reticle -->
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 flex items-center justify-center">
+      <div class="w-10 h-10 rounded-full border border-cyan-400/45"></div>
+      <div class="absolute w-1.5 h-1.5 rounded-full bg-cyan-300"></div>
+      <div class="absolute -left-3 w-2.5 h-[1px] bg-cyan-400/60"></div>
+      <div class="absolute -right-3 w-2.5 h-[1px] bg-cyan-400/60"></div>
+    </div>
+
+    <!-- Visible Line-of-Sight Target Bracket (No Wallhack) -->
+    <div id="drone-target-box" class="hidden fixed w-14 h-16 -ml-7 -mt-8 border-2 border-amber-400/90 rounded pointer-events-none">
+      <div id="drone-target-label" class="mono text-[9px] font-extrabold text-amber-300 bg-slate-950/85 px-1 rounded -mt-4 whitespace-nowrap text-center">
+        [F] İŞARETLE
+      </div>
+    </div>
+
+    <!-- Bottom Telemetry & Keybind Strip -->
+    <div class="absolute bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-full max-w-xl px-3">
+      <div class="hud-glass rounded-xl px-4 py-2 grid grid-cols-3 gap-4 w-full text-center">
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">BATARYA</div>
+          <div id="drone-bat-text" class="mono text-xs font-extrabold text-cyan-300">20.0s</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-bat-bar" class="h-full bg-cyan-400" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">MENZİL (MAX 40M)</div>
+          <div id="drone-dist-text" class="mono text-xs font-extrabold text-emerald-300">0m / 40m</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-dist-bar" class="h-full bg-emerald-400" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-slate-400 uppercase">DRONE GÖVDE</div>
+          <div id="drone-hp-text" class="mono text-xs font-extrabold text-amber-300">110 / 110</div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1">
+            <div id="drone-hp-bar" class="h-full bg-amber-400" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="drone-controls-hint" class="mono text-[10px] font-bold text-slate-200 bg-slate-950/85 px-3 py-1 rounded-lg border border-cyan-500/35 text-center">
+        WASD UÇUŞ  ·  SPACE/C İRTİFA  ·  F İŞARETLE  ·  SOL TIK HIZLAN  ·  SAĞ TIK PATLAT  ·  R GERİ ÇAĞIR
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Crosshair & Hitmarker -->
+  <div id="crosshair">
+    <div id="ch-top" class="ch-bar"></div>
+    <div id="ch-bottom" class="ch-bar"></div>
+    <div id="ch-left" class="ch-bar"></div>
+    <div id="ch-right" class="ch-bar"></div>
+    <div id="ch-dot"></div>
+  </div>
+
+  <div id="hitmarker">
+    <div id="hitmarker-ring"></div>
+    <svg viewBox="0 0 28 28" class="w-full h-full">
+      <line x1="4" y1="4" x2="10" y2="10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="24" y1="4" x2="18" y2="10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="4" y1="24" x2="10" y2="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="24" y1="24" x2="18" y2="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+    </svg>
+  </div>
+
+  <!-- Kill / Headshot Banner -->
+  <div id="kill-banner" class="fixed top-24 left-1/2 -translate-x-1/2 pointer-events-none z-25 opacity-0 transition-opacity duration-150">
+    <div id="kill-banner-text" class="mono text-xs sm:text-sm font-extrabold tracking-widest uppercase px-4 py-1 rounded bg-slate-950/85 border border-amber-400/50 text-amber-300 shadow-lg">
+      ELİMİNASYON +100
+    </div>
+  </div>
+

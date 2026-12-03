@@ -1,0 +1,226 @@
+      // =========================================================================
+      // 14. BOT AI 2.0 + 3A/3B/3C + 4B BOT DRONE OPERATOR UPDATE LOOP
+      // =========================================================================
+      function normalizeAngle(a) {
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a < -Math.PI) a += Math.PI * 2;
+        return a;
+      }
+
+      function lerpAngle(current, target, t) {
+        const diff = normalizeAngle(target - current);
+        return current + diff * Math.min(1, t);
+      }
+
+
+      // Visual-only BOT tracer origin: follow the actual animated weapon muzzle.
+      // AI perception, shot direction, hit chance and damage still use the original eye ray.
+      function getBotVisibleMuzzlePosition(bot, fallback) {
+        if (!bot || !bot.mesh || !bot.mesh.root || !bot.mesh.muzzleFlash) return fallback.clone();
+        const root = bot.mesh.root;
+        root.position.set(bot.pos.x, bot.pos.y - bot.crouchAmt * 0.32, bot.pos.z);
+        root.updateMatrixWorld(true);
+        const pos = new THREE.Vector3();
+        bot.mesh.muzzleFlash.getWorldPosition(pos);
+        return Number.isFinite(pos.x) && Number.isFinite(pos.y) && Number.isFinite(pos.z)
+          ? pos : fallback.clone();
+      }
+
+      // V37: Track only visible, verified target snapshots. No real-time
+      // coordinates are read from an enemy after line of sight is lost.
+      function resetBotAimTracking(bot) {
+        bot.aimTrackTargetId = null;
+        bot.aimTrackPoint = null;
+        bot.aimTrackSeenEye = null;
+        bot.aimTrackVelocity = null;
+        bot.aimTrackSampleTimer = 0;
+        bot.aimTrackElapsed = 0;
+      }
+
+      function updateBotAimTracking(bot, observedEnemy, dt) {
+        if (!observedEnemy || !observedEnemy.eye) {
+          resetBotAimTracking(bot);
+          return null;
+        }
+        const eye = observedEnemy.eye;
+        const frame = Math.max(0, Math.min(0.08, dt));
+        if (bot.aimTrackTargetId !== observedEnemy.id ||
+            !bot.aimTrackPoint || !bot.aimTrackSeenEye) {
+          bot.aimTrackTargetId = observedEnemy.id;
+          bot.aimTrackPoint = eye.clone();
+          bot.aimTrackSeenEye = eye.clone();
+          bot.aimTrackVelocity = new THREE.Vector3();
+          bot.aimTrackSampleTimer = 0.12;
+          bot.aimTrackElapsed = 0;
+          return bot.aimTrackPoint;
+        }
+        bot.aimTrackElapsed += frame;
+        bot.aimTrackSampleTimer -= frame;
+        if (bot.aimTrackSampleTimer <= 0) {
+          const elapsed = Math.max(0.08, bot.aimTrackElapsed);
+          const movement = new THREE.Vector3().subVectors(eye, bot.aimTrackSeenEye);
+          // An observed discontinuity is not a valid velocity sample.
+          // Reacquire after teleports/respawns, never extrapolate the jump.
+          if (movement.length() > Math.max(2.4, elapsed * 10)) {
+            bot.aimTrackPoint.copy(eye);
+            bot.aimTrackSeenEye.copy(eye);
+            bot.aimTrackVelocity.set(0, 0, 0);
+            bot.aimSettleTimer = 0;
+            bot.aimTrackSampleTimer = 0.12;
+            bot.aimTrackElapsed = 0;
+            return bot.aimTrackPoint;
+          }
+          // Only plausible observed motion may contribute to lead.
+          const speed = movement.length() / elapsed;
+          if (speed > 0.01) movement.multiplyScalar(Math.min(1, 7 / speed) / elapsed);
+          else movement.set(0, 0, 0);
+          bot.aimTrackVelocity.lerp(movement, 0.56);
+          bot.aimTrackSeenEye.copy(eye);
+          bot.aimTrackSampleTimer = 0.12;
+          bot.aimTrackElapsed = 0;
+        }
+        // A short, bounded lead makes a strafe readable without wallhacks.
+        // Both hard and expert have the SAME tracking rate and medium settle.
+        const extrapolateSec = Math.min(0.12, bot.aimTrackElapsed + 0.055);
+        const desired = bot.aimTrackSeenEye.clone()
+          .addScaledVector(bot.aimTrackVelocity, extrapolateSec);
+        bot.aimTrackPoint.lerp(desired, Math.min(1, frame * 8));
+        return bot.aimTrackPoint;
+      }
+
+      function getBotAimTrackingFactor(bot, targetEye) {
+        if (!bot.aimTrackPoint || !targetEye) return 1;
+        const trackingError = bot.aimTrackPoint.distanceTo(targetEye);
+        return Math.max(0.48, Math.min(1, 1 - trackingError * 0.24));
+      }
+
+      function getBotVisibleMissPoint(botEye, targetEye, trackedEye, range) {
+        const dx = targetEye.x - botEye.x, dz = targetEye.z - botEye.z;
+        const horizontal = Math.max(0.1, Math.hypot(dx, dz));
+        const rightX = dz / horizontal, rightZ = -dx / horizontal;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const offset = 1.30 + Math.random() * 0.75 + Math.min(0.65, range * 0.015);
+        const trackingDrift = trackedEye
+          ? (trackedEye.x - targetEye.x) * rightX +
+            (trackedEye.z - targetEye.z) * rightZ : 0;
+        // The visible miss must never cross through the hit silhouette:
+        // cap tracking correction rather than canceling the side offset.
+        const lateral = side * offset + Math.max(-0.30, Math.min(0.30, trackingDrift * 0.22));
+        return new THREE.Vector3(
+          targetEye.x + rightX * lateral,
+          targetEye.y + (Math.random() - 0.5) * 0.55,
+          targetEye.z + rightZ * lateral
+        );
+      }
+
+      // V33: Keep upper-body aim, sightline and friendly fire in agreement.
+      function isBotAimAligned(bot, targetEye, tolerance = 0.34) {
+        const yaw = Math.atan2(targetEye.x - bot.pos.x, targetEye.z - bot.pos.z);
+        // Check the rendered weapon bearing too. The rig's torso can rotate
+        // only 1.15 rad relative to the legs; logical yaw alone is insufficient.
+        const legYaw=Number.isFinite(bot.legYaw)?bot.legYaw:bot.upperYaw;
+        const actualYaw=legYaw+Math.max(-1.15,Math.min(1.15,normalizeAngle(bot.upperYaw-legYaw)));
+        if(bot.lookControl&&Number.isFinite(bot.aimPitch)&&Number.isFinite(bot.pos.y)&&Number.isFinite(targetEye.y)){
+          const wantedPitch=Math.atan2(targetEye.y-(bot.pos.y+1.42-(bot.crouchAmt||0)*.32),Math.max(.5,Math.hypot(targetEye.x-bot.pos.x,targetEye.z-bot.pos.z)));
+          const visualPitch=bot.aimPitch*.75-(bot.crouchAmt||0)*.22-(bot.hitFlinchPitch||0);
+          if(Math.abs(wantedPitch-visualPitch)>.26)return false;
+        }
+        return Math.abs(normalizeAngle(yaw - bot.upperYaw)) <= tolerance &&
+          Math.abs(normalizeAngle(yaw-actualYaw))<=Math.min(tolerance,.22);
+      }
+
+      function isBotFireLaneClear(bot, targetEye, source = bot.pos) {
+        const sx = source.x, sy = source.y + 1.45-(bot.crouchAmt||0)*.32, sz = source.z;
+        const dx = targetEye.x - sx, dy = targetEye.y - sy, dz = targetEye.z - sz;
+        const lenSq = dx * dx + dy * dy + dz * dz;
+        if (lenSq < 0.25) return false;
+        // Crouched soldiers must not shoot through geometry from a fictitious standing origin.
+        const actualEye=new THREE.Vector3(sx,sy,sz);
+        if(!hasLineOfSight(actualEye,targetEye))return false;
+        const len = Math.sqrt(lenSq);
+        const allyInLine = (pos) => {
+          const ox = pos.x - sx, oy = pos.y + 1.05 - sy, oz = pos.z - sz;
+          const t = (ox * dx + oy * dy + oz * dz) / lenSq;
+          const along = t * len;
+          if (along < 0.55 || along > len - 0.70) return false;
+          const xOnShot = sx + dx * t, zOnShot = sz + dz * t;
+          if ((pos.x - xOnShot) ** 2 + (pos.z - zOnShot) ** 2 > 0.78 ** 2) return false;
+          const shotY = sy + dy * t;
+          return shotY >= pos.y + 0.12 && shotY <= pos.y + 1.85;
+        };
+        if (player.alive && player.team === bot.team && allyInLine(player.pos)) return false;
+        for (let j = 0; j < bots.length; j++) {
+          const ally = bots[j];
+          if (ally.alive && ally.team === bot.team && ally.id !== bot.id && allyInLine(ally.pos)) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function chooseBotFireLaneStep(bot, targetEye) {
+        const dx = targetEye.x - bot.pos.x, dz = targetEye.z - bot.pos.z;
+        const length = Math.max(0.1, Math.hypot(dx, dz));
+        const rightX = dz / length, rightZ = -dx / length;
+        const preferred = bot.strafeDir === -1 ? -1 : 1;
+        for (const side of [preferred, -preferred]) {
+          const lateralX = rightX * side * 2.45, lateralZ = rightZ * side * 2.45;
+          let safe = true;
+          for (const t of [0.25, 0.5, 0.75, 1]) {
+            if (!isPositionWalkable(bot.pos.x + lateralX * t, bot.pos.y, bot.pos.z + lateralZ * t)) {
+              safe = false;
+              break;
+            }
+          }
+          if (!safe) continue;
+          const candidate = new THREE.Vector3(bot.pos.x + lateralX, bot.pos.y, bot.pos.z + lateralZ);
+          if (isBotFireLaneClear(bot, targetEye, candidate)) {
+            bot.strafeDir = side;
+            return candidate;
+          }
+        }
+        return null;
+      }
+
+      // V44: A clear eye-level sightline is not proof a soldier can walk
+      // to a casualty. Check body clearance before taking a direct shortcut.
+      function isBotDirectWalkingLineClear(from, to) {
+        if (!from || !to) return false;
+        if(typeof foActiveMap!=='undefined'&&foActiveMap==='rescue')return foPrisonRouteClear(from,to,mapColliders,mapRamps);
+        if (Math.abs(from.y - to.y) > 1.25) return false;
+        const dx = to.x - from.x, dz = to.z - from.z;
+        const distance = Math.hypot(dx, dz);
+        const samples = Math.max(1, Math.ceil(distance / 0.22));
+        for (let i = 1; i <= samples; i++) {
+          const t = i / samples;
+          if (!isPositionWalkable(from.x + dx * t, from.y, from.z + dz * t)) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // Patient affinity prevents rapid medic destination switches.
+      function selectBotMedicPatient(bot) {
+        let best = null, bestScore = Infinity;
+        const consider = (ally, id) => {
+          if (!ally.alive || ally.team !== bot.team || ally.hp >= 75 || id === bot.id) return;
+          const distance = bot.pos.distanceTo(ally.pos);
+          if (distance >= 20) return;
+          const assigned=bots.filter(b=>b.alive&&b.team===bot.team&&b.id!==bot.id&&b.classId==='medic'&&b.supportAllyId===id&&!b.visibleEnemy).length;
+          const score = distance - Math.min(65, 75 - ally.hp) * 0.09
+            - (id === bot.supportAllyId ? 4.5 : 0)+assigned*(ally.hp<25?3:11);
+          if (score < bestScore) {
+            bestScore = score;
+            best = { id, pos: ally.pos, dist: distance };
+          }
+        };
+        consider(player, 'player');
+        for (let i = 0; i < bots.length; i++) consider(bots[i], bots[i].id);
+        return best;
+      }
+
+      // V34: Make friendly corridor negotiation deterministic. An infantryman
+      // behind an ally yields; head-on encounters use stable ID precedence.
+      // V57: distinguish the active route from stale routes owned by other behaviors.
+      // V79: acoustic investigation owns its own graph route, not patrol.

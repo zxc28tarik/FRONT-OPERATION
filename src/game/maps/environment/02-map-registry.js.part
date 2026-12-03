@@ -1,0 +1,27 @@
+      const FO_MAPS = {};
+      let foActiveMap = 'deathmatch';
+      const { foH328OptimizeMap }=createMapGeometryCache(FO_MAPS);
+
+      function captureFoMap(before) {
+      // FO_H328_BEGIN capture
+        foH328OptimizeMap(mapEnvironmentMeshes,dustParticles,FO_BOMB_SITES,FO_RESCUE_POINTS,scene,foActiveMap);
+      // FO_H328_END capture
+        return {objects:scene.children.filter(m=>!before.has(m)),
+          meshes:mapEnvironmentMeshes.slice(),colliders:mapColliders.slice(),
+          ramps:mapRamps.slice(),dust:dustParticles,
+          nodes:NAV_NODES.map(n=>({...n})),edges:NAV_EDGES.map(e=>e.slice())};
+      }
+      function installFoGraph(nodes,edges) {
+        NAV_NODES.splice(0,NAV_NODES.length,...nodes.map(n=>({...n})));
+        NAV_EDGES.splice(0,NAV_EDGES.length,...edges.map(e=>e.slice()));
+        NAV_ADJ.splice(0,NAV_ADJ.length,...NAV_NODES.map(()=>[]));
+        for(const [a,b] of NAV_EDGES) {
+          const p=NAV_NODES[a],q=NAV_NODES[b];
+          const cost=Math.hypot(p.x-q.x,p.z-q.z,(p.y-q.y)*1.4);
+          NAV_ADJ[a].push({to:b,cost});NAV_ADJ[b].push({to:a,cost});
+        }
+        validateGroundNavEdges();
+      }
+      // V88: shrink V87 width by 40% and length by 15%; keep vertical scale.
+      const FO_TERSANE_X=1.368,FO_TERSANE_Z=.765;
+      function foWorldX(v){return foActiveMap==='bomb'?v*FO_TERSANE_X:v;}

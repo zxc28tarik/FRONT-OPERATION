@@ -1,0 +1,14 @@
+      // FO_G324_END helper
+      function foObjectiveUiContext(){
+        const ctx={team:player.team,alive:player.alive,touch:foUsesTouchControls(),drone:droneSystem.isPlayerControlling(),atSite:false,nearCaptive:false};
+        if(!ctx.alive||ctx.drone||matchState.ended)return ctx;
+        if(matchState.mode==='bomb'){
+          const sites=foBomb.phase==='planted'?(foBomb.site?[foBomb.site]:[]):FO_BOMB_SITES;
+          ctx.atSite=sites.some(site=>foBombInside(player,site));
+        }else if(matchState.mode==='rescue'&&player.team==='blue'){
+          const near=foRescue.captives.filter(p=>p.discovered&&!p.saved&&!p.carrier&&Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<=FO_RESCUE_RULES.pickupRadius);
+          ctx.nearCaptive=near.some(p=>!p.actor||p.actor==='player'||!(p.progress>0));
+          ctx.nearPickupProgress=ctx.nearCaptive?0:Math.max(0,...near.filter(p=>p.actor&&p.actor!=='player').map(p=>p.progress||0));
+        }
+        return ctx;
+      }

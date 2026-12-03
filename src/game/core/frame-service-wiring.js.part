@@ -1,0 +1,5 @@
+      const foFrameTimingService=createFrameTimingService({matchElapsed:foMatchElapsed,frameBudget:foFrameBudget});
+
+      const foFrameClock=createFrameClock({now:()=>performance.now(),prepare:foFrameTimingService.prepare,initialTime:foInitialFrameTime});
+      document.addEventListener('visibilitychange',()=>foFrameClock.markVisibilityChanged());
+

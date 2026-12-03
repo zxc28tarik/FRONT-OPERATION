@@ -1,0 +1,145 @@
+        // V26G: fine standing-seam roof, edge flashing and roof weathering.
+        // Low-profile non-colliding meshes preserve the original warehouse silhouette.
+        const roofSeamGeo = new THREE.BoxGeometry(0.034, 0.025, 82.8);
+        const roofEndFlashingGeo = new THREE.BoxGeometry(22.8, 0.085, 0.12);
+        const matRoofSeam = new THREE.MeshStandardMaterial({
+          color: 0x505b65, roughness: 0.72, metalness: 0.53
+        });
+        for (let roofX = -38.5; roofX <= -18.5; roofX += 2.5) {
+          addDecoMesh(roofSeamGeo, matRoofSeam, roofX, 8.516, 0, 0, 0, 0, false, false, false);
+        }
+        for (const roofZ of [-42.8, 42.8]) {
+          addDecoMesh(roofEndFlashingGeo, matGalvanized, -28.5, 8.53, roofZ, 0, 0, 0, false, false, false);
+        }
+        addSolidBox(-18, 5.8, 0, 1.2, 4.4, 84, matWeathered);
+        addSolidBox(-18, 1.8, -28, 1.2, 3.6, 16, matWeathered);
+        addSolidBox(-18, 1.8, 0, 1.2, 3.6, 16, matWeathered);
+        addSolidBox(-18, 1.8, 28, 1.2, 3.6, 16, matWeathered);
+
+        addSolidBox(-29, 0.9, -22, 4.5, 1.8, 2.4, matWood);
+        addSolidBox(-24, 0.75, -8, 3.2, 1.5, 2.2, matSteel, true, true, true);
+        addSolidBox(-32, 1.35, 0, 4.2, 2.7, 2.6, matContRust, true, true, true);
+        addSolidBox(-24, 0.75, 8, 3.2, 1.5, 2.2, matSteel, true, true, true);
+        addSolidBox(-29, 0.9, 22, 4.5, 1.8, 2.4, matWood);
+        addSolidBox(-36, 1.1, -14, 2.4, 2.2, 3.0, matWood);
+        addSolidBox(-36, 1.1, 14, 2.4, 2.2, 3.0, matWood);
+
+        const trussGeo = new THREE.BoxGeometry(21.5, 0.42, 0.45);
+        const colGeo = new THREE.BoxGeometry(0.45, 7.9, 0.45);
+        const ductGeo = new THREE.BoxGeometry(1.35, 0.85, 82);
+        const lampHousingGeo = new THREE.BoxGeometry(2.4, 0.16, 0.48);
+        const lampTubeGeo = new THREE.BoxGeometry(2.2, 0.06, 0.32);
+        // V26E: layered industrial fixture assembly, without extra light sources.
+        const lampReflectorGeo = new THREE.BoxGeometry(2.28, 0.025, 0.42);
+        const lampEndCapGeo = new THREE.BoxGeometry(0.10, 0.095, 0.40);
+        const lampSuspensionGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.35, 6);
+        const matLampDiffuser = new THREE.MeshStandardMaterial({
+          color: 0xf3f1dc, emissive: 0xffd9a1, emissiveIntensity: 0.75,
+          roughness: 0.72, metalness: 0.04
+        });
+
+        addDecoMesh(ductGeo, matGalvanized, -25.5, 7.35, 0, 0, 0, 0, false, true, true);
+        addDecoMesh(new THREE.BoxGeometry(1.1, 0.7, 82), matGalvanized, -33.2, 7.42, 0, 0, 0, 0, false, true, true);
+
+        for (let wz = -36; wz <= 36; wz += 12) {
+          addDecoMesh(trussGeo, matDarkIron, -28.8, 7.72, wz, 0, 0, 0, false, true, true);
+          addDecoMesh(colGeo, matDarkIron, -39.6, 3.95, wz, 0, 0, 0, false, true, true);
+          addDecoMesh(colGeo, matDarkIron, -18.8, 3.95, wz, 0, 0, 0, false, true, true);
+          addDecoMesh(lampHousingGeo, matDarkIron, -29.2, 7.45, wz, 0, 0, 0, false, false, true);
+          addDecoMesh(lampReflectorGeo, matGalvanized, -29.2, 7.49, wz, 0, 0, 0, false, false, false);
+          addDecoMesh(lampTubeGeo, matLampDiffuser, -29.2, 7.35, wz, 0, 0, 0, false, false, false);
+          for (const dx of [-1.11, 1.11]) {
+            addDecoMesh(lampEndCapGeo, matDarkIron, -29.2 + dx, 7.36, wz, 0, 0, 0, false, false, false);
+          }
+          for (const dx of [-0.85, 0.85]) {
+            addDecoMesh(lampSuspensionGeo, matDarkIron, -29.2 + dx, 7.67, wz, 0, 0, 0, false, false, false);
+          }
+        }
+
+        const rackPostGeo = new THREE.BoxGeometry(0.14, 3.4, 0.14);
+        const rackShelfGeo = new THREE.BoxGeometry(1.15, 0.1, 4.2);
+        const barrelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.92, 12);
+        const oilStainMat = new THREE.MeshBasicMaterial({ color: 0x16191e, transparent: true, opacity: 0.42 });
+
+        [-30, -4, 28].forEach((rz) => {
+          addDecoMesh(rackShelfGeo, matSteel, -39.2, 1.35, rz, 0, 0, 0, false, true, true);
+          addDecoMesh(rackShelfGeo, matSteel, -39.2, 2.75, rz, 0, 0, 0, false, true, true);
+          addDecoMesh(rackPostGeo, matDarkIron, -39.7, 1.7, rz - 2.0);
+          addDecoMesh(rackPostGeo, matDarkIron, -38.7, 1.7, rz - 2.0);
+          addDecoMesh(rackPostGeo, matDarkIron, -39.7, 1.7, rz + 2.0);
+          addDecoMesh(rackPostGeo, matDarkIron, -38.7, 1.7, rz + 2.0);
+          addDecoMesh(new THREE.BoxGeometry(0.95, 0.85, 1.35), matWood, -39.2, 1.82, rz - 0.9);
+          addDecoMesh(new THREE.BoxGeometry(0.95, 0.75, 1.25), matContBlue, -39.2, 3.18, rz + 0.8, 0, 0, 0, false, true, true);
+        });
+
+        [-18, 4, 36].forEach((bz) => {
+          addDecoMesh(barrelGeo, matContRed, -39.3, 0.46, bz, 0, 0, 0, false, true, true);
+          addDecoMesh(barrelGeo, matSteel, -39.3, 0.46, bz + 0.72, 0, 0, 0, false, true, true);
+          addDecoMesh(new THREE.BoxGeometry(0.32, 1.15, 0.85), matGalvanized, -18.75, 1.85, bz, 0, 0, 0, false, true, true);
+          addDecoMesh(new THREE.BoxGeometry(0.34, 0.16, 0.88), matHazard, -18.75, 2.46, bz);
+        });
+
+        [-14, 14].forEach((pz) => {
+          addDecoMesh(new THREE.BoxGeometry(1.5, 0.55, 12.2), matGalvanized, -18.0, 3.35, pz, 0, 0, 0, false, true, true);
+          addDecoMesh(new THREE.BoxGeometry(1.56, 0.16, 12.24), matHazard, -18.0, 3.05, pz);
+        });
+
+        [[-27, -28], [-31, -12], [-25, 2], [-30, 18], [-26, 32]].forEach(([ox, oz]) => {
+          const stain = new THREE.Mesh(new THREE.CircleGeometry(1.6, 14), oilStainMat);
+          stain.rotation.x = -Math.PI / 2;
+          stain.position.set(ox, 0.015, oz);
+          scene.add(stain);
+          mapEnvironmentMeshes.push(stain);
+        });
+
+        // CENTER LANE (X = -17 to +17): MAIN COURTYARD & 2-STORY SNIPER BUILDINGS
+        buildDetailedContainer(0, 1.35, 0, 6.2, 2.7, 2.6, matContBlue, false);
+        buildDetailedContainer(-7.5, 1.35, -7, 2.6, 2.7, 5.8, matContRed, true);
+        buildDetailedContainer(7.5, 1.35, 7, 2.6, 2.7, 5.8, matContBlue, true);
+
+        buildDetailedSandbagWall(0, 11.5, 5.4, 1.25, 1.1);
+        buildDetailedSandbagWall(0, -11.5, 5.4, 1.25, 1.1);
+        buildJerseyBarrier(-5.5, 18, 4.2, true);
+        buildJerseyBarrier(5.5, -18, 4.2, true);
+        buildJerseyBarrier(4.8, 28, 3.6, true);
+        buildJerseyBarrier(-4.8, -28, 3.6, true);
+
+        const roadStripeMat = new THREE.MeshBasicMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.34 });
+        for (let rz = -36; rz <= 36; rz += 6) {
+          if (Math.abs(rz) < 4) continue;
+          const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 2.8), roadStripeMat);
+          stripe.rotation.x = -Math.PI / 2;
+          stripe.position.set(0, 0.014, rz);
+          scene.add(stripe);
+          mapEnvironmentMeshes.push(stripe);
+        }
+
+        const grateGeo = new THREE.BoxGeometry(1.4, 0.03, 1.4);
+        [[-4.2, -13], [4.2, 13], [-4.2, 23], [4.2, -23]].forEach(([gx, gz]) => {
+          addDecoMesh(grateGeo, matDarkIron, gx, 0.016, gz, 0, 0, 0, false, true, true);
+        });
+
+
+        // V5 original rooftop/industrial facade detail, mapped to V25 existing footprints.
+        // Pure decoration: no path finding or physical collision changes.
+        function detailSniperBuilding(cx, cz, south) {
+          const frontZ = cz + (south ? -3.92 : 3.92);
+          // V26E: readable facade trim around the existing window, no opening changes.
+          const faceDirection = south ? -1 : 1;
+          const facadeIron = new THREE.BoxGeometry(0.095, 2.0, 0.11);
+          const facadeLintel = new THREE.BoxGeometry(7.8, 0.12, 0.11);
+          for (const px of [-3.72, 3.72]) {
+            addDecoMesh(facadeIron, matDarkIron, cx + px, 2.2, frontZ + faceDirection * 0.024);
+          }
+          addDecoMesh(facadeLintel, matGalvanized, cx, 3.23, frontZ + faceDirection * 0.03);
+          addDecoMesh(new THREE.BoxGeometry(7.8, 0.035, 0.12), matWeathered, cx, 1.17, frontZ + faceDirection * 0.034);
+          const canopyZ = cz + (south ? 1.18 : -1.18);
+          addDecoMesh(new THREE.BoxGeometry(8.92, 0.18, 0.12), matDarkIron, cx, 3.46, frontZ);
+          for (const dx of [-1.3, 0, 1.3]) {
+            addDecoMesh(new THREE.BoxGeometry(0.085, 1.14, 0.11), matGalvanized, cx + dx, 2.1, frontZ);
+          }
+          addDecoMesh(new THREE.BoxGeometry(6.9, 0.20, 3.25), matSteel, cx, 6.3, canopyZ);
+          for (const dx of [-2.8, 2.8]) for (const dz of [-1.28, 1.28]) {
+            addDecoMesh(new THREE.CylinderGeometry(0.07, 0.07, 2.32, 8),
+              matDarkIron, cx + dx, 5.07, canopyZ + dz);
+          }

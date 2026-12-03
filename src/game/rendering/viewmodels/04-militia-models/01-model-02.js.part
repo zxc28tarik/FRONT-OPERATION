@@ -1,0 +1,148 @@
+        const stock=(z,width=.055)=>{
+          box(0,-.017,z,width,.078,.15,wood);
+          box(0,-.029,z+.082,width+.014,.09,.015,woodEdge);
+          box(0,.029,z-.02,width+.012,.012,.10,wear);
+        };
+        const longMagazine=(z,len=.105)=>{
+          const mag=box(0,-.103,z,.043,len,.050,M);
+          box(.023,-.095,z,.003,len*.72,.036,wear);
+          refs.magazineMesh=mag;return mag;
+        };
+        if(id==='akm'){
+          // Stamped receiver, wooden lower furniture and recognisable curved magazine.
+          shell(0,.004,-.052,.071,.082,.23,steel);
+          shell(0,.052,-.066,.062,.017,.198,patina);
+          // Stamped receiver wall, ejection flap, retaining pins, fixed iron sight.
+          box(.037,.005,-.062,.004,.048,.168,edge);
+          box(.041,.013,-.055,.003,.023,.064,D);
+          box(.045,.016,-.048,.005,.015,.055,wear);
+          screw(.044,-.019,.027);screw(.044,-.019,-.108);
+          box(.038,.004,-.060,.005,.030,.106,M);box(.042,.007,-.049,.006,.015,.057,S);
+          // Distinctive AK stamped selector lever and charging handle.
+          rail([.047,.039,.039],[.049,-.012,-.013],.004,edge);
+          frontRivet(.051,-.013,-.012,S);
+          box(.048,.041,-.044,.012,.012,.028,patina);
+          box(.051,.039,-.053,.014,.009,.017,edge);
+          for(const z of [-.126,-.103,-.080])sideRib(.044,.049,z,.020,D);
+          box(0,-.061,.057,.035,.100,.048,G);
+          const mag=longMagazine(-.068,.118);mag.rotation.x=-.22;
+          // FO_MILIS09: curved magazine lower segment follows the animated
+          // magazine parent; its silhouette is not a detached static block.
+          const lowerMag=new THREE.Mesh(
+            createV256ChamferedBox(.043,.065,.048,.004,'angular'),M);
+          lowerMag.position.set(0,-.077,-.018);
+          lowerMag.rotation.x=-.16;
+          mag.add(lowerMag);
+          const magRidge=new THREE.Mesh(new THREE.BoxGeometry(.046,.008,.052),wear);
+          magRidge.position.set(0,-.023,0);mag.add(magRidge);
+          for(const y of [-.046,-.065,-.087]){
+            const crease=new THREE.Mesh(new THREE.BoxGeometry(.002,.006,.039),patina);
+            crease.position.set(.024,y,-.017);mag.add(crease);
+          }
+          // Pressed magazine heel with a worn rolled lip.
+          const heel=new THREE.Mesh(new THREE.BoxGeometry(.047,.009,.052),edge);
+          heel.position.set(0,-.109,-.026);mag.add(heel);
+          box(0,-.158,-.098,.043,.028,.055,M);
+          shell(0,.003,-.271,.064,.061,.226,wood);
+          shell(0,.039,-.280,.047,.020,.215,woodEdge);
+          box(.032,.001,-.281,.002,.030,.187,woodEdge);
+          box(-.032,.001,-.281,.002,.029,.187,woodEdge);
+          // Short wood grain insets read as separate furniture panels in hipfire.
+          for(const z of [-.355,-.302,-.247])box(.033,.008,z,.002,.009,.026,wood);
+          for(const z of [-.360,-.286,-.214])box(.034,-.002,z,.005,.045,.008,wear);
+          rod(0,.013,-.460,.010,.255,D);rod(0,.013,-.550,.014,.041,M);
+          // Gas tube and front sight hood separate from the main barrel.
+          rod(0,.038,-.427,.010,.182,steel,10);
+          shell(0,.043,-.357,.032,.020,.026,patina);
+          box(0,.048,-.432,.032,.030,.027,M);sight(-.528,.056);
+          rail([-.016,.056,-.540],[-.016,.080,-.540],.004,M);
+          rail([ .016,.056,-.540],[ .016,.080,-.540],.004,M);
+          stock(.185,.049);
+          // Angled wood butt plate, longitudinal furniture seam and rivets.
+          shell(0,-.037,.273,.068,.092,.014,woodEdge);
+          box(.028,-.010,.205,.002,.031,.093,darkenedWood);
+          frontRivet(.035,-.023,.251,edge);
+          sight(.047,.061);sling(-.340,.185);
+          root.userData.foMilis09Art='akm-curved-mag-selector-gas-tube';
+          refs.muzzlePoint.position.set(0,.013,-.579);
+          refs.ejectPoint.position.set(.045,.035,-.026);
+          root.position.set(.175,-.171,-.295);
+          hands([.008,-.070,.048],[-.014,-.025,-.257]);
+        }else if(id==='uzi'){
+          // Rectangular stamped receiver, grip-fed magazine and folding wire stock.
+          shell(0,.006,-.066,.079,.100,.242,steel);
+          shell(0,.066,-.068,.076,.016,.209,patina);
+          // Uzi stamped side cover with lower cutout and raised charging channel.
+          box(.041,.015,-.074,.004,.062,.177,edge);
+          box(.045,.019,-.062,.003,.025,.095,patina);
+          box(0,.080,-.096,.025,.009,.104,D);
+          // Raised Uzi charging knob and roller, stamped grooves and eject slot.
+          pin(0,.092,-.092,.010,steel);
+          shell(0,.103,-.092,.022,.010,.017,M);
+          box(.047,.021,-.109,.004,.020,.056,D);
+          box(.050,.018,-.118,.004,.008,.021,edge);
+          for(const z of [-.164,-.135,-.106])sideRib(.047,-.015,z,.015,D);
+          screw(.046,.050,.015);screw(.046,-.030,.013);
+          box(.045,.028,-.053,.003,.035,.086,S);
+          for(let i=0;i<5;i++)box(.043,.062,-.155+i*.029,.004,.009,.012,wear);
+          rod(0,.013,-.229,.012,.118,M);rod(0,.013,-.270,.015,.024,D);
+          shell(0,-.082,.048,.049,.145,.050,G);
+          refs.magazineMesh=shell(0,-.158,.049,.035,.105,.034,patina);
+          box(.021,-.078,.048,.003,.090,.040,wear);
+          for(let y=-.117;y<-.045;y+=.018)box(.024,y,.051,.003,.006,.036,D);
+          box(0,-.036,-.067,.034,.006,.065,M);
+          // U-shaped trigger guard and visible trigger below the receiver.
+          strut([-.028,-.035,-.015],[-.028,-.071,-.018],.0035,D);
+          strut([-.028,-.071,-.018],[-.028,-.075,.043],.0035,D);
+          strut([-.029,-.030,.007],[-.029,-.053,.008],.003,S);
+          // Folding steel wire stock: four diagonal rails with clear negative space.
+          for(const x of [-.029,.029]){
+            strut([x,-.016,.058],[x,-.019,.308],.004,M);
+            strut([x,-.019,.103],[x,-.068,.306],.0035,edge);
+            strut([x,-.019,.308],[x,-.083,.308],.0045,D);
+          }
+          shell(0,-.085,.313,.067,.019,.013,G);
+          box(0,-.010,.093,.040,.013,.016,patina);
+          sight(-.165,.084);sight(.064,.084);
+          refs.muzzlePoint.position.set(0,.013,-.297);
+          refs.ejectPoint.position.set(.049,.040,-.060);
+          root.position.set(.155,-.166,-.315);
+          hands([.007,-.100,.053],[-.014,-.047,-.134]);
+          root.userData.foMilis05MechanicalDetail='uzi-folding-stock-trigger';
+        }else if(id==='svd'){
+          // Long wooden precision rifle with small offset scope and slender barrel.
+          shell(0,.005,-.053,.064,.075,.253,steel);
+          box(.033,.016,-.062,.003,.033,.139,patina);
+          box(.036,.013,-.110,.003,.016,.029,edge);
+          box(.035,.022,-.082,.004,.030,.108,S);
+          box(0,-.090,-.069,.048,.125,.055,M);
+          refs.magazineMesh=box(0,-.135,-.073,.046,.135,.053,D);
+          shell(0,.006,-.371,.068,.063,.339,wood);
+          shell(0,.043,-.371,.059,.009,.310,woodEdge);
+          box(.035,-.011,-.375,.002,.025,.274,woodEdge);
+          for(const z of [-.48,-.43,-.38,-.33])box(.038,-.002,z,.003,.008,.032,wood);
+          for(let i=0;i<4;i++)box(.036,.013,-.490+i*.071,.005,.041,.012,woodEdge);
+          // Long stamped wooden ventilated handguard, with visible upper vents.
+          for(const z of [-.481,-.426,-.371,-.316]){
+            box(.037,.031,z,.004,.009,.024,patina);
+            box(-.038,.031,z,.004,.009,.024,patina);
+          }
+          shell(0,-.010,-.516,.067,.035,.020,woodEdge);
+          rod(0,.012,-.641,.010,.260,D);rod(0,.012,-.774,.017,.049,M);
+          box(0,.053,-.668,.027,.045,.020,M);sight(.062,.060);
+          // FO_MILIS09: SVD skeleton thumbhole-stock silhouette. Keep it
+          // separate from the animated hand and magazine for clean ADS.
+          shell(0,.021,.195,.057,.028,.158,wood);
+          shell(0,-.073,.218,.056,.027,.151,darkenedWood);
+          rail([-.023,-.065,.160],[-.023,.008,.139],.010,wood);
+          rail([ .023,-.065,.160],[ .023,.008,.139],.010,wood);
+          shell(0,-.030,.299,.069,.108,.022,woodEdge);
+          shell(0,.049,.251,.051,.019,.112,wood);
+          box(.031,-.030,.306,.003,.074,.018,wear);
+          // Steel receiver bridge, off-centre scope mount, metal scope rings.
+          box(.020,.065,-.070,.034,.027,.148,wear);
+          // FO_MILIS05: SVD optical barrel is open-ended (not a black plugged tube).
+          // Transparent front lens allows the target scene to remain visible in ADS.
+          const scopeShell=new THREE.MeshStandardMaterial({
+            color:palette[0],roughness:.68,metalness:.39,roughnessMap:metalGrain,side:THREE.DoubleSide
+          });

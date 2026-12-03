@@ -1,12 +1,18 @@
-# FRONT OPERATION — Kilitli kararlar
+# FRONT OPERATION — Güncel kararlar
 
-- Oyun modern 6v6 CQC FPS olarak korunur. Onay olmadan yeni harita/mod/sınıf eklenmez.
-- **V17 onaylı nişangâh, hip-fire, ADS ve Barrett MRAD dürbünü** değiştirilmez.
-- **1C onaylı duvar ve konteyner** görünümü korunur.
-- **V21 oyuncu/BOT drone** oynanışı kabul edilen başlangıç referansıdır.
-- **V24**: Yaşam başına tek drone, yeniden doğuşta hak yenileme, sağ tıkla anında patlama, vurulunca patlama, W/S ileri-geri, A/D yana, Space/C irtifa, hız 9.5.
-- **İptal edilmiş karar**: W/S ile yükselme/alçalma. Doğrusu Space/C'dir.
-- **V25 bekliyor**: yalnız Q/E ile takla, drone 55 → 110 HP. Kodda uygulanmış kabul edilmeyecek.
-- **Marka adı**: FRONT OPERATION. `index.html` içindeki WAR ROCK adı eski çalışma ismidir; Gemini dışında oyun koduna müdahale ederek değiştirme.
-- Repo Public kalacak; bu karar tek başına açık kaynak lisansı anlamına gelmez.
-- ChatGPT oyun kodunu yazmaz; Gemini yazar. Hatalar KRİTİK / ÖNEMLİ / İSTEĞE BAĞLI kategorilerinde raporlanır.
+Bu dosya geçerli proje kararlarını tutar. Geçmiş adaylar ve ölçümler [arşivde](archive/README.md); eski "güncel" ifadeleri bağlayıcı değildir.
+
+## Korunan kararlar
+- FRONT OPERATION adı, modern 6v6 CQC FPS, üç mod, beş sınıf, iki taraf, mevcut haritalar ve onaylı kontrol/oyun içeriği korunur. Sayısal değer ve gerçek davranış için aktif kaynak otoritedir; tarihsel rapordan eski bir değeri geri yükleme.
+- Onaylı V17 nişan, V21/V24 drone, V25 karakter ve 1C yüzey referansları geçmiş koruma tabanlarıdır. Güncel oyunun bunlarla tam eşdeğerliği varsayılmaz. Görsel kalite, animasyon, ses ve karakter ayrıntıları KISS adına azaltılmaz.
+- Arayüzde KISS, gerçek oyun durumundan beslenen HUD ve onaylı kontrol düzeni. Ayrıntılı oyun tasarımı: [GAME_DESIGN](design/GAME_DESIGN.md).
+- 26 Kasım: BOT-KISS planı yetkilidir; önceki genel AI kilidi yalnız bu kapsamda kalkmıştır. 30 Kasım: MG01–MG10 planı yetkilidir; oyun davranışına müdahale edilmez.
+- 2 Aralık: yeni bağımsız iş güncel main'den, mevcut iş mevcut dalda; onaysız/kanıtsız main merge yok, iş kapanınca dal temizliği. Eski "dalları silme" ve önceki adaydan zincir kurma talimatı geçersizdir.
+- 3 Aralık: belge mimarisi çalışması yalnız belge/yönlendirme; test, regresyon, benchmark, simülasyon, Actions yok; kaynak değişmediyse HTML yeniden üretilmez. Test altyapısı korunur. Bu kısıt, yapılmamış kabulü tamamlanmış yapmaz.
+- Depo Public; lisans henüz seçilmedi.
+
+## Açık karar ve kabul sınırları
+- Modüler çalışma PR #73 taslak. Önceki adayın gerçek HTML üretimi yapılmış; çalışma zamanı eşdeğerliği ve kullanıcı kabulü açık. [Sistemler](systems/SOURCE_ARCHITECTURE.md).
+- BOT02 kalite kabulü kapanmış sayılmaz. Eski aday başarıları güncel sürüm başarısı değildir; [bot planı](plans/BOT_KISS.md).
+- MG çalışmasının main'deki ve korunmuş aday etiketlerindeki durumunu ilgili işte ayırt et; önceki görsel kabul fiziksel FPS veya insan kabulü değildir. [MG planı](plans/MILIS_VISUAL.md).
+- RECOVERY: sekiz tarihsel testin modern kabulü, iki aktarılmamış eski denge kararı ve C5 deneysel görsel eşdeğerliği ayrı açık konulardır. Bunlar otomatik yeni değişiklik yetkisi değildir. Ayrıntı: [kurtarma geçmişi](archive/REVIEWS_RECOVERY_HISTORY.md).
