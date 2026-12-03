@@ -1,11 +1,26 @@
 # FRONT OPERATION — Çalışma kuralları
 
-- Kullanıcının güncel isteği önceliklidir. İlgili sistemi bul, yalnız gerekli kaynakları ve karar belgelerini oku; her görevde bütün yol haritasını, referans HTML'leri veya geçmiş raporları yükleme.
-- Onaylı oyun içeriğini, görselleri, sesleri, dengeyi ve davranışları koru. BOT-KISS ve MG01–MG10 yalnız kendi onaylı kapsamlarında geçerlidir; mimari çalışması yeni oyun davranışı izni değildir.
-- Tek gerçek kaynak `src/manifest.json` sırasındaki kaynaklardır. `index.html` yalnız otomatik üretilen dağıtım çıktısıdır; doğrudan düzenleme veya varsayılan bağlama yükleme yok. Her geliştirme paketinin sonunda `node scripts/build-game.mjs --write` ile güncel HTML üret; kaynak ve çıktı aynı commit'te olsun. Yerel checkout mümkün değilse aynı linker kodunu GitHub kaynakları üzerinde çalıştır, eski HTML'i elle yamalama. Kaynak kuralları: [src/AGENTS.md](src/AGENTS.md).
-- Bu mimari/Codex çalışmasında test, regresyon, benchmark, simülasyon, Actions ve gereksiz doğrulama derlemesi çalıştırma. Oynanabilir çıktı üretimi zorunludur ve bu yasaktan ayrıdır. Mevcut test altyapısını silme veya gevşetme; doğrulanmamış sonucu doğrulanmış gösterme.
-- Büyük, bütünlüklü işler uygula; gereksiz dosya, modül, soyutlama ve belge üretme. Yalnız kesin olarak kullanılmayan kodu kaldır. `.` = kaldığın yerden devam.
-- Mevcut çalışma dalını ve kullanıcı değişikliklerini koru; güvenli commit et. Yeni işler güncel main'den başlar. PR hedefi main; kesin head SHA, kapsam, gerekli doğrulama ve kullanıcı kabulü kaydedilir. Main'e testsiz veya onaysız merge yok; head değişirse kabul yenilenir. Onaylı merge sonrası veya reddedilen PR kapatıldığında ilgili dalı sil; benzersiz geçmişi SHA/tag ile koru. Boş/terk edilmiş dal bırakma; aktif başka işlere dokunma.
-- Kapanışta main, açık PR, dal ve doğrulama durumunu güncel sorgula; depo koruma ayarlarını varsayma. HTML için yeni export dalı açma. Sonuçta tamamlanan işler, riskler ve sıradaki paket.
+## Kapsam
+- Kullanıcının son isteği önceliklidir. Onaylı oyun içeriğini, davranışı, görsel/ses kalitesini, kontrolleri ve dengeyi koru. Mimari ve belge işleri oyun değişikliği izni değildir.
+- İşe yalnız ilgili kaynak alanından başla; tüm geçmişi, üretilmiş HTML'i veya tüm belgeleri bağlama yükleme. Mevcut kaynak ve güncel kullanıcı kararı eski kayıtların önündedir.
+- BOT-KISS ve MG01–MG10 yalnız kendi onaylı kapsamlarında sürer. İzin dışı bot/denge değişikliği yok; sıralı işleri kendiliğinden öne alma. `.` = kaldığın yerden devam.
+- Büyük, bütünlüklü iş paketleri uygula. Gereksiz belge, soyutlama, rapor, mikro modül ve tekrar oluşturma. Yalnız kesin olarak kullanılmayan kodu kaldır.
 
-Gerektiğinde: [güncel kararlar](docs/DECISIONS.md), [mimari ve geçmişi](docs/MODULAR_ARCHITECTURE_TR.md), [geliştirme geçmişi ve planlar](docs/DEVELOPMENT_ROADMAP_TR.md), [MG planı](docs/FO_MILIS_VISUAL_PLAN_TR.md). GitHub dal politikası: [2 Aralık denetimi](docs/FO_GITHUB_STRUCTURE_AUDIT_2026-12-02_TR.md).
+## Kaynak ve çıktı
+- Tek kaynak otoritesi `src/manifest.json` ve kayıtlı kaynaklardır; `index.html` üretilmiş oynanabilir çıktıdır. Doğrudan HTML yaması yapma.
+- Kaynağı değiştiren pakette `node scripts/build-game.mjs --write` ile HTML üret; kaynak ve çıktı aynı commit'te olsun. Yalnız belge değişikliğinde yeniden HTML üretme.
+- Bu mimari/belge çalışmasında test, regresyon, benchmark, simülasyon, Actions ve gereksiz doğrulama derlemesi çalıştırma. Test altyapısını silme, gevşetme veya yapılmamış kontrole PASS deme. Üretim ve doğrulama ayrıdır.
+- Kaynak alanında [src/AGENTS.md](src/AGENTS.md) geçerlidir. Sembol araması için `node scripts/locate-source.mjs --owner NAME`, `--symbol NAME --area AREA --definitions`, `--text TEXT --area AREA`.
+
+## Göreve göre tek başlangıç belgesi
+- [Güncel kararlar](docs/DECISIONS.md): genel kapsam, öncelik ve açık kabul kararları.
+- [Oyun tasarımı](docs/design/GAME_DESIGN.md): sınıf, harita, mod ve UI kimliği.
+- [Kaynak mimarisi](docs/systems/SOURCE_ARCHITECTURE.md): modüller, sahiplik, üretim.
+- [BOT-KISS](docs/plans/BOT_KISS.md) / [MG01–MG10](docs/plans/MILIS_VISUAL.md): ilgili geliştirme planı.
+- [Arşiv dizini](docs/archive/README.md): yalnız tarihsel kanıt gerekirse ilgili dosya/başlık; aktif talimat değildir.
+
+## GitHub
+- Mevcut çalışma dalını, kullanıcı değişikliklerini ve eşzamanlı aktif işleri koru. Bağımsız yeni işi güncel main'den kısa ömürlü dalda başlat; PR hedefi main. Mevcut pakete aynı dalda devam et.
+- PR kapsamı, kesin head SHA, gerekli kabul kanıtı, kullanıcı onayı ve sınırları belirtilir. Onay ve gerekli test olmadan main'e merge yok; head değişirse kabul yenilenir. Test yasağında kabul kapısı açık kalır.
+- Onaylı merge sonrası veya reddedilen PR kapatıldığında ilgili dalı sil; benzersiz geçmişi SHA/tag ile koru. Boş/terk edilmiş dal bırakma. Main ve koruma ayarlarını varsayma.
+- HTML için yeni export dalı açma. Kapanışta gerçek main/PR/dal durumunu sorgula; test yapılmadıysa açıkça belirt.

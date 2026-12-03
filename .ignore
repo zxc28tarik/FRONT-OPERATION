@@ -3,8 +3,11 @@
 /references/
 /modules/
 /prompts/
-/docs/*
-!/docs/DECISIONS.md
+/docs/archive/
+/docs/SOURCE_MANIFEST.json
+/docs/recovery-branch-decisions.json
+/docs/repository-cleanup-2026-12-02.json
+/docs/bot-kiss/
 /node_modules/
 /dist/
 /coverage/
